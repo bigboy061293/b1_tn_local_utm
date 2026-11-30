@@ -25,6 +25,9 @@ from b1.identity.api import router as identity_router
 from b1.incidents.service import IncidentService
 from b1.monitoring.api import router as monitoring_router
 from b1.monitoring.service import MonitorService
+from b1.netrid.api import device_router as netrid_device_router
+from b1.netrid.api import router as netrid_router
+from b1.netrid.service import NetridService
 from b1.notify.api import router as notify_router
 from b1.notify.service import NotifyService
 from b1.operations.api import duty_router
@@ -88,6 +91,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
                                        app.state.notify)
     app.state.incidents = IncidentService(app.state.sessionmaker, settings, app.state.control, app.state.commands,
                                           app.state.monitor, app.state.operations, app.state.signer, app.state.audit)
+    app.state.netrid = NetridService(app.state.sessionmaker, app.state.signer, app.state.commands, app.state.audit)
     app.state.monitor.control, app.state.monitor.commands = app.state.control, app.state.commands
     app.state.monitor.periodic += [app.state.commands.tick, app.state.control.tick, app.state.incidents.tick]
     app.state.scheduling.mission_conflict = app.state.control.mission_conflict
@@ -112,6 +116,8 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.include_router(monitoring_router)
     app.include_router(control_router)
     app.include_router(control_i07_router)
+    app.include_router(netrid_router)
+    app.include_router(netrid_device_router)
 
     @app.get("/v1/disclaimers", tags=["Chung"])
     def disclaimers() -> dict:

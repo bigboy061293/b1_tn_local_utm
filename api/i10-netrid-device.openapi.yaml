@@ -1,0 +1,157 @@
+openapi: 3.1.0
+info:
+  title: B1 – I-10 Kênh lệnh qua thiết bị Network Remote ID (giao thức tạm)
+  version: 0.1.0-draft
+  description: |
+    I-10 [chờ duyệt] theo Đặc tả tóm tắt B1 v0.1; giao thức chính thức sẽ có trong Phụ lục 07 (chưa công bố). Đây là giao
+    thức tạm của B1, nằm trong mô-đun `b1/netrid` để thay khi Phụ lục 07 ra mà không phải sửa luồng lệnh.
+
+    Lệnh dừng, hạ cánh (HOLD, RTL, LAND) đi song song qua hai kênh: trạm điều khiển của khách (I-07, xem
+    `i07-telemetry.openapi.yaml`) và thiết bị Network Remote ID gắn trên phương tiện (tài liệu này). Xác nhận tới trước từ
+    kênh nào thì B1 ghi kênh đó; B1 vẫn kiểm thi hành qua telemetry I-07.
+
+    **Đăng ký.** Trưởng bộ phận (xác thực đa yếu tố) duyệt thiết bị qua `POST /v1/netrid/devices` của B1: số sê-ri, UAS ID,
+    cấu hình (`identification` chỉ nhận dạng; `guardian` giám hộ, can thiệp được bộ điều khiển bay) và khoá công khai EC P-256.
+    Thu hồi bằng `POST /v1/netrid/devices/{deviceId}/revoke`; muốn đổi khoá thì thu hồi rồi đăng ký lại.
+
+    **Thiết bị → B1.** Mỗi yêu cầu có `Authorization: Device <JWS>`, ký ES256 bằng khoá riêng của thiết bị, claims:
+    `sub` (số sê-ri), `iat` (giây Unix), `jti` (ngẫu nhiên, mỗi yêu cầu một giá trị), `htm` (phương thức), `htu` (đường
+    dẫn, không gồm chuỗi truy vấn), `bsha` (SHA-256 base64url không đệm của thân yêu cầu; thân rỗng thì băm chuỗi rỗng).
+    B1 trả 401 khi chữ ký sai, thiết bị chưa duyệt hoặc đã thu hồi, `iat` lệch quá 30 giây, `jti` đã dùng, hoặc yêu cầu không
+    khớp `htm`, `htu`, `bsha`.
+
+    **B1 → thiết bị.** Mỗi bản tin can thiệp là JWS ES256 của B1 (khoá ở `/v1/signing-keys`), claims: `typ` =
+    `b1.i10.intervention`, `iss` = `b1`, `aud` = số sê-ri thiết bị, `seq` tăng dần theo thiết bị, `iat`, `exp` = `iat` + 30
+    giây, `command` {`id`, `flight_id`, `uas_id`, `command`, `reason`, `issued_at`, `expires_at`}. Thiết bị phải từ chối bản
+    tin sai chữ ký, sai `aud`, quá `exp`, `seq` không lớn hơn bản tin hợp lệ trước, `typ` khác, hoặc `command.uas_id` không
+    phải của phương tiện mình (AT-14). Mỗi lần hỏi vòng là bản tin mới (seq, exp mới); thiết bị khử trùng theo `commandId`.
+
+    **Nhịp.** Thiết bị gửi nhịp tim 1–5 giây và hỏi vòng dài liên tục với `after` = `commandSeq` lớn nhất đã nhận. Thiết bị
+    được coi là trực tuyến nếu B1 nhận nhịp tim hoặc hỏi vòng trong 5 giây gần nhất. Thiết bị vẫn nhận lệnh tới khi lệnh đóng,
+    kể cả khi trạm của khách đã xác nhận, để thiết bị giám hộ thi hành được nếu trạm xác nhận mà không làm.
+
+    Chưa có: lệnh kết thúc chuyến bay (TERMINATE) cần hai chữ ký, và luồng nhận dạng 1 Hz lên bản đồ.
+servers:
+  - url: https://api.b1.example.invalid
+    description: Giữ chỗ; địa chỉ thật chốt theo D2.
+security:
+  - deviceJws: []
+paths:
+  /netrid/v1/devices/{deviceId}/heartbeat:
+    post:
+      operationId: netridHeartbeat
+      summary: Nhịp tim của thiết bị
+      parameters: [{$ref: '#/components/parameters/DeviceId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Heartbeat'}
+      responses:
+        '200':
+          description: Đã nhận
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  server_time: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /netrid/v1/devices/{deviceId}/interventions:
+    get:
+      operationId: netridPollInterventions
+      summary: Bản tin can thiệp cho các lệnh đang mở của phương tiện (hỏi vòng dài)
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - name: after
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+          description: commandSeq lớn nhất thiết bị đã nhận; chỉ trả lệnh có số lớn hơn.
+        - name: wait
+          in: query
+          schema: {type: number, minimum: 0, maximum: 25, default: 0}
+          description: Số giây chờ khi chưa có lệnh.
+      responses:
+        '200':
+          description: Danh sách bản tin, có thể rỗng
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/Intervention'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /netrid/v1/devices/{deviceId}/interventions/{commandId}/ack:
+    post:
+      operationId: netridAckIntervention
+      summary: Xác nhận (chấp nhận hoặc từ chối) một lệnh
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - name: commandId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result]
+              properties:
+                result: {type: string, enum: [accepted, rejected]}
+                detail: {type: string, maxLength: 300, description: Lý do khi từ chối}
+      responses:
+        '200':
+          description: Trạng thái lệnh sau xác nhận. ackChannel là kênh xác nhận trước (https, mqtt, mavlink hoặc netrid).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  commandId: {type: string, format: uuid}
+                  state: {type: string}
+                  ackedAt: {type: [string, 'null'], format: date-time}
+                  ackChannel: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {description: Không có lệnh này cho phương tiện gắn thiết bị}
+components:
+  securitySchemes:
+    deviceJws:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: '`Device <JWS>` ký ES256 bằng khoá riêng của thiết bị; claims sub, iat, jti, htm, htu, bsha.'
+  parameters:
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[A-Za-z0-9._:-]{3,64}$'}
+      description: Số sê-ri thiết bị, trùng claim sub.
+  responses:
+    Unauthorized:
+      description: Thiếu hoặc sai chữ ký thiết bị, thiết bị chưa duyệt hoặc đã thu hồi, yêu cầu cũ hoặc gửi lại.
+  schemas:
+    Heartbeat:
+      type: object
+      required: [ready]
+      properties:
+        ready: {type: boolean, description: Sẵn sàng thi hành lệnh}
+        fc_link: {type: [boolean, 'null'], description: Liên kết với bộ điều khiển bay (cấu hình giám hộ)}
+        lat: {type: [number, 'null'], minimum: -90, maximum: 90}
+        lon: {type: [number, 'null'], minimum: -180, maximum: 180}
+        alt_m: {type: [number, 'null']}
+        firmware: {type: [string, 'null'], maxLength: 64}
+    Intervention:
+      type: object
+      required: [seq, commandSeq, commandId, command, envelope]
+      properties:
+        seq: {type: integer, description: Số thứ tự bản tin theo thiết bị, trùng claim seq}
+        commandSeq: {type: integer, description: Số thứ tự lệnh của B1, dùng cho tham số after}
+        commandId: {type: string, format: uuid}
+        command: {type: string, enum: [HOLD, RTL, LAND]}
+        envelope: {type: string, description: JWS ES256 của B1, claims như mô tả ở đầu tài liệu}

@@ -15,15 +15,24 @@ mọi bước ──▶ nhật ký kiểm toán (chuỗi băm) ──▶ báo c�
 
 ## Lệnh tới phương tiện
 
-B1 không điều khiển phương tiện trực tiếp. Lệnh đi tới trạm điều khiển của khách qua chính kênh I-07 khách đang gửi
-telemetry; hợp đồng ở [`api/i07-telemetry.openapi.yaml`](../api/i07-telemetry.openapi.yaml). Đây là phương án đề xuất,
-**đang chờ Vũ chốt** (các phương án khác: kênh lệnh riêng qua đường truyền điều khiển, hoặc chỉ gọi điện).
+B1 không điều khiển phương tiện trực tiếp. Vũ chốt ngày 30/11/2026: lệnh đi song song qua hai kênh, xác nhận tới trước
+từ kênh nào thì ghi kênh đó.
+
+1. **Trạm điều khiển của khách (I-07)**, qua chính kênh khách đang gửi telemetry; hợp đồng ở
+   [`api/i07-telemetry.openapi.yaml`](../api/i07-telemetry.openapi.yaml).
+2. **Thiết bị Network Remote ID gắn trên phương tiện (I-10, chờ duyệt)**. Phụ lục 07 chưa công bố nên B1 dùng giao thức tạm,
+   gói trong `b1/netrid`; hợp đồng ở [`api/i10-netrid-device.openapi.yaml`](../api/i10-netrid-device.openapi.yaml).
+   Trưởng bộ phận duyệt thiết bị (số sê-ri, UAS ID, cấu hình nhận dạng hoặc giám hộ, khoá công khai EC P-256) qua
+   `POST /v1/netrid/devices`. Mỗi yêu cầu của thiết bị có chữ ký của thiết bị (chống giả, gửi lại, sửa thân); mỗi bản tin
+   B1 gửi xuống có chữ ký của B1, ghi rõ thiết bị nhận, số thứ tự, hạn 30 giây. Thiết bị nhận lệnh tới khi lệnh đóng, kể cả
+   khi trạm của khách đã xác nhận.
 
 | Kênh | Xuống | Xác nhận |
 |---|---|---|
 | HTTPS | Khách hỏi vòng dài `GET /telemetry/v1/flights/{id}/commands?after=&wait=` | `POST …/commands/{cid}/ack` |
 | MQTT 5 | B1 đăng `b1/v1/commands/{flightId}` (QoS 1) cho chuyến đã gửi telemetry qua MQTT | Khách đăng `b1/v1/commands/{flightId}/ack` |
 | MAVLink v2 | COMMAND_LONG từ sysid 250, compid 190, ký bằng khoá của chuyến: NAV_LAND 21, NAV_RETURN_TO_LAUNCH 20, DO_PAUSE_CONTINUE 193 | COMMAND_ACK |
+| Network Remote ID (I-10) | Thiết bị hỏi vòng dài `GET /netrid/v1/devices/{id}/interventions?after=&wait=` | `POST …/interventions/{cid}/ack` |
 
 - Ba loại lệnh: `HOLD` dừng tại chỗ, `RTL` quay về điểm cất cánh, `LAND` hạ cánh tại chỗ.
 - Lệnh HTTPS, MQTT mang chữ ký JWS ES256 của B1 (cùng khoá với cho phép cất cánh, công khai ở `/v1/signing-keys`), nên
@@ -99,6 +108,9 @@ theo văn bản yêu cầu và ghi số văn bản.
 - `tests/test_stop_ladder.py`, `tests/test_missions_geofence_incidents.py`: tự động, mỗi lần chạy CI.
 - `tools/at_step5_twin.py` + `twin/vehicle.py`: AT-08, AT-07, AT-02 trên bản sao số với phương tiện có động học, nối qua cả ba
   kênh, đo từ phía phương tiện. Giả định động học (hãm 4 m/s², hạ 1,5 m/s, trạm phản ứng 0,3 s) ghi trong biên bản.
+- `tests/test_netrid.py`, `tools/at_i10_twin.py` + `twin/netrid.py`: kênh qua thiết bị Network Remote ID. Trên bản sao số:
+  kênh lệnh của khách hỏng mà lệnh vẫn tới phương tiện qua thiết bị; hai kênh cùng chạy, phương tiện thi hành một lần; thiết
+  bị từ chối bản tin gửi lại, của thiết bị khác, khoá lạ, quá hạn. Biên bản ở `docs/acceptance/i10.md`.
 
 ## Màn hình vận hành `/ops/live`
 
