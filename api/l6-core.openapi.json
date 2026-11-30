@@ -5012,7 +5012,7 @@
      "Hồ sơ chuyến bay, bằng chứng"
     ],
     "summary": "Download Record",
-    "description": "Tệp ZIP của gói. B1 băm lại trước khi trả; mã băm ở header X-Record-SHA256. Mỗi lần tải được ghi nhật ký.",
+    "description": "Tệp ZIP gốc niêm phong (có dữ liệu cá nhân, cần quyền đọc dữ liệu cá nhân; người khác dùng /export). B1 băm lại trước khi\ntrả; mã băm ở header X-Record-SHA256. Mỗi lần tải được ghi nhật ký kèm mục đích.",
     "operationId": "download_record_v1_records__record_id__download_get",
     "parameters": [
      {
@@ -5024,6 +5024,17 @@
        "format": "uuid",
        "title": "Record Id"
       }
+     },
+     {
+      "name": "purpose",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "Mục đích, xem GET /v1/data/catalog",
+       "title": "Purpose"
+      },
+      "description": "Mục đích, xem GET /v1/data/catalog"
      }
     ],
     "responses": {
@@ -5829,6 +5840,189 @@
          "title": "Response Ack Netrid V1 Devices  Device Id  Interventions  Command Id  Ack Post"
         }
        }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/data/catalog": {
+   "get": {
+    "tags": [
+     "Quản lý dữ liệu"
+    ],
+    "summary": "Data Catalog",
+    "description": "Ba nhóm dữ liệu, kho thuộc nhóm nào, thời hạn lưu đang cấu hình, cách xử lý khi hết hạn, mục đích trích xuất.",
+    "operationId": "data_catalog_v1_data_catalog_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Data Catalog V1 Data Catalog Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/data/retention": {
+   "get": {
+    "tags": [
+     "Quản lý dữ liệu"
+    ],
+    "summary": "Retention Status",
+    "description": "Số bản ghi, bản ghi cũ nhất, số đến hạn của từng kho.",
+    "operationId": "retention_status_v1_data_retention_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Retention Status V1 Data Retention Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/data/retention/run": {
+   "post": {
+    "tags": [
+     "Quản lý dữ liệu"
+    ],
+    "summary": "Retention Run",
+    "description": "Áp thời hạn lưu. Nhóm chưa chốt hạn bỏ qua; gói hồ sơ, báo cáo, nhật ký kiểm toán không bị xoá.",
+    "operationId": "retention_run_v1_data_retention_run_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RetentionRunIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Retention Run V1 Data Retention Run Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/records/{record_id}/export": {
+   "get": {
+    "tags": [
+     "Quản lý dữ liệu"
+    ],
+    "summary": "Export Record",
+    "description": "Trích xuất gói cho một mục đích. `auto`: bản đầy đủ nếu có quyền đọc dữ liệu cá nhân, không thì bản làm mờ.\nHeader X-Export-SHA256 và X-Export-Signature (JWS của B1). Mỗi lần trích xuất, kể cả bị từ chối, được ghi nhật ký.",
+    "operationId": "export_record_v1_records__record_id__export_get",
+    "parameters": [
+     {
+      "name": "record_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Record Id"
+      }
+     },
+     {
+      "name": "purpose",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "enum": [
+        "incident_investigation",
+        "test_report",
+        "province_handover",
+        "audit",
+        "authority_request",
+        "customer_copy"
+       ],
+       "type": "string",
+       "description": "Mục đích trích xuất",
+       "title": "Purpose"
+      },
+      "description": "Mục đích trích xuất"
+     },
+     {
+      "name": "profile",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "auto",
+        "full",
+        "redacted"
+       ],
+       "type": "string",
+       "default": "auto",
+       "title": "Profile"
+      }
+     },
+     {
+      "name": "note",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 300
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Note"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "ZIP trích xuất, manifest ghi gói gốc và cách làm mờ",
+      "content": {
+       "application/zip": {}
       }
      },
      "422": {
@@ -7243,6 +7437,18 @@
      "items"
     ],
     "title": "RequestBody"
+   },
+   "RetentionRunIn": {
+    "properties": {
+     "dry_run": {
+      "type": "boolean",
+      "title": "Dry Run",
+      "description": "true: chỉ đếm; false: xoá dữ liệu quá hạn (không hoàn tác)",
+      "default": true
+     }
+    },
+    "type": "object",
+    "title": "RetentionRunIn"
    },
    "RevokeIn": {
     "properties": {
