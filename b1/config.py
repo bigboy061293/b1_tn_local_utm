@@ -104,5 +104,12 @@ class Settings(BaseSettings):
     # Báo cáo sự cố: phải ký trong chừng này giây kể từ sự cố (F-09: 05–10 phút); nhắc trước hạn chừng này giây.
     incident_sign_due_s: float = 600.0
     incident_remind_before_s: float = 120.0
+    # ---------- Bước 6: hồ sơ chuyến bay, phát lại, báo cáo ----------
+    # Kho gói hồ sơ (ghi một lần). "file" là thư mục cục bộ; thay bằng kho đối tượng khi chốt hạ tầng lưu trữ (D2, AT-13).
+    records_store: str = "file"
+    records_dir: str = ".dev/records"
+    # Tự lập gói hồ sơ khi chuyến đã hạ cánh và không có mẫu mới trong chừng này giây (để kịp nhận mẫu gửi bù).
+    records_auto: bool = True
+    records_settle_s: float = 60.0
     # Chạy vòng kiểm định kỳ trong tiến trình API (tắt khi chạy tiến trình giám sát riêng).
     monitor_background: bool = True

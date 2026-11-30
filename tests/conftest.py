@@ -56,7 +56,7 @@ def app(pg_url, signing_key):
 
     key_file = str(pathlib.Path(signing_key[1]).parent / "b1_signing_key.pem")
     return create_app(Settings(database_url=pg_url, oidc_issuer=ISSUER, oidc_audience=AUDIENCE, jwks_file=signing_key[1],
-                               signing_key_file=key_file))
+                               signing_key_file=key_file, records_dir=str(pathlib.Path(signing_key[1]).parent / "records")))
 
 
 @pytest.fixture(scope="session")

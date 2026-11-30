@@ -41,6 +41,7 @@ class Perm(str, enum.Enum):
     STATION_SUBMIT = "station.submit"          # I-06: trạm RIS gửi bản ghi
     ALERT_ACK = "alert.ack"                    # F-06: xác nhận, đóng cảnh báo
     MISSION_MANAGE = "mission.manage"          # F-08: kích hoạt, kết thúc chế độ phục vụ nhiệm vụ an ninh – quốc phòng
+    RECORD_MANAGE = "record.manage"            # F-10: lập gói hồ sơ chuyến bay (gói bằng chứng)
 
 
 R, P = Role, Perm
@@ -72,6 +73,8 @@ GRANTS: dict[Perm, frozenset[Role]] = {
     P.ALERT_ACK: frozenset({R.CORRIDOR_HEAD, R.DUTY_SAFETY_OFFICER}),
     # Bộ Quốc phòng, Bộ Công an chỉ đọc trên B1 (Mục 1.1): Trưởng bộ phận kích hoạt nhiệm vụ theo văn bản yêu cầu (giả định bước 5).
     P.MISSION_MANAGE: frozenset({R.CORRIDOR_HEAD}),
+    # Gói hồ sơ chuyến bay: B1 tự lập sau hạ cánh; cán bộ vận hành và kỹ thuật viên bay thử lập thêm phiên bản khi cần.
+    P.RECORD_MANAGE: frozenset({R.CORRIDOR_HEAD, R.DUTY_SAFETY_OFFICER, R.FLIGHT_TEST_TECHNICIAN}),
 }
 
 # Thao tác đặc quyền: luôn đòi xác thực đa yếu tố.

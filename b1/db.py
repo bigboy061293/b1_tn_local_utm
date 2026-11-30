@@ -8,7 +8,7 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 SCHEMAS = ("identity", "audit", "registry", "scheduling", "operations", "notify", "gateway", "airspace", "telemetry", "surveillance",
-           "monitoring", "control", "incident")
+           "monitoring", "control", "incident", "records")
 
 
 class Base(DeclarativeBase):
@@ -52,6 +52,7 @@ def init_db(engine: Engine) -> None:
     from b1.telemetry import models as _t  # noqa: F401
     from b1.control import models as _c  # noqa: F401
     from b1.incidents import models as _inc  # noqa: F401
+    from b1.records import models as _rec
 
     with engine.begin() as c:
         for s in SCHEMAS:
@@ -59,6 +60,7 @@ def init_db(engine: Engine) -> None:
     Base.metadata.create_all(engine)
     with engine.begin() as c:
         c.exec_driver_sql(AUDIT_GUARD_SQL)
+        c.exec_driver_sql(_rec.GUARD_SQL)
 
 
 def get_session(request: Request) -> Iterator[Session]:

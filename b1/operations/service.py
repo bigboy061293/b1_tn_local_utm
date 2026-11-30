@@ -62,6 +62,15 @@ class OperationsService:
                     "starts_at": f.starts_at, "ends_at": f.ends_at, "block_ids": f.block_ids or [], "bvlos": bool(f.bvlos),
                     "state": f.state}
 
+    def clearance(self, flight_id: uuid.UUID) -> dict | None:
+        """Bản ghi cho phép cất cánh mới nhất của chuyến (để đưa vào hồ sơ chuyến bay)."""
+        with self.sm() as s:
+            c = s.scalar(select(Clearance).where(Clearance.flight_id == flight_id).order_by(Clearance.signed_at.desc()).limit(1))
+            if c is None:
+                return None
+            return {"id": str(c.id), "record": c.record, "sha256": c.record_sha256, "signature": c.signature, "signed_at": c.signed_at,
+                    "revoked_at": c.revoked_at, "revoked_reason": c.revoked_reason}
+
     def transition(self, flight_id: uuid.UUID, from_states: tuple[str, ...], to: str) -> bool:
         """Đổi trạng thái chuyến khi telemetry cho thấy cất cánh (armed) hoặc hạ cánh. Trả False nếu không ở trạng thái nguồn."""
         with self.sm() as s:
