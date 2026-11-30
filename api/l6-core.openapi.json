@@ -6038,6 +6038,153 @@
     }
    }
   },
+  "/oversight/v1/snapshot": {
+   "get": {
+    "tags": [
+     "I-03 Chỉ đọc cho cơ quan quản lý"
+    ],
+    "summary": "Snapshot",
+    "description": "Chuyến đã cho phép cất cánh hoặc đang bay: vị trí, vận tốc, quỹ đạo dự kiến; trạng thái từng khối.",
+    "operationId": "snapshot_oversight_v1_snapshot_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Snapshot Oversight V1 Snapshot Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/oversight/v1/snapshot.geojson": {
+   "get": {
+    "tags": [
+     "I-03 Chỉ đọc cho cơ quan quản lý"
+    ],
+    "summary": "Snapshot Geojson",
+    "description": "Như /snapshot, dạng GeoJSON: khối (Polygon), chuyến (Point có độ cao), quỹ đạo dự đoán 60 giây (LineString).",
+    "operationId": "snapshot_geojson_oversight_v1_snapshot_geojson_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Snapshot Geojson Oversight V1 Snapshot Geojson Get"
+        }
+       },
+       "application/geo+json": {}
+      }
+     }
+    }
+   }
+  },
+  "/oversight/v1/blocks": {
+   "get": {
+    "tags": [
+     "I-03 Chỉ đọc cho cơ quan quản lý"
+    ],
+    "summary": "Blocks",
+    "description": "Trạng thái khối: đang kích hoạt hay không, đợt kích hoạt hiện tại và sắp tới, tầng độ cao kèm hệ quy chiếu.",
+    "operationId": "blocks_oversight_v1_blocks_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Blocks Oversight V1 Blocks Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/oversight/v1/flights": {
+   "get": {
+    "tags": [
+     "I-03 Chỉ đọc cho cơ quan quản lý"
+    ],
+    "summary": "Flights",
+    "description": "Danh sách chuyến đã xếp lịch (và đã cho phép, đang bay, đã hạ cánh) có khung giờ giao khoảng [from, to), tối đa 31 ngày.",
+    "operationId": "flights_oversight_v1_flights_get",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "RFC 3339; mặc định bây giờ",
+       "title": "From"
+      },
+      "description": "RFC 3339; mặc định bây giờ"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "RFC 3339; mặc định +7 ngày",
+       "title": "To"
+      },
+      "description": "RFC 3339; mặc định +7 ngày"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Flights Oversight V1 Flights Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/disclaimers": {
    "get": {
     "tags": [

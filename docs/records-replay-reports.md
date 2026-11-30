@@ -1,4 +1,4 @@
-# Hồ sơ chuyến bay, phát lại, báo cáo, quản lý dữ liệu (bước 6)
+# Hồ sơ chuyến bay, phát lại, báo cáo, quản lý dữ liệu, tài khoản chỉ đọc (bước 6)
 
 Đặc tả B1 v0.1, Mục 4.6, 7.2, F-10, F-11: gói hồ sơ niêm phong SHA-256, phát lại ≥10 Hz, báo cáo kết quả bay thử,
 nhóm dữ liệu, thời hạn lưu, làm mờ, trích xuất có kiểm soát quyền.
@@ -110,6 +110,29 @@ Dịch vụ `b1/datagov`. Không có bảng riêng: đọc và xoá qua API Pyth
 Giả định chờ duyệt: thời hạn lưu từng nhóm (chờ UBND tỉnh); ai có quyền đọc dữ liệu cá nhân, ai áp thời hạn lưu; "làm mờ" là
 che trường cá nhân khi trích xuất, làm mờ hình ảnh làm khi có dữ liệu camera.
 
+## Tài khoản và API chỉ đọc (I-03, AT-12)
+
+Mục 6: "API chỉ đọc cho tỉnh và cơ quan quản lý, có từ bản 1: vị trí, vận tốc, quỹ đạo dự kiến, trạng thái khối, danh sách chuyến
+đã xếp lịch". Dịch vụ `b1/oversight`, chỉ có GET, đọc qua API Python của giám sát, vùng trời, vận hành. Quyền `oversight.read`:
+Bộ Quốc phòng, Bộ Công an, Ban công tác liên ngành (vai trò `regulator`), Bộ phận điều phối bay tầm thấp, Kiểm toán, tài khoản máy
+của cổng tỉnh và cán bộ hành lang. Tài khoản máy dùng OAuth 2.0 giữa máy chủ như các giao diện khác.
+
+| Đường dẫn | Nội dung |
+|---|---|
+| `GET /oversight/v1/snapshot` | Chuyến đã cho phép cất cánh, đang bay: vị trí (độ cao kèm hệ quy chiếu, tuổi dữ liệu), vận tốc, trạng thái phù hợp hành lang, quỹ đạo dự kiến (khung giờ, khối được phép kèm tầng độ cao, điểm dự đoán 10/30/60 giây); trạng thái từng khối |
+| `GET /oversight/v1/snapshot.geojson` | Như trên, GeoJSON: khối, chuyến (Point có độ cao), quỹ đạo dự đoán 60 giây |
+| `GET /oversight/v1/blocks` | Trạng thái khối, đợt kích hoạt hiện tại và sắp tới |
+| `GET /oversight/v1/flights?from=&to=` | Chuyến đã xếp lịch, đã cho phép, đang bay, đã hạ cánh trong khoảng (mặc định 7 ngày, tối đa 31) |
+
+Không có dữ liệu cá nhân trong I-03 (khách hàng chỉ ghi mã). Quỹ đạo dự kiến hiện là ngoại suy tuyến tính theo hướng, tốc độ;
+kế hoạch theo điểm của khách chưa có trong hợp đồng I-07. Bàn giao gói cho tỉnh: `GET /v1/records/{rid}/export?purpose=province_handover`.
+
+Màn hình vận hành (`/ops/`, `/ops/live`, `/ops/replay`, `/ops/reports`) mở được với tài khoản chỉ đọc và ẩn mọi nút thao tác.
+`tests/test_readonly.py` thử mọi thao tác ghi (POST, PUT, PATCH, DELETE) của B1 bằng tài khoản cơ quan quản lý, Kiểm toán, Bộ phận
+điều phối bay tầm thấp: đều bị từ chối; vai trò cơ quan quản lý, Kiểm toán không được cấp quyền ghi nào.
+
+Giả định chờ duyệt: danh sách vai trò đọc I-03; phạm vi dữ liệu chia sẻ với Bộ Quốc phòng, Bộ Công an (Mục 9) có thể thu hẹp.
+
 ## Kiểm thử
 
 - `tests/test_records.py`: nội dung và mã băm từng tệp, đọc được CSV, Parquet, GeoJSON, KML, PDF; phiên bản tăng; quyền;
@@ -120,6 +143,10 @@ che trường cá nhân khi trích xuất, làm mờ hình ảnh làm khi có d�
 - `tests/test_datagov.py`: bí danh nhất quán trong một bản, khác giữa hai bản; trích xuất làm mờ, đầy đủ theo quyền, mục đích
   bắt buộc, chữ ký, nhật ký kể cả lần bị từ chối; chưa chốt hạn thì không xoá; hết hạn chỉ xoá telemetry của chuyến đã có gói,
   gói vẫn kiểm được và phát lại được; quyền chạy.
+- `tests/test_readonly.py`: AT-12 (như trên) và I-03: vị trí, vận tốc, quỹ đạo dự kiến, khối, GeoJSON, lịch; cổng tỉnh đọc được,
+  khách hàng không.
 - `tools/at_step6_twin.py` + `tools/at_step6_ui.js`: chuyến 30 phút 10 Hz trên bản sao số, đo thời gian lập gói, mở phát lại
   qua API và trình duyệt, thử các nút trên màn hình; nháp báo cáo, Trưởng bộ phận viết và ký trên màn hình
-  (`tools/at_step6_report_ui.js`). Biên bản `docs/acceptance/step6.md`.
+  (`tools/at_step6_report_ui.js`); trích xuất làm mờ, đầy đủ; I-03 khi đang bay; thử mọi thao tác ghi trong hợp đồng OpenAPI
+  bằng tài khoản chỉ đọc; màn hình với tài khoản cơ quan quản lý (`tools/at_step6_readonly_ui.js`). Biên bản
+  `docs/acceptance/step6.md`.
