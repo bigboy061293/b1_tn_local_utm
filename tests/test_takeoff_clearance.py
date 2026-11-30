@@ -33,7 +33,7 @@ def test_success_produces_signed_record(client, app, make_user, ready_flight):
     rec = c["record"]
     assert rec["signer"]["user_id"] == str(uid) and "otp" in rec["signer"]["amr"]
     assert rec["checklist"]["weather"]["note"] == "gió 5 m/s" and all(rec["checklist"][k]["ok"] for k in ITEMS)
-    assert {p["code"] for p in rec["preconditions"]} == {"WINDOW", "BLOCKS_ACTIVE", "ON_DUTY", "CHECKLIST", "SIGNER_REAUTH"}
+    assert {p["code"] for p in rec["preconditions"]} == {"WINDOW", "BLOCKS_ACTIVE", "NOT_STOPPED", "ON_DUTY", "CHECKLIST", "SIGNER_REAUTH"}
     # bên ngoài kiểm được chữ ký bằng khoá công khai công bố
     jwks = client.get("/v1/signing-keys").json()
     key = jwt.PyJWK(jwks["keys"][0])
@@ -86,7 +86,7 @@ def test_too_early_or_after_window(client, make_user, ready_flight):
 
 def test_block_must_be_active_for_whole_window(client, make_user, ready_flight):
     _, h = make_user(Role.DUTY_SAFETY_OFFICER)
-    assert failed_codes(clear(client, ready_flight(block_ids=("block-1", "block-2")), h)) == {"BLOCKS_ACTIVE"}
+    assert failed_codes(clear(client, ready_flight(block_ids=("block-1", "block-3")), h)) == {"BLOCKS_ACTIVE"}
     # khối 1 kích hoạt đến 8 giờ sau; chuyến kéo dài quá đó thì không phủ trọn
     assert failed_codes(clear(client, ready_flight(start_in_min=10, minutes=9 * 60), h)) == {"BLOCKS_ACTIVE"}
 

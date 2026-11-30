@@ -14,10 +14,15 @@ from b1.audit.api import router as audit_router
 from b1.audit.service import AuditService
 from b1.auth import TokenVerifier
 from b1.config import Settings
+from b1.control.api import i07_router as control_i07_router
+from b1.control.api import router as control_router
+from b1.control.commands import CommandService
+from b1.control.service import ControlService
 from b1.connectors import i02
 from b1.db import init_db, make_engine, make_sessionmaker
 from b1.gateway.api import router as gateway_router
 from b1.identity.api import router as identity_router
+from b1.incidents.service import IncidentService
 from b1.monitoring.api import router as monitoring_router
 from b1.monitoring.service import MonitorService
 from b1.notify.api import router as notify_router
@@ -77,6 +82,17 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.monitor.surveillance = app.state.surveillance
     app.state.telemetry = TelemetryService(app.state.sessionmaker, settings, app.state.operations, app.state.monitor)
     app.state.ctsessions = CtService(app.state.sessionmaker, app.state.registry, app.state.monitor, app.state.audit)
+    app.state.commands = CommandService(app.state.sessionmaker, settings, app.state.signer, app.state.monitor, app.state.audit)
+    app.state.control = ControlService(app.state.sessionmaker, settings, app.state.commands, app.state.operations,
+                                       app.state.airspace, app.state.scheduling, app.state.monitor, app.state.audit,
+                                       app.state.notify)
+    app.state.incidents = IncidentService(app.state.sessionmaker, settings, app.state.control, app.state.commands,
+                                          app.state.monitor, app.state.operations, app.state.signer, app.state.audit)
+    app.state.monitor.control, app.state.monitor.commands = app.state.control, app.state.commands
+    app.state.monitor.periodic += [app.state.commands.tick, app.state.control.tick, app.state.incidents.tick]
+    app.state.scheduling.mission_conflict = app.state.control.mission_conflict
+    app.state.control.listeners.append(app.state.incidents.on_control)
+    app.state.commands.listeners.append(app.state.incidents.on_command)
     app.include_router(identity_router)
     app.include_router(audit_router)
     app.include_router(registry_router)
@@ -94,6 +110,8 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.include_router(ris_router)
     app.include_router(surveillance_router)
     app.include_router(monitoring_router)
+    app.include_router(control_router)
+    app.include_router(control_i07_router)
 
     @app.get("/v1/disclaimers", tags=["Chung"])
     def disclaimers() -> dict:
@@ -125,12 +143,16 @@ async def _lifespan(app: FastAPI):
         from b1.telemetry.mavlink import MavlinkGateway
         app.state.mavlink = MavlinkGateway(app.state.telemetry, app.state.sessionmaker, st.mavlink_udp_host, st.mavlink_udp_port)
         app.state.mavlink.start()
+        app.state.mavlink.on_command_ack = app.state.commands.ack_mavlink
+        app.state.commands.attach("mavlink", app.state.mavlink)
         extra.append(app.state.mavlink)
     if st.mqtt_url:
         from b1.telemetry.mqtt import MqttBridge
         app.state.mqtt = MqttBridge(app.state.telemetry, st.mqtt_url, ca_file=st.mqtt_ca_file, cert_file=st.mqtt_cert_file,
                                     key_file=st.mqtt_key_file)
+        app.state.mqtt.on_command_ack = lambda cid, fid, result, detail: app.state.commands.ack(cid, "mqtt", result, detail, flight_id=fid)
         app.state.mqtt.start()
+        app.state.commands.attach("mqtt", app.state.mqtt)
         extra.append(app.state.mqtt)
     try:
         yield

@@ -32,6 +32,8 @@ MESSAGES = {
     24: ("GPS_RAW_INT", "<QiiiHHHHBB", 24),
     33: ("GLOBAL_POSITION_INT", "<IiiiihhhH", 104),
     74: ("VFR_HUD", "<ffffhH", 20),
+    76: ("COMMAND_LONG", "<fffffffHBBB", 152),
+    77: ("COMMAND_ACK", "<HBBiBB", 143),
     147: ("BATTERY_STATUS", "<iih10HhBBBb", 154),
 }
 FIELDS = {
@@ -43,6 +45,9 @@ FIELDS = {
     "GPS_RAW_INT": ("time_usec", "lat", "lon", "alt", "eph", "epv", "vel", "cog", "fix_type", "satellites_visible"),
     "GLOBAL_POSITION_INT": ("time_boot_ms", "lat", "lon", "alt", "relative_alt", "vx", "vy", "vz", "hdg"),
     "VFR_HUD": ("airspeed", "groundspeed", "alt", "climb", "heading", "throttle"),
+    "COMMAND_LONG": ("param1", "param2", "param3", "param4", "param5", "param6", "param7", "command", "target_system",
+                     "target_component", "confirmation"),
+    "COMMAND_ACK": ("command", "result", "progress", "result_param2", "target_system", "target_component"),
 }
 MAV_MODE_FLAG_SAFETY_ARMED, MAV_MODE_FLAG_AUTO_ENABLED, MAV_MODE_FLAG_GUIDED_ENABLED = 128, 4, 8
 GPS_FIX = {0: "none", 1: "none", 2: "2d", 3: "3d", 4: "dgps", 5: "rtk_float", 6: "rtk_fixed"}
@@ -234,6 +239,11 @@ class MavlinkGateway:
         self.stats = {"datagrams": 0, "frames": 0, "crc_errors": 0, "unbound": 0, "signature_rejected": 0, "samples": 0}
         self._sock: socket.socket | None = None
         self._stop = threading.Event()
+        self.addrs: dict[int, tuple[str, int]] = {}  # sysid → địa chỉ UDP gần nhất (để gửi lệnh xuống)
+        self.on_command_ack = None  # callable(flight_id, mav_cmd, mav_result), do dịch vụ lệnh gắn vào
+        self.b1_sysid, self.b1_compid = 250, 190
+        self._seq = 0
+        self._confirm: dict[str, int] = {}
 
     def refresh_bindings(self) -> None:
         from sqlalchemy import select
@@ -246,7 +256,7 @@ class MavlinkGateway:
         self.keys = {k: v[2] for k, v in self._bindings.items() if v[2]}
         self._bind_at = time.monotonic()
 
-    def handle(self, data: bytes, t_receive: dt.datetime | None = None) -> list[dict]:
+    def handle(self, data: bytes, t_receive: dt.datetime | None = None, addr: tuple[str, int] | None = None) -> list[dict]:
         t_receive = t_receive or dt.datetime.now(dt.timezone.utc)
         if time.monotonic() - self._bind_at > 2.0:
             self.refresh_bindings()
@@ -270,6 +280,13 @@ class MavlinkGateway:
                     self.stats["signature_rejected"] += 1
                     continue
                 v.last_sign_ts[f.link_id] = f.sign_timestamp
+            if addr is not None:
+                self.addrs[f.sysid] = addr
+            if f.msgid == 77:  # COMMAND_ACK cho lệnh B1 gửi xuống
+                ack = f.fields()
+                if self.on_command_ack is not None and ack.get("target_system") in (0, self.b1_sysid):
+                    self.on_command_ack(fid, ack["command"], ack["result"])
+                continue
             sample = v.update(f, t_receive)
             if sample is None:
                 continue
@@ -294,15 +311,34 @@ class MavlinkGateway:
     def _loop(self) -> None:
         while not self._stop.is_set():
             try:
-                data, _ = self._sock.recvfrom(65535)
+                data, addr = self._sock.recvfrom(65535)
             except socket.timeout:
                 continue
             except OSError:
                 break
             try:
-                self.handle(data)
+                self.handle(data, addr=addr)
             except Exception:  # noqa: BLE001
                 log.exception("lỗi xử lý gói MAVLink")
+
+    def send(self, msg: dict, kind: str, flight_id: uuid.UUID) -> str | None:
+        """Gửi lệnh xuống dạng COMMAND_LONG tới phương tiện đang gán vào chuyến (nếu đã thấy địa chỉ UDP của nó)."""
+        from b1.control.commands import MAV_CMD
+        if self._sock is None:
+            return None
+        if time.monotonic() - self._bind_at > 2.0:
+            self.refresh_bindings()
+        hit = [(sysid, b) for sysid, b in self._bindings.items() if b[0] == flight_id and sysid in self.addrs]
+        if not hit:
+            return None
+        sysid, (_, _, key) = hit[0]
+        n = self._confirm[msg["commandId"]] = (self._confirm.get(msg["commandId"], -1) + 1) % 256
+        self._seq = (self._seq + 1) % 256
+        frame = encode(76, (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, MAV_CMD[kind], sysid, 1, n), sysid=self.b1_sysid,
+                       compid=self.b1_compid, seq=self._seq, key=key)
+        self._sock.sendto(frame, self.addrs[sysid])
+        return f"COMMAND_LONG {MAV_CMD[kind]} tới sysid {sysid} {self.addrs[sysid][0]}:{self.addrs[sysid][1]}" + \
+            (" có ký" if key else "") + (f", lần {n + 1}" if n else "")
 
     def stop(self) -> None:
         self._stop.set()

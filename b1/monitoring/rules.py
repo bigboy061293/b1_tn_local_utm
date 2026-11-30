@@ -2,6 +2,7 @@
 
 Ngưỡng mặc định (D6 demo, chờ phương án an toàn được duyệt):
 - lệch ngang khỏi tim tuyến > 500 m: ngoài vùng bình thường (cảnh báo); > 750 m: vào vùng dự phòng (nguy cấp, không tuân thủ);
+- còn cách ranh khối đang kích hoạt dưới 200 m: sắp chạm rào địa lý (cảnh báo trước);
 - ra ngoài ranh khối đang kích hoạt của chuyến: vượt ranh (nguy cấp); khối chưa kích hoạt cũng tính là vượt ranh;
 - độ cao trên trần của kế hoạch kích hoạt hoặc trần bao của hành lang: vượt trần (nguy cấp);
 - đường truyền điều khiển suy giảm (cảnh báo), mất (nguy cấp); pin < 25% (cảnh báo), < 15% (nguy cấp);
@@ -15,7 +16,7 @@ from b1 import geo
 
 SEVERITY_RANK = {"info": 0, "warning": 1, "critical": 2}
 # Loại cảnh báo do quy tắc trên mẫu telemetry sinh ra: hết điều kiện ở mẫu sau thì tự giải toả.
-TELEMETRY_KINDS = ("LATERAL_DEVIATION", "BOUNDARY", "CEILING", "C2_LINK", "LOW_BATTERY", "SAFETY_FLAG", "TELEMETRY_STALE")
+TELEMETRY_KINDS = ("LATERAL_DEVIATION", "GEOFENCE_NEAR", "BOUNDARY", "CEILING", "C2_LINK", "LOW_BATTERY", "SAFETY_FLAG", "TELEMETRY_STALE")
 FLAG_SEVERITY = {"c2_lost": "critical", "geofence_breach": "critical", "emergency": "critical", "failsafe_land": "critical",
                  "failsafe_rtl": "warning", "low_battery": "warning", "gnss_degraded": "warning"}
 
@@ -26,6 +27,7 @@ class Thresholds:
     contingency_half_width_m: float = 750.0
     battery_warn_pct: float = 25.0
     battery_crit_pct: float = 15.0
+    geofence_warn_m: float = 200.0  # cảnh báo trước khi chạm ranh khối đang kích hoạt (AT-07)
 
 
 @dataclass
@@ -44,6 +46,10 @@ class FlightContext:
     keep_in: list[dict]            # [{"block_id", "geometry", "ceiling": {"value","reference"}}]
     envelope: list[dict]           # [{"id", "km_start", "km_end", "value", "reference", "inclusive"}]
     hard_geofences: list[dict] = field(default_factory=list)  # [{"id", "geometry"}]
+
+
+def _outer(geometry: dict) -> list:
+    return geometry["coordinates"][0] if geometry["type"] == "Polygon" else geometry["coordinates"][0][0]
 
 
 def _over(alt: float | None, limit: float, inclusive: bool) -> bool:
@@ -68,9 +74,22 @@ def _spatial(row: dict, ctx: FlightContext, th: Thresholds, p, lateral: float, k
     elif not inside:
         near = [g["id"] for g in ctx.hard_geofences if g.get("geometry") and
                 geo.Polyline(g["geometry"]["coordinates"]).project(p)[0] < 1000]
-        out.append(Condition("BOUNDARY", "critical", "Ra ngoài ranh khối đang kích hoạt" +
+        outside = min(geo.distance_to_ring_m(p, _outer(k["geometry"])) for k in ctx.keep_in)
+        out.append(Condition("BOUNDARY", "critical", f"Ra ngoài ranh khối đang kích hoạt {outside:.0f} m" +
                              (" (rào địa lý cứng: " + ", ".join(near) + ")" if near else ""),
-                             data={**m, "hard_geofence": near, "conformance": "nonconforming"}))
+                             data={**m, "hard_geofence": near, "outside_m": round(outside, 1), "conformance": "nonconforming"}))
+    elif th.geofence_warn_m > 0:
+        d, q = geo.nearest_on_ring(p, _outer(inside[0]["geometry"]))
+        if d < th.geofence_warn_m:
+            # Chỉ là ranh thật nếu ngay bên kia cạnh không còn khối đang kích hoạt nào khác của chuyến (hai khối liền nhau).
+            kx, ky = geo.scale(p[1])
+            vx, vy = (q[0] - p[0]) * kx, (q[1] - p[1]) * ky
+            n = (vx * vx + vy * vy) ** 0.5 or 1.0
+            beyond = (q[0] + 5.0 * vx / n / kx, q[1] + 5.0 * vy / n / ky)
+            if not any(geo.in_polygon(beyond, k["geometry"]) for k in ctx.keep_in):
+                out.append(Condition("GEOFENCE_NEAR", "warning", f"Còn {d:.0f} m tới ranh khối đang kích hoạt "
+                                                                 f"(ngưỡng {th.geofence_warn_m:.0f} m)",
+                                     data={**m, "distance_m": round(d, 1)}))
 
     for k in inside or ctx.keep_in[:1]:
         c = k.get("ceiling") or {}

@@ -13,6 +13,19 @@ info:
       kiểu client credentials, JWT ký số, thời hạn ≤1 giờ, phạm vi `telemetry:write`.
     - Mất kết nối (CT-8): gửi bù với nhãn thời gian gốc; máy chủ khử trùng theo (`flightId`, `uasId`, `timeSource`).
     - Cấm truy cập thẳng cơ sở dữ liệu; cấm dùng đường truyền điều khiển đang thử làm đường telemetry duy nhất.
+
+    Lệnh xuống (bước 5, thang dừng 3 cấp, nhiệm vụ, rào địa lý): B1 gửi lệnh HOLD, RTL hoặc LAND cho trạm điều khiển của
+    khách qua cùng kênh khách đang gửi telemetry. Trạm điều khiển phải kiểm chữ ký, xác nhận trong 5 giây và cho phương tiện
+    thi hành; B1 kiểm thi hành qua telemetry (đổi chế độ, giảm độ cao hoặc tốc độ, hướng về điểm cất cánh) và báo cán bộ trực
+    khi quá 5 giây chưa xác nhận hoặc quá 30 giây chưa thấy thi hành, để gọi điện cho người điều khiển.
+    - HTTPS: hỏi vòng dài `GET /v1/flights/{flightId}/commands?after=&wait=`, xác nhận `POST …/commands/{commandId}/ack`.
+    - MQTT: B1 đăng `Command` lên `b1/v1/commands/{flightId}` (QoS 1, gửi lại mỗi giây tới khi có xác nhận) cho chuyến đã
+      gửi telemetry qua MQTT; trạm điều khiển đăng `CommandAck` lên `b1/v1/commands/{flightId}/ack`.
+    - MAVLink v2: B1 (sysid 250, compid 190) gửi COMMAND_LONG có ký bằng khoá của chuyến tới địa chỉ UDP mới nhất của
+      phương tiện: MAV_CMD_NAV_LAND (21), MAV_CMD_NAV_RETURN_TO_LAUNCH (20), MAV_CMD_DO_PAUSE_CONTINUE (193, param1 = 0)
+      cho HOLD; `confirmation` tăng mỗi lần gửi lại. Phương tiện trả COMMAND_ACK (MAV_RESULT_ACCEPTED hoặc IN_PROGRESS là
+      chấp nhận, kết quả khác là từ chối).
+    - Lệnh mới cho cùng chuyến thay lệnh cũ chưa xong (`superseded`). Lệnh hết hạn sau 10 phút.
 servers:
   - url: https://api.b1.example.invalid/telemetry
     description: Giữ chỗ; địa chỉ thật chốt theo D2.
@@ -120,6 +133,47 @@ paths:
       responses:
         '201': { description: Đã gán. }
         '403': { $ref: '#/components/responses/Problem' }
+  /v1/flights/{flightId}/commands:
+    get:
+      operationId: pollCommands
+      summary: Lệnh đang mở của chuyến (hỏi vòng dài)
+      description: |
+        Trả các lệnh còn mở có `seq` > `after`. `wait` > 0 thì giữ kết nối tới khi có lệnh hoặc hết `wait` giây.
+        Gọi lại ngay sau mỗi lần trả về với `after` = `seq` lớn nhất đã nhận.
+      parameters:
+        - $ref: '#/components/parameters/FlightId'
+        - { name: after, in: query, schema: { type: integer, default: 0 } }
+        - { name: wait, in: query, schema: { type: number, minimum: 0, maximum: 25, default: 0 } }
+      responses:
+        '200':
+          description: Lệnh đang mở.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Command' } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/flights/{flightId}/commands/{commandId}/ack:
+    post:
+      operationId: ackCommand
+      summary: Trạm điều khiển xác nhận đã nhận lệnh (chấp nhận hoặc từ chối, nêu lý do)
+      parameters:
+        - $ref: '#/components/parameters/FlightId'
+        - { name: commandId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result]
+              properties:
+                result: { type: string, enum: [accepted, rejected] }
+                detail: { type: string, maxLength: 300 }
+      responses:
+        '200': { description: Đã ghi xác nhận; trả trạng thái lệnh. }
+        '404': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     oauth2:
@@ -143,6 +197,33 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    Command:
+      type: object
+      description: Lệnh B1 gửi xuống. Cùng dạng trên HTTPS và MQTT.
+      required: [commandId, seq, flightId, uasId, command, reason, issuedAt, expiresAt, signature]
+      properties:
+        commandId: { type: string, format: uuid }
+        seq: { type: integer, description: Tăng dần trên toàn B1 }
+        flightId: { type: string, format: uuid }
+        uasId: { type: string }
+        command: { type: string, enum: [HOLD, RTL, LAND], description: 'HOLD dừng tại chỗ, RTL quay về điểm cất cánh, LAND hạ cánh tại chỗ' }
+        reason: { type: string, description: Mã lệnh dừng hoặc nhiệm vụ và lý do }
+        issuedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        signature:
+          type: string
+          description: |
+            JWS ES256 của B1 (khoá công khai ở /v1/signing-keys). Claims: typ = b1.command, id, flight_id, uas_id, command,
+            reason, issued_at, expires_at, issuer. Trạm điều khiển từ chối lệnh khi chữ ký sai, id, command, flight_id
+            khác nội dung, hoặc đã hết hạn.
+    CommandAck:
+      type: object
+      description: Xác nhận trên MQTT (`b1/v1/commands/{flightId}/ack`).
+      required: [commandId, result]
+      properties:
+        commandId: { type: string, format: uuid }
+        result: { type: string, enum: [accepted, rejected] }
+        detail: { type: string, maxLength: 300 }
     TelemetryBatch:
       type: object
       required: [samples]
