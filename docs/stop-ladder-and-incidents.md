@@ -99,3 +99,16 @@ theo văn bản yêu cầu và ghi số văn bản.
 - `tests/test_stop_ladder.py`, `tests/test_missions_geofence_incidents.py`: tự động, mỗi lần chạy CI.
 - `tools/at_step5_twin.py` + `twin/vehicle.py`: AT-08, AT-07, AT-02 trên bản sao số với phương tiện có động học, nối qua cả ba
   kênh, đo từ phía phương tiện. Giả định động học (hãm 4 m/s², hạ 1,5 m/s, trạm phản ứng 0,3 s) ghi trong biên bản.
+
+## Màn hình vận hành `/ops/live`
+
+Dưới bảng chuyến đang bay có bốn thẻ, làm mới mỗi 2 giây và ngay khi có cảnh báo về lệnh, vượt ranh hoặc sự cố:
+
+- **Thang dừng:** nút “Dừng” trên từng chuyến (cấp 1), chọn khối rồi “Dừng khối” (cấp 2), “Dừng toàn hành lang” (cấp 3).
+  Mọi lệnh qua một bảng xác nhận ngay trên trang: phạm vi, hành động (hạ cánh, quay về, dừng tại chỗ), lý do bắt buộc.
+  Lệnh dừng đang hiệu lực có nút “Gỡ dừng…” với số văn bản và người xác nhận; lệnh của nhiệm vụ không có nút gỡ.
+- **Lệnh tới phương tiện:** 12 lệnh gần nhất, trạng thái, kênh xác nhận, thời gian xác nhận và bắt đầu thi hành.
+- **Nhiệm vụ:** Trưởng bộ phận kích hoạt (số văn bản, cơ quan yêu cầu, khối, giờ kết thúc) và kết thúc có xác nhận.
+- **Báo cáo sự cố:** đếm ngược hạn ký 10 phút, ký với tường thuật và ô xác nhận.
+
+Chỉ người có quyền thấy nút. Thử trên bản sao số: `python tools/at_step5_ui.py` (7 bước, ảnh ở `docs/img/ops-*.png`).

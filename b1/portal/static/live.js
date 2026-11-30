@@ -1,6 +1,7 @@
 // Bản đồ trực tiếp (F-05) và cảnh báo (F-06): chuyến đang bay, vết ADS-B, Broadcast Remote ID, trạng thái trạm, cảnh báo.
 // Vẽ SVG từ hình học khối, không cần nền bản đồ ngoài. Đọc luồng SSE /v1/live/stream: cảnh báo đến ngay, vị trí 5 lần/giây.
 import { accessToken, init, login, logout } from "./auth.js";
+import { mountControl } from "./control.js";
 
 const main = document.getElementById("main");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -8,7 +9,9 @@ const hhmmss = (t) => t ? new Date(t).toLocaleTimeString("vi-VN", { timeZone: "A
 const SEV = { critical: ["Nguy cấp", "bad"], warning: ["Cảnh báo", "warn"], info: ["Thông tin", ""] };
 const KIND = { LATERAL_DEVIATION: "Lệch tuyến", BOUNDARY: "Vượt ranh", CEILING: "Vượt trần", C2_LINK: "Đường truyền điều khiển",
   LOW_BATTERY: "Năng lượng", SAFETY_FLAG: "Cờ an toàn", TELEMETRY_STALE: "Mất telemetry", HANDOVER: "Chuyển vùng phủ",
-  RID_MISMATCH: "Remote ID lệch", RID_UNKNOWN: "Remote ID lạ", TRAFFIC: "Tàu bay có người lái", STATION: "Trạm RIS" };
+  RID_MISMATCH: "Remote ID lệch", RID_UNKNOWN: "Remote ID lạ", TRAFFIC: "Tàu bay có người lái", STATION: "Trạm RIS",
+  GEOFENCE_NEAR: "Sắp chạm ranh", COMMAND_UNACKED: "Lệnh chưa xác nhận", COMMAND_NOT_EXECUTED: "Lệnh chưa thi hành",
+  COMMAND_REJECTED: "Lệnh bị từ chối", TAKEOFF_WHILE_STOPPED: "Cất cánh khi đã dừng", INCIDENT_REPORT_DUE: "Hạn báo cáo sự cố" };
 const LEVEL = { L0: ["Bình thường", "ok"], L1: ["L1 4G/5G", "warn"], L2: ["L2 mất trạm", "bad"], L4: ["L4 lưu điện", "warn"], unknown: ["Chưa có dữ liệu", ""] };
 function toast(msg) { const d = document.createElement("div"); d.textContent = msg; document.getElementById("toast").append(d); setTimeout(() => d.remove(), 5000); }
 
@@ -22,7 +25,7 @@ async function api(path, opts = {}) {
   return data;
 }
 
-let me, canAck = false, P, blocks = [], line = null, live = { flights: [], adsb: [], rid: [], stations: [] };
+let me, canAck = false, ctl = null, P, blocks = [], line = null, live = { flights: [], adsb: [], rid: [], stations: [] };
 const alerts = new Map();   // id -> cảnh báo đang mở
 window.__b1AlertLatency = []; // ms từ giờ nguồn và từ lúc B1 nhận tới lúc hiện trên màn hình (đo bằng Playwright)
 
@@ -70,10 +73,11 @@ function drawLive() {
       <path transform="rotate(${f.track || 0})" d="M0,-9L6,7L0,3L-6,7Z"/><text x="10" y="4">${esc(f.request_ref || f.uas_id)}</text>
       <title>${esc(f.uas_id)}: Km ${f.km}, lệch ${f.lateral_m} m, ${f.alt_agl != null ? Math.round(f.alt_agl) + " m so với mặt đất" : ""}</title></g>`;
   }).join("");
-  document.getElementById("flt").innerHTML = live.flights.length ? `<table><tr><th>Chuyến</th><th>Km</th><th>Lệch</th><th>Độ cao</th><th>Pin</th><th>Đường truyền</th><th>Trạm</th><th>Mẫu</th></tr>
+  document.getElementById("flt").innerHTML = live.flights.length ? `<table><tr><th>Chuyến</th><th>Km</th><th>Lệch</th><th>Độ cao</th><th>Pin</th><th>Đường truyền</th><th>Trạm</th><th>Mẫu</th>${ctl?.canStop ? "<th></th>" : ""}</tr>
     ${live.flights.map((f) => `<tr class="${f.conformance === "nonconforming" ? "nc" : ""}"><td>${esc(f.request_ref || "")}<br><small>${esc(f.uas_id)}</small></td><td>${f.km.toFixed(2)}</td>
       <td>${Math.round(f.lateral_m)} m</td><td>${f.alt_agl != null ? Math.round(f.alt_agl) : "—"} m</td><td>${f.battery_pct != null ? Math.round(f.battery_pct) + "%" : "—"}</td>
-      <td>${esc(f.c2)}</td><td>${esc(f.station)}</td><td>${f.age_s.toFixed(1)} s</td></tr>`).join("")}</table>` : `<p class="muted">Không có chuyến đang gửi telemetry.</p>`;
+      <td>${esc(f.c2)}</td><td>${esc(f.station)}</td><td>${f.age_s.toFixed(1)} s</td>
+      ${ctl?.canStop ? `<td><button class="danger sm" data-stopflight="${f.flight_id}" data-label="${esc(f.request_ref || f.uas_id)}">Dừng</button></td>` : ""}</tr>`).join("")}</table>` : `<p class="muted">Không có chuyến đang gửi telemetry.</p>`;
   document.getElementById("stn").innerHTML = live.stations.map((s) => { const [t, c] = LEVEL[s.level] || [s.level, ""]; const w = s.weather || {};
     return `<div class="stnrow"><strong>${esc(s.station_id)}</strong> <span class="badge ${c}">${esc(t)}</span>
       <small>${w.windSpeedMs != null ? `gió ${w.windSpeedMs} m/s, giật ${w.windGustMs ?? "—"} m/s (${esc(w.kind)})` : ""}</small></div>`; }).join("");
@@ -126,7 +130,7 @@ async function stream() {
           if (!data) continue;
           const d = JSON.parse(data);
           if (ev === "hello") after = d.seq;
-          else if (ev === "alert") { after = d.seq; onAlertEvent(d); drawLive(); }
+          else if (ev === "alert") { after = d.seq; onAlertEvent(d); drawLive(); if (/^COMMAND_|INCIDENT_|BOUNDARY/.test(d.alert.kind)) ctl?.refresh(); }
           else if (ev === "live") { live = d; drawLive(); }
         }
       }
@@ -156,8 +160,14 @@ async function start() {
       <p class="muted" style="font-size:12px">Chỉ nhận biết giao thông hợp tác (telemetry, Remote ID, ADS-B). Ngưỡng vùng là giá trị demo (D6).</p></section>
     <section><div class="card"><h2 style="margin-top:0">Cảnh báo đang mở</h2><div id="alerts"></div></div>
       <div class="card"><h2 style="margin-top:0">Chuyến đang bay</h2><div id="flt"></div></div>
+      <div id="control"></div>
       <div class="card"><h2 style="margin-top:0">Trạm RIS</h2><div id="stn"></div></div></section></div>`;
+  // Bảng chuyến vẽ lại 5 lần/giây: bắt nút "Dừng" ngay khi nhấn xuống, kẻo nút bị thay giữa lúc nhấn và nhả.
+  main.addEventListener("pointerdown", (ev) => {
+    if (ev.target.dataset.stopflight) ctl.stopFlight(ev.target.dataset.stopflight, ev.target.dataset.label);
+  });
   main.addEventListener("click", async (ev) => {
+    if (ev.target.dataset.stopflight) { ctl.stopFlight(ev.target.dataset.stopflight, ev.target.dataset.label); return; }
     const id = ev.target.dataset.ack || ev.target.dataset.res;
     if (!id) return;
     try { const a = await api(`/v1/alerts/${id}/acknowledge`, { method: "POST", body: { resolve: !!ev.target.dataset.res } });
@@ -170,6 +180,7 @@ async function start() {
   line = cl;
   open.items.forEach((a) => alerts.set(a.id, a));
   live = snap;
+  ctl = mountControl({ api, esc, toast, me, hhmmss, flights: () => live.flights, blocks: () => blocks });
   base(); drawLive(); drawAlerts();
   stream();
 }

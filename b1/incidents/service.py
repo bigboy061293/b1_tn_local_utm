@@ -70,8 +70,13 @@ class IncidentService:
             if data.get("mission_id"):
                 return  # thuộc báo cáo của nhiệm vụ
             fl = [f["flight_id"] for f in data.get("flights", [])] + data.get("suspended_flight_ids", [])
-            self.open("stop_order", "critical", f"Lệnh {data['ref']}: {data['level_text']}"
-                      + (f" khối {data['block_id']}" if data.get("block_id") else ""), started_at=data["issued_at"],
+            scope = ""
+            if data.get("block_id"):
+                scope = f" (Khối {str(data['block_id']).rsplit('-', 1)[-1]})"
+            elif data.get("level") == 1 and data.get("flights"):
+                scope = f" (chuyến {data['flights'][0].get('request_ref') or data['flights'][0]['flight_id']})"
+            self.open("stop_order", "critical", f"Lệnh {data['ref']}: {data['level_text']}{scope}, {data.get('action_text') or data['action']}",
+                      started_at=data["issued_at"],
                       flight_ids=fl, links={"stop_order_ids": [data["id"]], "command_ids": data.get("command_ids", [])})
         elif kind == "mission":
             stops = [self.control.stop(uuid.UUID(i)) for i in data.get("stop_order_ids", [])]
