@@ -205,6 +205,26 @@ class RecordService:
         return {"id": out["id"], "ok": actual == digest and sig_ok and inner["ok"], "stored": True, "sha256": digest,
                 "sha256_actual": actual, "sha256_ok": actual == digest, "signature_ok": sig_ok, "files": inner["files"]}
 
+    def retention_stats(self, cutoff: dt.datetime | None) -> dict:
+        with self.sm() as s:
+            n, oldest = s.execute(select(func.count(), func.min(FlightRecord.created_at))).one()
+            due = s.scalar(select(func.count()).select_from(FlightRecord).where(FlightRecord.created_at < cutoff)) if cutoff else None
+        return {"store": "records.flight_record", "rows": n, "oldest": oldest, "due": due}
+
+    def sealed_flights(self, flight_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+        """Chuyến đã có gói hồ sơ niêm phong (kiểm mã băm trong kho cho phiên bản mới nhất)."""
+        out = set()
+        for fid in flight_ids:
+            r = self.latest(fid)
+            if r is None:
+                continue
+            try:
+                self.blob(uuid.UUID(r["id"]))
+                out.add(fid)
+            except (RecordError, FileNotFoundError):
+                log.error("chuyến %s: gói hồ sơ không kiểm được, giữ dữ liệu gốc", fid)
+        return out
+
     # ---------- tự lập sau hạ cánh ----------
 
     def tick(self) -> None:

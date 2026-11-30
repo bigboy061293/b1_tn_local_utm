@@ -48,7 +48,7 @@ def test_pack_contents_hash_and_formats(client, app, flying, dso, make_user):
     assert rec["version"] == 1 and rec["sample_count"] == n and len(rec["sha256"]) == 64
     assert {x["path"] for x in rec["files"]} == FILES - {"manifest.json"}
     _, aud = make_user(Role.AUDITOR)
-    d = client.get(f"/v1/records/{rec['id']}/download", headers=aud)
+    d = client.get(f"/v1/records/{rec['id']}/download?purpose=audit", headers=aud)
     assert d.status_code == 200 and d.headers["content-type"] == "application/zip"
     assert hashlib.sha256(d.content).hexdigest() == rec["sha256"] == d.headers["x-record-sha256"]
     z = zipfile.ZipFile(io.BytesIO(d.content))
@@ -107,7 +107,7 @@ def test_tampered_store_is_detected(client, app, flying, dso, make_user):
     _, aud = make_user(Role.AUDITOR)
     v = client.get(f"/v1/records/{rec['id']}/verify", headers=aud).json()
     assert v["ok"] is False and v["sha256_ok"] is False
-    assert client.get(f"/v1/records/{rec['id']}/download", headers=aud).status_code == 409
+    assert client.get(f"/v1/records/{rec['id']}/download?purpose=audit", headers=aud).status_code == 409
     with pytest.raises(FileExistsError):  # kho ghi một lần
         app.state.records.store.put(str(p.relative_to(path)), b"y")
 

@@ -148,7 +148,7 @@ class Step6(Run):
         recs = wait(lambda: self.b1.ok("GET", f"/v1/flights/{fid}/records", self.aud).json()["items"], 180, 2)
         t_record = time.time()
         rec = recs[0]
-        zipb = self.b1.ok("GET", f"/v1/records/{rec['id']}/download", self.aud).content
+        zipb = self.b1.ok("GET", f"/v1/records/{rec['id']}/download?purpose=audit", self.aud).content
         t = time.perf_counter()
         rp = self.b1.ok("GET", f"/v1/records/{rec['id']}/replay", self.aud).json()
         api_open_s = time.perf_counter() - t

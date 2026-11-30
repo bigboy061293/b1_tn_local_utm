@@ -12,7 +12,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from b1.audit.models import AuditLog
@@ -89,6 +89,12 @@ class AuditService:
                         return {"ok": False, "records": n - 1, "first_bad_seq": r.seq}
                     prev = r.hash
                 after = rows[-1].seq
+
+    def stats(self) -> dict:
+        """Số bản ghi và bản ghi cũ nhất (danh mục dữ liệu, thời hạn lưu F-11, F-12)."""
+        with self.sm() as s:
+            n, oldest = s.execute(select(func.count(), func.min(AuditLog.at))).one()
+        return {"store": "audit.audit_log", "rows": n, "oldest": oldest}
 
     def for_targets(self, target_ids: list[str], limit: int = 20_000) -> list[dict]:
         """Mọi bản ghi của các đối tượng (chuyến, lệnh, lệnh dừng...), theo thứ tự chuỗi, kèm mã băm để kiểm lại."""

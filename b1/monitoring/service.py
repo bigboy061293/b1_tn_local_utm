@@ -19,7 +19,7 @@ import time
 import uuid
 from collections import deque
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -326,6 +326,23 @@ class MonitorService:
         self.audit.record(actor, "monitoring.alert.resolve" if resolve else "monitoring.alert.acknowledge", target_type="alert",
                           target_id=alert_id, before=before, after={"state": out["state"]}, detail={"note": note, "kind": out["kind"]})
         return out
+
+    def retention_stats(self, cutoff: dt.datetime) -> list[dict]:
+        with self.sm() as s:
+            out = []
+            for name, model, col in (("monitoring.alert", Alert, Alert.raised_at), ("monitoring.event", MonitorEvent, MonitorEvent.at)):
+                n, oldest = s.execute(select(func.count(), func.min(col)).select_from(model)).one()
+                due = s.scalar(select(func.count()).select_from(model).where(col < cutoff))
+                out.append({"store": name, "rows": n, "oldest": oldest, "due": due})
+            return out
+
+    def purge_before(self, cutoff: dt.datetime) -> dict:
+        """Xoá sự kiện luồng và cảnh báo đã giải toả trước `cutoff` (cảnh báo của chuyến đã nằm trong gói hồ sơ)."""
+        with self.sm() as s:
+            e = s.execute(delete(MonitorEvent).where(MonitorEvent.at < cutoff)).rowcount
+            a = s.execute(delete(Alert).where(Alert.raised_at < cutoff, Alert.resolved_at.is_not(None))).rowcount
+            s.commit()
+        return {"monitoring.event": e, "monitoring.alert": a}
 
     def events_after(self, seq: int, limit: int = 500) -> list[dict]:
         with self.sm() as s:

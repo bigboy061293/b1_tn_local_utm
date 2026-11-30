@@ -1,6 +1,7 @@
-# Hồ sơ chuyến bay, phát lại, báo cáo (bước 6)
+# Hồ sơ chuyến bay, phát lại, báo cáo, quản lý dữ liệu (bước 6)
 
-Đặc tả B1 v0.1, Mục 4.6 và F-10: gói hồ sơ niêm phong SHA-256, phát lại ≥10 Hz, báo cáo kết quả bay thử.
+Đặc tả B1 v0.1, Mục 4.6, 7.2, F-10, F-11: gói hồ sơ niêm phong SHA-256, phát lại ≥10 Hz, báo cáo kết quả bay thử,
+nhóm dữ liệu, thời hạn lưu, làm mờ, trích xuất có kiểm soát quyền.
 
 ## Gói hồ sơ chuyến bay (lớp L8)
 
@@ -12,8 +13,9 @@ thêm phiên bản.
 - **Tự lập:** khi chuyến ở trạng thái `landed` và không có mẫu mới trong `B1_RECORDS_SETTLE_S` giây (mặc định 60, để kịp
   nhận mẫu gửi bù). Cán bộ (Trưởng bộ phận, Cán bộ an toàn bay trực ban, Kỹ thuật viên bay thử) lập thêm phiên bản bằng
   `POST /v1/flights/{id}/records`.
-- **Đọc:** `GET /v1/flights/{id}/records`, `GET /v1/records/{rid}`, `GET /v1/records/{rid}/download` (ZIP; B1 băm lại trước khi
-  trả, kho bị sửa thì trả 409; mỗi lần tải ghi nhật ký), `GET /v1/records/{rid}/verify` (mã băm, chữ ký, từng tệp).
+- **Đọc:** `GET /v1/flights/{id}/records`, `GET /v1/records/{rid}`, `GET /v1/records/{rid}/download?purpose=` (ZIP gốc, cần
+  quyền đọc dữ liệu cá nhân và mục đích; B1 băm lại trước khi trả, kho bị sửa thì trả 409; mỗi lần tải ghi nhật ký kèm mục đích),
+  `GET /v1/records/{rid}/export` (xem Quản lý dữ liệu), `GET /v1/records/{rid}/verify` (mã băm, chữ ký, từng tệp).
 - **Thay kho:** dịch vụ chỉ dùng `put`, `get`, `exists` của `RecordStore` (`b1/records/storage.py`), nên thay thư mục bằng kho
   đối tượng có khoá WORM không phải sửa lớp xử lý (AT-13).
 
@@ -75,6 +77,39 @@ Bảng `records.test_report`; mỗi báo cáo dựa trên đúng một phiên b�
 
 Giả định chờ duyệt: danh sách 11 nhóm; kỹ thuật viên bay thử và Trưởng bộ phận viết, Trưởng bộ phận ký; PDF chưa đạt PDF/A-3.
 
+## Quản lý dữ liệu (F-11, Mục 7.2)
+
+Dịch vụ `b1/datagov`. Không có bảng riêng: đọc và xoá qua API Python của từng dịch vụ sở hữu kho (AT-13).
+
+- **Danh mục:** `GET /v1/data/catalog`: 3 nhóm (cá nhân, kỹ thuật, an ninh), kho thuộc nhóm nào, dịch vụ sở hữu, xử lý khi
+  hết hạn, các trường cá nhân, mục đích trích xuất (`b1/datagov/catalog.py`).
+- **Thời hạn lưu:** `B1_RETENTION_DAYS_PERSONAL|TECHNICAL|SECURITY` (số ngày). Để trống là chưa chốt (UBND tỉnh quyết): B1 không
+  xoá gì của nhóm đó. `GET /v1/data/retention`: số bản ghi, bản ghi cũ nhất, số đến hạn từng kho. `POST /v1/data/retention/run`
+  (`dry_run` mặc định true; Kỹ sư công nghệ thông tin, Trưởng bộ phận, xác thực đa yếu tố); `B1_RETENTION_AUTO=true` để B1 tự
+  chạy mỗi `B1_RETENTION_INTERVAL_S` giây. Mỗi lần chạy ghi nhật ký `datagov.retention.run` với số bản ghi từng kho.
+
+| Kho | Nhóm | Khi hết hạn |
+|---|---|---|
+| `telemetry.sample` | kỹ thuật | Xoá, chỉ của chuyến có gói hồ sơ kiểm được mã băm trong kho; chuyến chưa có gói thì giữ |
+| `telemetry.rejected`, `surveillance.record` | kỹ thuật | Xoá |
+| `monitoring.event`, `monitoring.alert` | an ninh | Xoá sự kiện; xoá cảnh báo đã giải toả |
+| `records.flight_record`, `records.test_report` | an ninh | Không tự xoá; báo số đến hạn để người có thẩm quyền quyết |
+| `audit.audit_log` | cá nhân | Không xoá trước 5 năm (F-12), chỉ ghi thêm; B1 chưa xoá nhật ký |
+| `registry.*`, `identity.user_account` | cá nhân | Chưa tự xoá: theo hồ sơ khách hàng, vòng đời tài khoản (thiết kế chi tiết) |
+
+- **Trích xuất:** `GET /v1/records/{rid}/export?purpose=&profile=auto|full|redacted`. Mục đích bắt buộc, trong danh mục. `auto`:
+  người có quyền đọc dữ liệu cá nhân (Trưởng bộ phận, Kiểm toán) nhận bản đầy đủ, người khác nhận bản làm mờ; đòi bản đầy đủ khi
+  không có quyền thì 403 và ghi nhật ký. Bản trích xuất là ZIP dẫn xuất định dạng `b1.flight-record-export/0.1`: manifest ghi
+  `derived_from` (mã, SHA-256, chữ ký gói gốc), mục đích, người trích xuất, cách làm mờ, mã băm từng tệp và tệp nào trùng gói
+  gốc. Header `X-Export-SHA256`, `X-Export-Signature` (JWS của B1 trên mã băm bản trích xuất và gói gốc). Gói gốc không đổi.
+- **Làm mờ:** các trường cá nhân (người thao tác, người ký, người lập, mã người điều khiển, mã khách hàng…) thay bằng bí danh
+  `ẩn-xxxxxxxx` (HMAC-SHA256 theo khoá B1 và mã lần trích xuất): trong một bản cùng người cùng bí danh, giữa hai bản không nối
+  được. Bỏ hẳn vị trí người điều khiển, địa chỉ IP, phần tường thuật. Vai trò giữ lại. Tác nhân hệ thống (`system:…`) giữ nguyên.
+  Telemetry, quỹ đạo không có trường cá nhân nên giữ nguyên. `summary.pdf` dựng lại từ danh mục đã làm mờ.
+
+Giả định chờ duyệt: thời hạn lưu từng nhóm (chờ UBND tỉnh); ai có quyền đọc dữ liệu cá nhân, ai áp thời hạn lưu; "làm mờ" là
+che trường cá nhân khi trích xuất, làm mờ hình ảnh làm khi có dữ liệu camera.
+
 ## Kiểm thử
 
 - `tests/test_records.py`: nội dung và mã băm từng tệp, đọc được CSV, Parquet, GeoJSON, KML, PDF; phiên bản tăng; quyền;
@@ -82,6 +117,9 @@ Giả định chờ duyệt: danh sách 11 nhóm; kỹ thuật viên bay thử v
   đúng số khung, đánh dấu khoảng mất dữ liệu, quyền.
 - `tests/test_reports.py`: cộng ngày làm việc; nháp tự lập từ gói, đủ 11 nhóm; quyền viết, ký; ký thiếu kết luận bị chặn; PDF đúng
   mã băm, chữ ký kiểm được; đã ký không sửa được (API và trigger); phiên bản mới; cảnh báo quá hạn.
+- `tests/test_datagov.py`: bí danh nhất quán trong một bản, khác giữa hai bản; trích xuất làm mờ, đầy đủ theo quyền, mục đích
+  bắt buộc, chữ ký, nhật ký kể cả lần bị từ chối; chưa chốt hạn thì không xoá; hết hạn chỉ xoá telemetry của chuyến đã có gói,
+  gói vẫn kiểm được và phát lại được; quyền chạy.
 - `tools/at_step6_twin.py` + `tools/at_step6_ui.js`: chuyến 30 phút 10 Hz trên bản sao số, đo thời gian lập gói, mở phát lại
   qua API và trình duyệt, thử các nút trên màn hình; nháp báo cáo, Trưởng bộ phận viết và ký trên màn hình
   (`tools/at_step6_report_ui.js`). Biên bản `docs/acceptance/step6.md`.
