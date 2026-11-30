@@ -14,6 +14,9 @@ import uuid
 
 log = logging.getLogger("b1.mqtt")
 TOPIC = "b1/v1/telemetry/+"
+# Lệnh xuống (bước 5): B1 đăng b1/v1/commands/{flightId}, trạm điều khiển của khách xác nhận lên …/{flightId}/ack.
+COMMAND_TOPIC = "b1/v1/commands/{}"
+ACK_TOPIC = "b1/v1/commands/+/ack"
 
 
 class MqttBridge:
@@ -32,10 +35,13 @@ class MqttBridge:
             self.client.tls_set(ca_certs=ca_file, certfile=cert_file, keyfile=key_file, tls_version=ssl.PROTOCOL_TLS_CLIENT)
         self.client.on_connect = self._on_connect
         self.client.on_message = self._on_message
+        self.connected = False
+        self.on_command_ack = None  # callable(command_id, flight_id, result, detail), do dịch vụ lệnh gắn vào
 
     def _on_connect(self, client, userdata, flags, reason_code, properties):
         log.info("MQTT kết nối %s:%s (%s)", self.host, self.port, reason_code)
-        client.subscribe(TOPIC, qos=1)
+        client.subscribe([(TOPIC, 1), (ACK_TOPIC, 1)])
+        self.connected = True
 
     def _on_message(self, client, userdata, msg):
         self.stats["messages"] += 1
@@ -48,11 +54,28 @@ class MqttBridge:
             log.info("MQTT %s: %s", msg.topic, e)
 
     def handle(self, topic: str, payload: bytes) -> dict:
+        if topic.startswith("b1/v1/commands/") and topic.endswith("/ack"):
+            return self.handle_ack(topic, payload)
         fid = uuid.UUID(topic.rsplit("/", 1)[-1])
         body = json.loads(payload)
         samples = body["samples"] if isinstance(body, dict) and "samples" in body else [body]
         target = self.telemetry.check_target(self.telemetry.target(fid), None, backfill=False)
         return self.telemetry.ingest(target, samples[:200], "mqtt")
+
+    def handle_ack(self, topic: str, payload: bytes) -> dict:
+        fid = uuid.UUID(topic.split("/")[3])
+        body = json.loads(payload)
+        if self.on_command_ack is not None:
+            self.on_command_ack(uuid.UUID(body["commandId"]), fid, body.get("result", "accepted"), body.get("detail"))
+        return {"accepted": 0, "rejected": []}
+
+    def send(self, msg: dict, kind: str, flight_id: uuid.UUID) -> str | None:
+        """Đăng lệnh xuống cho trạm điều khiển của khách (QoS 1). Trả None khi chưa kết nối máy chủ MQTT."""
+        if not self.connected:
+            return None
+        topic = COMMAND_TOPIC.format(flight_id)
+        info = self.client.publish(topic, json.dumps(msg, ensure_ascii=False), qos=1)
+        return f"{topic} mid {info.mid}"
 
     def start(self) -> None:
         self.client.connect_async(self.host, self.port, keepalive=30)

@@ -91,3 +91,30 @@ def in_polygon(p: Pt, geometry: dict) -> bool:
 def distance_to_ring_m(p: Pt, ring: Sequence[Sequence[float]]) -> float:
     """Khoảng cách tới cạnh gần nhất của vòng (dương), mét."""
     return Polyline(list(ring) + ([ring[0]] if tuple(ring[0]) != tuple(ring[-1]) else [])).project(p)[0]
+
+
+def nearest_on_ring(p: Pt, ring: Sequence[Sequence[float]]) -> tuple[float, Pt]:
+    """(khoảng cách, điểm gần nhất trên cạnh vòng) tới p, mét và (lon, lat)."""
+    lat0 = p[1]
+    kx, ky = scale(lat0)
+    px, py = p[0] * kx, p[1] * ky
+    pts = list(ring) + ([ring[0]] if tuple(ring[0]) != tuple(ring[-1]) else [])
+    best = (math.inf, (p[0], p[1]))
+    for a, b in zip(pts, pts[1:]):
+        ax, ay, bx, by = a[0] * kx, a[1] * ky, b[0] * kx, b[1] * ky
+        dx, dy = bx - ax, by - ay
+        seg2 = dx * dx + dy * dy
+        t = 0.0 if seg2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / seg2))
+        cx, cy = ax + t * dx, ay + t * dy
+        d = math.hypot(px - cx, py - cy)
+        if d < best[0]:
+            best = (d, (cx / kx, cy / ky))
+    return best
+
+
+def bearing_deg(a: Pt, b: Pt) -> float:
+    """Hướng từ a tới b (độ, 0 = Bắc, theo chiều kim đồng hồ), trên mặt phẳng cục bộ: đủ cho khoảng cách vài chục km."""
+    lat0 = (a[1] + b[1]) / 2
+    ax, ay = _xy(a[0], a[1], lat0)
+    bx, by = _xy(b[0], b[1], lat0)
+    return (math.degrees(math.atan2(bx - ax, by - ay)) + 360.0) % 360.0

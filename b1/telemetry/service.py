@@ -17,8 +17,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from b1.telemetry import schema
 from b1.telemetry.models import CtSession, RejectedSample, Sample
 
-LIVE_STATES = ("cleared", "airborne")
-BACKFILL_STATES = ("cleared", "airborne", "landed", "closed")
+# suspended: lệnh dừng khối, hành lang đã rút cho phép cất cánh. Vẫn nhận telemetry để thấy và báo nếu phương tiện vẫn bay.
+LIVE_STATES = ("cleared", "suspended", "airborne")
+BACKFILL_STATES = ("cleared", "suspended", "airborne", "landed", "closed")
 
 
 class IngestError(Exception):
@@ -162,6 +163,11 @@ class TelemetryService:
         for r in rows:
             if r["armed"]:
                 self._disarmed_since.pop(t.id, None)
+                if t.state == "suspended" and self.monitor and not self.monitor.is_open(t.id, "TAKEOFF_WHILE_STOPPED"):
+                    from b1.monitoring.rules import Condition
+                    self.monitor.raise_condition(Condition("TAKEOFF_WHILE_STOPPED", "critical",
+                                                           "Phương tiện bật động cơ dù cho phép cất cánh đã bị lệnh dừng rút lại"),
+                                                 t.id, r["t_source"], r["t_receive"])
                 if t.state == "cleared" and self.operations.transition(t.id, ("cleared",), "airborne"):
                     t.state = "airborne"
                     if self.monitor:

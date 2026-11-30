@@ -40,6 +40,7 @@ class Perm(str, enum.Enum):
     DUTY_MANAGE = "duty.manage"                # lịch trực của Trưởng bộ phận và Cán bộ an toàn bay trực ban
     STATION_SUBMIT = "station.submit"          # I-06: trạm RIS gửi bản ghi
     ALERT_ACK = "alert.ack"                    # F-06: xác nhận, đóng cảnh báo
+    MISSION_MANAGE = "mission.manage"          # F-08: kích hoạt, kết thúc chế độ phục vụ nhiệm vụ an ninh – quốc phòng
 
 
 R, P = Role, Perm
@@ -69,12 +70,14 @@ GRANTS: dict[Perm, frozenset[Role]] = {
     P.STATION_SUBMIT: frozenset({R.RIS_STATION}),
     # Người trực màn hình vận hành xử lý cảnh báo: Cán bộ an toàn bay trực ban và Trưởng bộ phận (như F-04, F-07).
     P.ALERT_ACK: frozenset({R.CORRIDOR_HEAD, R.DUTY_SAFETY_OFFICER}),
+    # Bộ Quốc phòng, Bộ Công an chỉ đọc trên B1 (Mục 1.1): Trưởng bộ phận kích hoạt nhiệm vụ theo văn bản yêu cầu (giả định bước 5).
+    P.MISSION_MANAGE: frozenset({R.CORRIDOR_HEAD}),
 }
 
 # Thao tác đặc quyền: luôn đòi xác thực đa yếu tố.
 PRIVILEGED: frozenset[Perm] = frozenset({P.FLIGHT_CLEAR_TAKEOFF, P.STOP_ISSUE, P.SCHEDULE_MANAGE, P.USER_MANAGE, P.PORTAL_ADMIN,
                                          P.CUSTOMER_MANAGE, P.REGISTRY_VERIFY, P.CONFORMANCE_RECORD,
-                                         P.AIRSPACE_MANAGE, P.DUTY_MANAGE, P.ALERT_ACK})
+                                         P.AIRSPACE_MANAGE, P.DUTY_MANAGE, P.ALERT_ACK, P.MISSION_MANAGE})
 
 
 def allowed(roles: frozenset[Role] | set[Role], perm: Perm) -> bool:

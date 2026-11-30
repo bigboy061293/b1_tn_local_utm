@@ -87,5 +87,22 @@ class Settings(BaseSettings):
     mqtt_ca_file: str | None = None
     mqtt_cert_file: str | None = None
     mqtt_key_file: str | None = None
+    # ---------- Bước 5: lệnh tới phương tiện, thang dừng, nhiệm vụ, báo cáo sự cố ----------
+    # Lệnh hết hạn sau chừng này giây; gửi lại (MQTT, MAVLink) mỗi chừng này giây tới khi được xác nhận.
+    command_ttl_s: float = 600.0
+    command_resend_s: float = 1.0
+    # Ngưỡng cam kết đang đề xuất (AT-02, chờ phương án an toàn): xác nhận ≤ 5 giây, thấy thi hành ≤ 30 giây; quá thì cảnh báo.
+    command_ack_timeout_s: float = 5.0
+    command_exec_timeout_s: float = 30.0
+    # Vượt rào địa lý (AT-07): cảnh báo trước khi còn chừng này mét tới ranh; khi vượt, B1 tự gửi lệnh này nếu phương tiện
+    # chưa tự quay về, hạ cánh (để trống thì chỉ cảnh báo). Không gửi lại cho cùng chuyến trong chừng này giây.
+    geofence_warn_m: float = 200.0
+    geofence_auto_action: str | None = "LAND"
+    geofence_command_cooldown_s: float = 60.0
+    # Nhiệm vụ an ninh – quốc phòng: yêu cầu bị huỷ được quyền đặt lại tới hết nhiệm vụ cộng chừng này ngày.
+    mission_rebook_days: int = 7
+    # Báo cáo sự cố: phải ký trong chừng này giây kể từ sự cố (F-09: 05–10 phút); nhắc trước hạn chừng này giây.
+    incident_sign_due_s: float = 600.0
+    incident_remind_before_s: float = 120.0
     # Chạy vòng kiểm định kỳ trong tiến trình API (tắt khi chạy tiến trình giám sát riêng).
     monitor_background: bool = True

@@ -7,7 +7,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from b1.operations.models import DutyShift, Flight
+from b1.operations.models import Clearance, DutyShift, Flight
 
 
 class OperationsService:
@@ -23,12 +23,12 @@ class OperationsService:
             s.commit()
             return f.id
 
-    def cancel_flight(self, flight_id: uuid.UUID) -> str:
+    def cancel_flight(self, flight_id: uuid.UUID, from_states: tuple[str, ...] = ("scheduled",)) -> str:
         with self.sm() as s:
             f = s.get(Flight, flight_id, with_for_update=True)
             if f is None:
                 return "missing"
-            if f.state == "scheduled":
+            if f.state in from_states:
                 f.state = "cancelled"
                 f.version += 1
                 s.commit()
@@ -78,3 +78,44 @@ class OperationsService:
             return [{"id": f.id, "uas_id": f.uas_id, "state": f.state, "block_ids": f.block_ids or [], "request_ref": f.request_ref,
                      "customer_id": f.customer_id, "starts_at": f.starts_at, "ends_at": f.ends_at}
                     for f in s.scalars(select(Flight).where(Flight.state.in_(states)))]
+
+    def affected(self, block_ids: list[str] | None, start: dt.datetime, end: dt.datetime, states: tuple[str, ...]) -> list[dict]:
+        """Chuyến ở các trạng thái `states` có khung giờ giao [start, end) và dùng ít nhất một khối trong `block_ids`
+        (None = toàn hành lang)."""
+        with self.sm() as s:
+            q = select(Flight).where(Flight.state.in_(states), Flight.starts_at < end, Flight.ends_at > start)
+            out = []
+            for f in s.scalars(q):
+                if block_ids is None or set(block_ids) & set(f.block_ids or []):
+                    out.append({"id": f.id, "uas_id": f.uas_id, "state": f.state, "block_ids": f.block_ids or [],
+                                "request_ref": f.request_ref, "customer_id": f.customer_id, "starts_at": f.starts_at,
+                                "ends_at": f.ends_at})
+            return out
+
+    def suspend(self, flight_ids: list[uuid.UUID]) -> list[uuid.UUID]:
+        """Rút lại cho phép cất cánh (lệnh dừng khối, hành lang) với chuyến chưa bay."""
+        done = []
+        with self.sm() as s:
+            for fid in flight_ids:
+                f = s.get(Flight, fid, with_for_update=True)
+                if f is not None and f.state == "cleared":
+                    f.state, f.version = "suspended", f.version + 1
+                    done.append(fid)
+            s.commit()
+        return done
+
+    def unsuspend(self, flight_ids: list[uuid.UUID], why: str) -> list[uuid.UUID]:
+        """Mở lại khối: chuyến bị rút cho phép về scheduled, bản ghi cho phép cũ bị thu hồi, phải cho phép cất cánh lại."""
+        done = []
+        now = dt.datetime.now(dt.timezone.utc)
+        with self.sm() as s:
+            for fid in flight_ids:
+                f = s.get(Flight, fid, with_for_update=True)
+                if f is None or f.state != "suspended":
+                    continue
+                f.state, f.version, f.takeoff_cleared_by, f.takeoff_cleared_at = "scheduled", f.version + 1, None, None
+                for c in s.scalars(select(Clearance).where(Clearance.flight_id == fid, Clearance.revoked_at.is_(None))):
+                    c.revoked_at, c.revoked_reason = now, why[:300]
+                done.append(fid)
+            s.commit()
+        return done

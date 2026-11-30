@@ -177,6 +177,22 @@ def live_block(app):
 
 
 @pytest.fixture(scope="session")
+def live_block2(app):
+    """Khối 2 đã hiệp đồng và kích hoạt (bài thang dừng, rào địa lý hai khối liền nhau)."""
+    from b1.airspace import package as pkg
+    from b1.audit.service import SYSTEM
+
+    sp = app.state.airspace
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    a = sp.create_activation(SYSTEM, "block-2", now - dt.timedelta(hours=1), now + dt.timedelta(hours=8), [])
+    sp.coordinate(SYSTEM, a.id, result="approved", package_sha256=pkg.sha256(sp.package(a.id)), reference="CV-TEST/2",
+                  counterpart="Kiểm thử")
+    out = sp.activate(SYSTEM, a.id)
+    app.state.monitor.invalidate_context()
+    return out
+
+
+@pytest.fixture(scope="session")
 def ready_flight(app, live_block):
     """Tạo chuyến đã xếp lịch trong khối 1 đang kích hoạt, bắt đầu sau `start_in_min` phút."""
     def _make(start_in_min: int = 10, minutes: int = 30, block_ids=("block-1",)) -> str:
@@ -244,14 +260,14 @@ def flying(app, client, make_user, onboard, live_block):
 
     Trả dict: fid, uas, tel (headers token khách có phạm vi telemetry:write), o (kết quả onboard).
     """
-    def _make(start_in_min: int = 5, minutes: int = 60) -> dict:
+    def _make(start_in_min: int = 5, minutes: int = 60, block_ids=("block-1",)) -> dict:
         o = onboard()
         uas = client.get(f"/v1/registry/aircraft/{o['aircraft_id']}", headers=o["customer"]).json()["uas_id"]
         now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
         st = now + dt.timedelta(minutes=start_in_min)
         fid = app.state.operations.create_flight(request_ref=f"HL-{now:%Y%m%d}-{uuid.uuid4().int % 10_000:04d}", uas_id=uas,
                                                  customer_id=uuid.UUID(o["customer_id"]), starts_at=st,
-                                                 ends_at=st + dt.timedelta(minutes=minutes), block_ids=["block-1"], bvlos=True)
+                                                 ends_at=st + dt.timedelta(minutes=minutes), block_ids=list(block_ids), bvlos=True)
         from b1.identity.roles import Role
         _, dso = make_user(Role.DUTY_SAFETY_OFFICER)
         r = client.post(f"/v1/flights/{fid}/takeoff-clearance", headers=dso, json=CLEARANCE_BODY)

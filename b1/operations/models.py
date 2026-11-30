@@ -22,7 +22,8 @@ class Flight(Base):
     ends_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     block_ids: Mapped[list | None] = mapped_column(JSONB)
     bvlos: Mapped[bool | None] = mapped_column()
-    # scheduled | cleared | airborne | landed | closed | cancelled
+    # scheduled | cleared | suspended | airborne | landed | closed | cancelled
+    # suspended: đã cho phép cất cánh nhưng lệnh dừng khối, hành lang rút lại; mở lại thì về scheduled và phải cho phép lại.
     state: Mapped[str] = mapped_column(String(20), default="scheduled")
     takeoff_cleared_by: Mapped[uuid.UUID | None] = mapped_column()
     takeoff_cleared_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
@@ -49,9 +50,11 @@ class Clearance(Base):
     __tablename__ = "clearance"
     __table_args__ = {"schema": "operations"}
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    flight_id: Mapped[uuid.UUID] = mapped_column(index=True, unique=True)
+    flight_id: Mapped[uuid.UUID] = mapped_column(index=True)
     record: Mapped[dict] = mapped_column(JSONB)       # nội dung đã ký
     record_sha256: Mapped[str] = mapped_column(String(64))
     signature: Mapped[str] = mapped_column(Text)      # JWS dạng gọn, ES256, khoá của B1
     signed_by: Mapped[uuid.UUID] = mapped_column()
     signed_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))  # lệnh dừng rút lại
+    revoked_reason: Mapped[str | None] = mapped_column(String(300))

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import pathlib
 import threading
 import time
@@ -26,6 +27,8 @@ from b1 import geo
 from b1.audit.service import Actor, AuditService
 from b1.monitoring import rules
 from b1.monitoring.models import Alert, MonitorEvent
+
+log = logging.getLogger("b1.monitoring")
 
 
 def _now() -> dt.datetime:
@@ -55,7 +58,10 @@ class MonitorService:
     def __init__(self, sm: sessionmaker[Session], settings, audit: AuditService, airspace, operations):
         self.sm, self.s, self.audit, self.airspace, self.operations = sm, settings, audit, airspace, operations
         self.th = rules.Thresholds(settings.normal_half_width_m, settings.contingency_half_width_m,
-                                   settings.battery_warn_pct, settings.battery_crit_pct)
+                                   settings.battery_warn_pct, settings.battery_crit_pct, settings.geofence_warn_m)
+        self.control = None   # thang dừng: tự gửi lệnh khi vượt rào địa lý (gắn sau khi tạo)
+        self.commands = None  # dịch vụ lệnh: kiểm thi hành theo từng mẫu
+        self.periodic: list = []  # việc định kỳ của dịch vụ khác (lệnh quá hạn, nhiệm vụ tới giờ, hạn ký báo cáo sự cố)
         d = corridor_path(settings.corridor_dir)
         cl = json.loads((d / "centerline.geojson").read_text(encoding="utf-8"))["features"][0]
         self.centerline = geo.Polyline(cl["geometry"]["coordinates"], cl["properties"].get("length_km", 0) * 1000 or None)
@@ -121,10 +127,16 @@ class MonitorService:
                 "received_mono": time.monotonic(), "lateral_m": m["lateral_m"], "km": m["km"], "station": station,
                 "station_dist_m": round(dist), "conformance": "nonconforming" if nonconf else "conforming",
                 "block_ids": flight.get("block_ids") or [],
+                "home": prev["home"] if prev and prev.get("home") else (row["lon"], row["lat"]),
             }
             self.history.setdefault(fid, deque(maxlen=400)).append(
                 (row["t_source"].timestamp(), row["lon"], row["lat"], row.get("alt_amsl")))
             emitted += self._sync(fid, row["uas_id"], conds, row["t_source"], row["t_receive"])
+        if self.commands is not None:
+            self.commands.observe(fid, row)
+        breach = next((c for c in conds if c.kind == "BOUNDARY"), None)
+        if breach is not None and self.control is not None:
+            self.control.on_breach(flight, row, breach.message)
         return emitted
 
     def flight_of_uas(self, uas_id: str) -> uuid.UUID | None:
@@ -273,6 +285,11 @@ class MonitorService:
                     del self.live[fid]
             if self.surveillance is not None:
                 out += self.surveillance.health_tick(self)
+        for f in self.periodic:  # ngoài khoá: các việc này tự phát cảnh báo qua raise_condition
+            try:
+                f()
+            except Exception:  # noqa: BLE001
+                log.exception("việc định kỳ lỗi")
         return out
 
     # ---------- đọc, xác nhận ----------

@@ -82,6 +82,10 @@ def preconditions(request: Request, p: Principal, f: Flight, body: ClearanceIn, 
         out.append({"code": "BLOCKS_ACTIVE", "ok": not missing,
                     "detail": "mọi khối của chuyến đã kích hoạt phủ trọn khung giờ" if not missing
                     else f"khối chưa kích hoạt phủ khung giờ: {', '.join(missing)}"})
+        stops = st.control.stops_covering(f.block_ids) if getattr(st, "control", None) else []
+        out.append({"code": "NOT_STOPPED", "ok": not stops,
+                    "detail": "không có lệnh dừng khối, dừng hành lang đang hiệu lực" if not stops
+                    else "đang có lệnh dừng: " + ", ".join(f"{x['ref']} (cấp {x['level']})" for x in stops)})
     holders = [r for r in (Role.DUTY_SAFETY_OFFICER, Role.CORRIDOR_HEAD) if r in p.roles]
     need = st.settings.duty_required_roles
     duty_ok = any(r.value not in need or st.operations.on_duty(p.user_id, r.value, now) for r in holders)
@@ -147,7 +151,7 @@ def clear_takeoff(flight_id: uuid.UUID, body: ClearanceIn, request: Request,
 @router.get("/{flight_id}/clearance")
 def get_clearance(flight_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL)),
                   s: Session = Depends(get_session)) -> dict:
-    c = s.scalar(select(Clearance).where(Clearance.flight_id == flight_id))
+    c = s.scalar(select(Clearance).where(Clearance.flight_id == flight_id).order_by(Clearance.signed_at.desc()).limit(1))
     if not c:
         raise HTTPException(404, "chuyến chưa được cho phép cất cánh")
     try:
@@ -157,7 +161,7 @@ def get_clearance(flight_id: uuid.UUID, request: Request, p: Principal = Depends
     except Exception:  # noqa: BLE001  chữ ký hỏng thì báo không hợp lệ, không ném lỗi
         valid = False
     return {"id": str(c.id), "flight_id": str(flight_id), "record": c.record, "sha256": c.record_sha256, "signature": c.signature,
-            "signature_valid": valid, "signed_at": c.signed_at}
+            "signature_valid": valid, "signed_at": c.signed_at, "revoked_at": c.revoked_at, "revoked_reason": c.revoked_reason}
 
 
 # ---------- lịch trực ----------

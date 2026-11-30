@@ -55,6 +55,8 @@ class SchedulingService:
     def __init__(self, sm: sessionmaker[Session], registry: RegistryService, operations: OperationsService, audit: AuditService,
                  notify: NotifyService | None = None):
         self.sm, self.registry, self.ops, self.audit, self.notify = sm, registry, operations, audit, notify
+        # F-08: chế độ phục vụ nhiệm vụ. Hàm (block_ids, start, end) -> mã nhiệm vụ đang chiếm vùng và khung giờ, hoặc None.
+        self.mission_conflict = None
 
     def _tell(self, r: FlightRequest, kind: str, title: str, body: str, dedup: str | None = None) -> None:
         if self.notify:
@@ -228,6 +230,26 @@ class SchedulingService:
                           before={"status": before}, after={"status": "cancelled"})
         return r
 
+    def release_for_mission(self, actor: Actor, flight_ids: list[uuid.UUID], mission_ref: str, rebook_until: dt.datetime) -> list[str]:
+        """F-08: khung đã xếp của các chuyến bị huỷ vì nhiệm vụ; yêu cầu được quyền đặt lại (xếp trước khi trùng khung)."""
+        done = []
+        with self.sm() as s:
+            items = list(s.scalars(select(RequestItem).where(RequestItem.flight_id.in_(flight_ids)).with_for_update()))
+            for i in items:
+                r = s.get(FlightRequest, i.request_id, with_for_update=True)
+                i.status, i.last_reason = "cancelled", "MISSION"
+                if not r.rebook_right_until or r.rebook_right_until < rebook_until:
+                    r.rebook_right_until = rebook_until
+                done.append(r.queue_no)
+                self._tell(r, "mission_cancelled", f"Lịch {i.day:%d/%m/%Y} khung {i.slot + 1} ({r.queue_no}) bị huỷ vì nhiệm vụ",
+                           f"Hành lang phục vụ nhiệm vụ an ninh – quốc phòng {mission_ref}. Yêu cầu của quý khách được quyền đặt lại "
+                           f"(xếp trước khi trùng khung) đến {rebook_until.astimezone(TZ):%H:%M %d/%m/%Y}.", dedup=f"mission:{i.id}")
+            s.commit()
+        if items:
+            self.audit.record(actor, "scheduling.release_for_mission", target_type="mission", target_id=mission_ref,
+                              detail={"queue_nos": done, "rebook_until": rebook_until})
+        return done
+
     # --- kỳ xếp lịch ------------------------------------------------------------------------------------------------
     def run(self, actor: Actor, now: dt.datetime | None = None) -> SchedulingRun:
         now = now or _now()
@@ -294,7 +316,10 @@ class SchedulingService:
                 r = reqs[i.request_id]
                 blocks = set(r.block_ids)
                 here = occupied[(i.day, i.slot)]
-                if not blocks <= set(p.open_blocks):
+                mission = self.mission_conflict(r.block_ids, i.starts_at, i.ends_at) if self.mission_conflict else None
+                if mission:
+                    reason = "MISSION_MODE"
+                elif not blocks <= set(p.open_blocks):
                     reason = "BLOCK_CLOSED"
                 elif len(here) >= p.max_concurrent_corridor:
                     reason = "CORRIDOR_FULL"
@@ -305,7 +330,8 @@ class SchedulingService:
                 if reason:
                     i.status, i.last_reason, i.decided_in_run = "not_scheduled", reason, run_id
                     self._tell(r, "not_scheduled", f"Không xếp được khung {i.day} khung {i.slot + 1} ({r.queue_no})",
-                               {"BLOCK_CLOSED": "Khối chưa mở.", "CORRIDOR_FULL": "Hành lang đã đủ 2 chuyến trong khung này.",
+                               {"MISSION_MODE": "Hành lang đang phục vụ nhiệm vụ an ninh – quốc phòng trong vùng và khung giờ này.",
+                                "BLOCK_CLOSED": "Khối chưa mở.", "CORRIDOR_FULL": "Hành lang đã đủ 2 chuyến trong khung này.",
                                 "BLOCK_TAKEN": "Khối đã được xếp cho yêu cầu ưu tiên hơn."}[reason], dedup=f"ns:{i.id}")
                     decisions.append({"queue_no": r.queue_no, "item_id": str(i.id), "day": str(i.day), "slot": i.slot,
                                       "decision": "not_scheduled", "reason": reason})
