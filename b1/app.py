@@ -34,6 +34,7 @@ from b1.portal.routes import STATIC as PORTAL_STATIC
 from b1.portal.routes import router as portal_router
 from b1.records import storage as record_storage
 from b1.records.api import router as records_router
+from b1.records.reports import ReportService
 from b1.records.service import RecordService
 from b1.registry.api import router as registry_router
 from b1.registry.service import RegistryService
@@ -96,9 +97,11 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
                                       telemetry=app.state.telemetry, monitor=app.state.monitor, commands=app.state.commands,
                                       control=app.state.control, incidents=app.state.incidents,
                                       surveillance=app.state.surveillance)
+    app.state.reports = ReportService(app.state.sessionmaker, settings, app.state.records, app.state.monitor, app.state.signer,
+                                      app.state.audit)
     app.state.monitor.control, app.state.monitor.commands = app.state.control, app.state.commands
     app.state.monitor.periodic += [app.state.commands.tick, app.state.control.tick, app.state.incidents.tick,
-                               app.state.records.tick]
+                               app.state.records.tick, app.state.reports.tick]
     app.state.scheduling.mission_conflict = app.state.control.mission_conflict
     app.state.control.listeners.append(app.state.incidents.on_control)
     app.state.commands.listeners.append(app.state.incidents.on_command)

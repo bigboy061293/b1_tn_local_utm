@@ -5176,6 +5176,340 @@
     }
    }
   },
+  "/v1/flights/{flight_id}/reports": {
+   "post": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Draft Report",
+    "description": "Lập phiên bản nháp mới (ví dụ dùng gói lập lại sau khi có mẫu gửi bù muộn). B1 tự lập nháp đầu tiên khi có gói.",
+    "operationId": "draft_report_v1_flights__flight_id__reports_post",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportDraftIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Draft Report V1 Flights  Flight Id  Reports Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/reports": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "List Reports",
+    "operationId": "list_reports_v1_reports_get",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "draft",
+          "signed"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "State"
+      }
+     },
+     {
+      "name": "flight_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Flight Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response List Reports V1 Reports Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/reports/{report_id}": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Get Report",
+    "operationId": "get_report_v1_reports__report_id__get",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Report Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Report V1 Reports  Report Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Edit Report",
+    "description": "Sửa phần văn bản của bản nháp. Số liệu do B1 tính từ gói, không sửa được.",
+    "operationId": "edit_report_v1_reports__report_id__patch",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Report Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportEditIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Edit Report V1 Reports  Report Id  Patch"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/reports/{report_id}/sign": {
+   "post": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Sign Report",
+    "description": "Trưởng bộ phận ký (xác thực đa yếu tố). B1 dựng PDF, lưu kho ghi một lần, ký JWS; báo cáo đã ký không sửa được.",
+    "operationId": "sign_report_v1_reports__report_id__sign_post",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Report Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportSignIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Sign Report V1 Reports  Report Id  Sign Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/reports/{report_id}/pdf": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Report Pdf",
+    "operationId": "report_pdf_v1_reports__report_id__pdf_get",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Report Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "PDF báo cáo đã ký",
+      "content": {
+       "application/pdf": {}
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/disclaimers": {
    "get": {
     "tags": [
@@ -6286,6 +6620,86 @@
      "reason"
     ],
     "title": "RecordIn"
+   },
+   "ReportDraftIn": {
+    "properties": {
+     "record_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Record Id",
+      "description": "Gói dùng cho báo cáo; bỏ trống là phiên bản mới nhất"
+     }
+    },
+    "type": "object",
+    "title": "ReportDraftIn"
+   },
+   "ReportEditIn": {
+    "properties": {
+     "objectives": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Objectives",
+      "description": "Mục tiêu và phạm vi bay thử"
+     },
+     "conclusion": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conclusion",
+      "description": "Kết luận"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes",
+      "description": "Ghi chú theo nhóm (khoá nhóm → văn bản; rỗng để xoá)"
+     }
+    },
+    "type": "object",
+    "title": "ReportEditIn"
+   },
+   "ReportSignIn": {
+    "properties": {
+     "confirm": {
+      "type": "boolean",
+      "title": "Confirm",
+      "description": "Xác nhận đã đọc toàn bộ báo cáo và giới hạn phép đo"
+     }
+    },
+    "type": "object",
+    "required": [
+     "confirm"
+    ],
+    "title": "ReportSignIn"
    },
    "RequestBody": {
     "properties": {

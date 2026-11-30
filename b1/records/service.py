@@ -58,6 +58,7 @@ class RecordService:
         self._done: set[uuid.UUID] = set()
         self._last_tick = 0.0
         self._replay: dict[uuid.UUID, dict] = {}
+        self.listeners: list = []  # gọi với gói mới (dict), ví dụ lập nháp báo cáo kết quả bay thử
 
     # ---------- lập gói ----------
 
@@ -115,6 +116,8 @@ class RecordService:
                 out = record_out(r)
         self.audit.record(actor, "records.flight_record.create", target_type="flight_record", target_id=out["id"],
                           after={k: out[k] for k in ("flight_id", "version", "sha256", "size", "sample_count", "reason")})
+        for fn in self.listeners:
+            fn(out)
         return out
 
     # ---------- đọc, kiểm ----------

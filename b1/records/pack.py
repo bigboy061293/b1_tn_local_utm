@@ -141,22 +141,28 @@ def _kml(flight: dict, rows: list[dict], marks: list[dict]) -> bytes:
     return doc.encode()
 
 
+def _font() -> str:
+    """Phông có dấu tiếng Việt (DejaVu Sans); không có thì Helvetica (mất dấu)."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    if "DejaVu" in pdfmetrics.getRegisteredFontNames():
+        return "DejaVu"
+    for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf"):
+        try:
+            pdfmetrics.registerFont(TTFont("DejaVu", path))
+            return "DejaVu"
+        except Exception:  # noqa: BLE001
+            continue
+    return "Helvetica"
+
+
 def _pdf(meta: dict, files: list[dict]) -> bytes:
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.lib.units import mm
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-    font = "Helvetica"
-    for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf"):
-        try:
-            pdfmetrics.registerFont(TTFont("DejaVu", path))
-            font = "DejaVu"
-            break
-        except Exception:  # noqa: BLE001
-            continue
+    font = _font()
     st = getSampleStyleSheet()
     for k in ("Title", "Heading2", "BodyText"):
         st[k].fontName = font

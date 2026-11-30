@@ -69,6 +69,37 @@ def synthetic(fid: str, uas: str, t_end: float, minutes: float = 30.0, hz: float
 
 
 class Step6(Run):
+    def report(self, fid: str, record_id: str) -> dict:
+        """Báo cáo kết quả bay thử: nháp tự lập ≤1 giờ sau hạ cánh, Trưởng bộ phận viết, ký trên màn hình, PDF đúng mã băm."""
+        log("báo cáo kết quả bay thử")
+        items = wait(lambda: self.b1.ok("GET", "/v1/reports", self.aud, params={"flight_id": fid}).json()["items"], 30, 1)
+        r = self.b1.ok("GET", f"/v1/reports/{items[0]['id']}", self.aud).json()
+        dev = ROOT / ".dev"
+        (dev / "at6-head.tok").write_text(token(self.head))
+        ui = subprocess.run(["node", "tools/at_step6_report_ui.js", self.a.base, str(dev / "at6-head.tok"), str(ROOT / self.a.img), r["id"]],
+                            cwd=ROOT, capture_output=True, text=True, timeout=300)
+        try:
+            u = json.loads(ui.stdout.strip().splitlines()[-1])
+        except Exception:  # noqa: BLE001
+            u = {"error": (ui.stderr or ui.stdout)[-800:]}
+        s = self.b1.ok("GET", f"/v1/reports/{r['id']}", self.aud).json()
+        pdf = self.b1.call("GET", f"/v1/reports/{r['id']}/pdf", self.aud)
+        c = r["content"]
+        res = {"report_id": r["id"], "record_id": r["record_id"], "same_record": r["record_id"] == record_id,
+               "draft_after_landing_s": r["draft_after_landing_s"], "due_at": r["due_at"], "groups": len(r["groups"]),
+               "limitations": len(c["limitations"]["statements"]), "state": s["state"], "signed_by": s["signed_by_label"],
+               "signed_after_landing_s": s["signed_after_landing_s"], "pdf_sha256": s["pdf_sha256"],
+               "pdf_sha256_ok": pdf.status_code == 200 and hashlib.sha256(pdf.content).hexdigest() == s["pdf_sha256"],
+               "summary": {"airborne_s": c["flight"].get("airborne_s"), "distance_km": c["flight"].get("distance_km"),
+                           "share_in_normal_pct": c["conformance"].get("share_in_normal_pct"), "c2_degraded_s": c["c2"].get("degraded_s"),
+                           "c2_lost_events": c["c2"].get("lost_events"), "gaps_over_2s": c["data_quality"].get("gaps_over_2s"),
+                           "commands": len(c["events"]["commands"]), "alerts": c["events"]["alerts"]},
+               "ui": u}
+        res["pass"] = bool(res["same_record"] and r["draft_after_landing_s"] is not None and r["draft_after_landing_s"] <= 3600
+                           and res["groups"] == 11 and res["limitations"] >= 3 and s["state"] == "signed" and res["pdf_sha256_ok"]
+                           and all(x["ok"] for x in u.get("steps", [{"ok": False}])) and not u.get("page_errors"))
+        return res
+
     def replay(self) -> dict:
         log("phát lại: chuẩn bị chuyến 30 phút")
         uas = f"SIM6{self.tag.upper()}R"
@@ -157,7 +188,8 @@ def markdown(r: dict) -> str:
          f"Chạy {r['run']['started_at'][:19]} → {r['run']['finished_at'][:19]} (UTC) trên `{r['run']['base']}`, CSDL mới. Sinh bởi "
          "`tools/at_step6_twin.py`; số liệu đầy đủ trong `step6.json`.", "",
          "| Hạng mục | Tiêu chí | Kết quả |", "|---|---|---|",
-         f"| AT-11 phát lại | Mở một chuyến ≤{OPEN_LIMIT_S:.0f} s; ≥10 Hz; đọc đúng gói có mã băm | {ok(p['pass'])} |", "",
+         f"| AT-11 phát lại | Mở một chuyến ≤{OPEN_LIMIT_S:.0f} s; ≥10 Hz; đọc đúng gói có mã băm | {ok(p['pass'])} |",
+         f"| F-10 báo cáo kết quả bay thử | Nháp ≤1 giờ sau hạ cánh, 11 nhóm, có giới hạn phép đo, ký, PDF đúng mã băm | {ok(r['report']['pass'])} |", "",
          "## Phát lại một chuyến 30 phút", "",
          f"Chuyến {p['duration_s'] / 60:.1f} phút, {p['samples_sent']} mẫu (10 Hz, có đoạn đường truyền suy giảm, khoảng mất dữ liệu "
          f"20 giây, LOITER 30 giây). B1 tự lập gói {p['record_after_landing_s']} s sau khi thấy hạ cánh: {p['record_samples']} mẫu, "
@@ -172,6 +204,17 @@ def markdown(r: dict) -> str:
          "Các bước trên trình duyệt:", ""]
     L += [f"- {s['step']}: {'đạt' if s['ok'] else 'không đạt ' + s.get('error', '')}" for s in u.get("steps", [])]
     L += ["", "![Phát lại](../img/ops-replay.png)", ""]
+    q = r["report"]
+    sm = q["summary"]
+    L += ["## Báo cáo kết quả bay thử", "",
+          f"B1 lập nháp {q['draft_after_landing_s']} s sau hạ cánh từ đúng gói đã phát lại ({'có' if q['same_record'] else 'không'}), "
+          f"{q['groups']} nhóm, {q['limitations']} tuyên bố giới hạn phép đo; hạn ký {q['due_at']}. Trưởng bộ phận viết và ký trên màn hình "
+          f"{q['signed_after_landing_s']} s sau hạ cánh; PDF tải về đúng mã băm đã ký: {'có' if q['pdf_sha256_ok'] else 'không'}.", "",
+          f"Số liệu B1 tính: bay {sm['airborne_s']} s, {sm['distance_km']} km, {sm['share_in_normal_pct']}% thời gian trong vùng bình thường, "
+          f"đường truyền suy giảm {sm['c2_degraded_s']} s, mất {sm['c2_lost_events']} lần, {sm['gaps_over_2s']} khoảng mất dữ liệu > 2 s, "
+          f"{sm['commands']} lệnh tới phương tiện, {sm['alerts']} cảnh báo.", "", "Các bước trên trình duyệt:", ""]
+    L += [f"- {s['step']}: {'đạt' if s['ok'] else 'không đạt ' + s.get('error', '')}" for s in q["ui"].get("steps", [])]
+    L += ["", "![Báo cáo nháp](../img/ops-report.png)", ""]
     return "\n".join(L)
 
 
@@ -186,7 +229,8 @@ def main() -> int:
     t0 = dt.datetime.now(dt.timezone.utc)
     run = Step6(a)
     run.setup()
-    res = {"replay": run.replay()}
+    rp = run.replay()
+    res = {"replay": rp, "report": run.report(rp["flight_id"], rp["record_id"])}
     run.fleet.close()
     out = {"run": {"started_at": t0.isoformat(), "finished_at": dt.datetime.now(dt.timezone.utc).isoformat(), "base": a.base}, **res}
     p = ROOT / a.out

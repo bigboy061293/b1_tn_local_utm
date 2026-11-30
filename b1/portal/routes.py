@@ -43,6 +43,12 @@ def ops_replay() -> FileResponse:
     return FileResponse(STATIC / "replay.html", headers={"Cache-Control": "no-store"})
 
 
+@router.get("/ops/reports")
+def ops_reports() -> FileResponse:
+    """Báo cáo kết quả bay thử: xem, viết, ký (F-10)."""
+    return FileResponse(STATIC / "reports.html", headers={"Cache-Control": "no-store"})
+
+
 @router.get("/portal/config.json")
 def portal_config(request: Request) -> dict:
     s = request.app.state.settings

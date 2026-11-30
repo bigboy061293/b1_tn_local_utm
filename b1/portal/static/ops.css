@@ -84,3 +84,8 @@ button.sm { padding: 3px 10px; font-size: 13px; }
 .seal { font-size: 12px; word-break: break-all; }
 table.recs { width: 100%; font-size: 13px; border-collapse: collapse; } table.recs td, table.recs th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
 @media (max-width: 900px) { .opsgrid.replay { grid-template-columns: 1fr; } }
+/* Báo cáo kết quả bay thử (bước 6) */
+.rgroup { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 10px; }
+.rgroup h3 { font-size: 16px; margin: 6px 0; } .rgroup h4 { font-size: 14px; margin: 8px 0 4px; }
+.rgroup table.cmds th { font-weight: 500; color: var(--muted); }
+.rgroup textarea { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }

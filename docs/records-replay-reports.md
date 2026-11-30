@@ -52,10 +52,36 @@ dữ liệu, danh sách sự kiện bấm để nhảy tới, thời tiết tạ
 
 Chưa có: video (chưa có nguồn camera).
 
+## Báo cáo kết quả bay thử (F-10)
+
+Bảng `records.test_report`; mỗi báo cáo dựa trên đúng một phiên bản gói (`record_id`, `record_sha256`), nên phát lại từ báo cáo
+(`/ops/replay?record=…`) đọc đúng gói báo cáo đã dùng.
+
+- **Nháp tự động:** ngay khi có gói đầu tiên của chuyến (B1 tự lập sau hạ cánh), B1 lập nháp phiên bản 1. Mục 4.6 đòi ≤1 giờ;
+  trên bản sao số là khoảng 20 giây (60 giây chờ mẫu gửi bù mặc định cộng thời gian lập gói).
+- **11 nhóm nội dung** (đặc tả chưa liệt kê; đây là đề xuất, chờ duyệt): 1 thông tin chung; 2 mục tiêu và phạm vi; 3 vùng trời và
+  cho phép cất cánh; 4 diễn biến chuyến bay (cất, hạ cánh, thời gian bay, quãng đường, cao nhất, tốc độ); 5 bám tuyến (lệch tim
+  tuyến lớn nhất, p95, % thời gian trong vùng bình thường, dự phòng, ngoài); 6 đường truyền điều khiển (chất lượng, RSSI, thời gian
+  suy giảm, mất); 7 năng lượng, cờ an toàn; 8 chất lượng dữ liệu (tần suất, khoảng mất, gửi bù, trễ nhận); 9 nhận dạng và giám sát
+  (Remote ID thu tại trạm, đối chiếu); 10 sự kiện, cảnh báo, lệnh, sự cố; 11 giới hạn phép đo (bắt buộc) và kết luận.
+- Số liệu do B1 tính từ gói, không sửa được. Kỹ thuật viên bay thử, Trưởng bộ phận viết mục tiêu, kết luận, ghi chú từng nhóm
+  (`PATCH /v1/reports/{id}`).
+- **Ký:** Trưởng bộ phận, xác thực đa yếu tố, phải có mục tiêu và kết luận (`POST /v1/reports/{id}/sign`). B1 dựng PDF, lưu kho ghi
+  một lần, ký JWS trên mã báo cáo, chuyến, phiên bản, mã băm gói, mã băm PDF, mã băm nội dung. Đã ký thì trigger chặn sửa; đính
+  chính bằng phiên bản mới (`POST /v1/flights/{id}/reports`).
+- **Hạn ký:** `B1_REPORT_DUE_WORKING_DAYS` ngày làm việc từ lúc hạ cánh (3 năm thứ nhất, đổi 2 từ năm thứ hai; thứ Bảy, Chủ nhật
+  không tính, chưa trừ ngày lễ). Còn dưới 1 ngày: cảnh báo `TEST_REPORT_DUE`; quá hạn: nguy cấp.
+- Màn hình `/ops/reports`: danh sách, xem 11 nhóm, viết, lưu nháp, ký có xác nhận đã đọc, tải PDF.
+
+Giả định chờ duyệt: danh sách 11 nhóm; kỹ thuật viên bay thử và Trưởng bộ phận viết, Trưởng bộ phận ký; PDF chưa đạt PDF/A-3.
+
 ## Kiểm thử
 
 - `tests/test_records.py`: nội dung và mã băm từng tệp, đọc được CSV, Parquet, GeoJSON, KML, PDF; phiên bản tăng; quyền;
   sửa dòng bị chặn; sửa tệp trong kho bị phát hiện; kho không ghi đè; tự lập sau hạ cánh, không lập trùng; phát lại 10 Hz
   đúng số khung, đánh dấu khoảng mất dữ liệu, quyền.
+- `tests/test_reports.py`: cộng ngày làm việc; nháp tự lập từ gói, đủ 11 nhóm; quyền viết, ký; ký thiếu kết luận bị chặn; PDF đúng
+  mã băm, chữ ký kiểm được; đã ký không sửa được (API và trigger); phiên bản mới; cảnh báo quá hạn.
 - `tools/at_step6_twin.py` + `tools/at_step6_ui.js`: chuyến 30 phút 10 Hz trên bản sao số, đo thời gian lập gói, mở phát lại
-  qua API và trình duyệt, thử các nút trên màn hình. Biên bản `docs/acceptance/step6.md`.
+  qua API và trình duyệt, thử các nút trên màn hình; nháp báo cáo, Trưởng bộ phận viết và ký trên màn hình
+  (`tools/at_step6_report_ui.js`). Biên bản `docs/acceptance/step6.md`.
