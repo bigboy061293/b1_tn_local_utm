@@ -46,7 +46,8 @@ def build(record: dict, data: bytes) -> dict:
     order = np.argsort(ts, kind="stable")
     ts = ts[order]
     t0, t1 = float(ts[0]), float(ts[-1])
-    grid = t0 + np.arange(int(np.floor((t1 - t0) * RATE_HZ)) + 1) / RATE_HZ
+    # nhãn thời gian lưu tới mili giây: đếm khung theo số nguyên mili giây, tránh hụt một khung do sai số số thực
+    grid = t0 + np.arange(int(round((t1 - t0) * 1000)) // (1000 // RATE_HZ) + 1) / RATE_HZ
 
     def num(col):
         v = np.array([np.nan if x is None else x for x in tab[col]], dtype=float)[order]
