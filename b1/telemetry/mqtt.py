@@ -37,6 +37,7 @@ class MqttBridge:
         self.client.on_message = self._on_message
         self.connected = False
         self.on_command_ack = None  # callable(command_id, flight_id, result, detail), do dịch vụ lệnh gắn vào
+        self.flights: set[uuid.UUID] = set()  # chuyến đã gửi telemetry qua MQTT: trạm điều khiển dùng kênh này, nhận lệnh ở đây
 
     def _on_connect(self, client, userdata, flags, reason_code, properties):
         log.info("MQTT kết nối %s:%s (%s)", self.host, self.port, reason_code)
@@ -60,6 +61,7 @@ class MqttBridge:
         body = json.loads(payload)
         samples = body["samples"] if isinstance(body, dict) and "samples" in body else [body]
         target = self.telemetry.check_target(self.telemetry.target(fid), None, backfill=False)
+        self.flights.add(fid)
         return self.telemetry.ingest(target, samples[:200], "mqtt")
 
     def handle_ack(self, topic: str, payload: bytes) -> dict:
@@ -71,7 +73,7 @@ class MqttBridge:
 
     def send(self, msg: dict, kind: str, flight_id: uuid.UUID) -> str | None:
         """Đăng lệnh xuống cho trạm điều khiển của khách (QoS 1). Trả None khi chưa kết nối máy chủ MQTT."""
-        if not self.connected:
+        if not self.connected or flight_id not in self.flights:
             return None
         topic = COMMAND_TOPIC.format(flight_id)
         info = self.client.publish(topic, json.dumps(msg, ensure_ascii=False), qos=1)

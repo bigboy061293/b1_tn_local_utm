@@ -1,7 +1,7 @@
 """Lệnh tới phương tiện: gửi, xác nhận, kiểm thi hành bằng telemetry.
 
 B1 không điều khiển phương tiện trực tiếp: lệnh đi tới trạm điều khiển của khách qua chính các kênh I-07 khách đang dùng
-(đã chốt với anh Vũ là phương án 1, xem docs/stop-ladder-and-incidents.md):
+(phương án đề xuất, chờ Vũ chốt; xem docs/stop-ladder-and-incidents.md):
 - HTTPS: khách hỏi vòng dài `GET /telemetry/v1/flights/{id}/commands`, xác nhận bằng `POST …/commands/{cid}/ack`;
 - MQTT: B1 đăng `b1/v1/commands/{flightId}` (QoS 1), khách đăng xác nhận lên `b1/v1/commands/{flightId}/ack`;
 - MAVLink v2: B1 gửi COMMAND_LONG (NAV_LAND, NAV_RETURN_TO_LAUNCH, DO_PAUSE_CONTINUE) tới địa chỉ UDP của phương tiện, có
@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from b1 import geo
+from b1.audit.service import Actor
 from b1.control.models import Command
 
 log = logging.getLogger("b1.control")
@@ -125,7 +126,18 @@ class CommandService:
                 opened[c.flight_id] = self._cache(c, at_issue)
             self.cond.notify_all()
         self._push(c)
-        return command_out(c)
+        out = command_out(c)
+        self._log(Actor(issued_by, issued_by_label or "system:b1"), "control.command.issue", c, after=out)
+        return out
+
+    def _log(self, actor: Actor, action: str, c: Command, outcome: str = "ok", **kw) -> None:
+        """Nhật ký kiểm toán cho từng lệnh: lập, xác nhận, thi hành xong hoặc thất bại. Ghi sau khi nhả khoá."""
+        try:
+            self.audit.record(actor, action, outcome, target_type="command", target_id=c.id,
+                              detail={"flight_id": str(c.flight_id), "uas_id": c.uas_id, "command": c.kind, "state": c.state,
+                                      **kw.pop("detail", {})}, **kw)
+        except Exception:  # noqa: BLE001  nhật ký lỗi không chặn lệnh dừng
+            log.exception("ghi nhật ký lệnh lỗi")
 
     def _push(self, c: Command) -> None:
         """Phát qua MQTT, MAVLink (nếu chuyến có kênh đó). HTTPS là khách hỏi vòng nên không cần đẩy."""
@@ -203,7 +215,14 @@ class CommandService:
                     self._alert(c, "COMMAND_REJECTED", f"Trạm điều khiển từ chối lệnh {c.kind}: {detail or 'không nêu lý do'}")
                 else:
                     self.monitor.resolve_condition(c.flight_id, "COMMAND_UNACKED", None)
-            return command_out(c)
+                logged = True
+            else:
+                logged = False
+            out = command_out(c)
+        if logged:
+            self._log(Actor(None, f"{channel}:trạm điều khiển của khách"), "control.command.ack", c,
+                      "ok" if result == "accepted" else "rejected", detail={"channel": channel, "result": result, "detail": detail})
+        return out
 
     def ack_mavlink(self, flight_id: uuid.UUID, mav_cmd: int, mav_result: int) -> dict | None:
         """COMMAND_ACK của MAVLink: ứng với lệnh đang mở cùng loại của chuyến."""
@@ -267,6 +286,8 @@ class CommandService:
                 c.evidence = {**c.evidence, "completed": ev}
                 self._open.pop(flight_id, None)
             s.commit()
+        if completed:
+            self._log(Actor(None, "system:b1"), "control.command.completed", c, detail={"evidence": ev})
 
     # ---------- kiểm định kỳ ----------
 
@@ -303,6 +324,8 @@ class CommandService:
             s.commit()
             if self._load().get(c.flight_id, {}).get("id") == c.id:
                 self._open.pop(c.flight_id, None)
+        self._log(Actor(None, "system:b1"), f"control.command.{state}", c, "ok" if state != "failed" else "error",
+                  detail={"why": why})
         if state == "failed":
             self._alert(c, "COMMAND_NOT_EXECUTED", f"Lệnh {c.kind} hết hạn: {why}")
 

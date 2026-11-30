@@ -80,6 +80,9 @@ def test_device_stop_https_send_ack_execute(client, app, flying, dso, make_user)
     _, aud = make_user(Role.AUDITOR)
     log = client.get(f"/v1/audit?action=control.stop.issue&target_id={stop['id']}", headers=aud).json()["items"]
     assert len(log) == 1 and log[0]["outcome"] == "ok"
+    # Mỗi lệnh có nhật ký riêng: lập, xác nhận (kênh nào), thi hành xong.
+    trail = [x["action"] for x in client.get(f"/v1/audit?target_id={cid}", headers=aud).json()["items"]]
+    assert sorted(trail) == ["control.command.ack", "control.command.completed", "control.command.issue"]
 
 
 def test_stop_permissions(client, app, flying, make_user, put_on_duty):

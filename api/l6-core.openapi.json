@@ -3831,7 +3831,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/AckIn"
+        "$ref": "#/components/schemas/b1__monitoring__api__AckIn"
        }
       }
      }
@@ -4001,6 +4001,819 @@
     }
    }
   },
+  "/v1/stops": {
+   "post": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "Issue Stop",
+    "description": "Ra lệnh dừng. Chỉ Cán bộ an toàn bay trực ban và Trưởng bộ phận (khi trực), có xác thực đa yếu tố, ghi nhật ký.",
+    "operationId": "issue_stop_v1_stops_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StopIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Issue Stop V1 Stops Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "List Stops",
+    "operationId": "list_stops_v1_stops_get",
+    "parameters": [
+     {
+      "name": "active",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Active"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response List Stops V1 Stops Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/stops/{stop_id}": {
+   "get": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "Get Stop",
+    "operationId": "get_stop_v1_stops__stop_id__get",
+    "parameters": [
+     {
+      "name": "stop_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Stop Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Stop V1 Stops  Stop Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/stops/{stop_id}/lift": {
+   "post": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "Lift Stop",
+    "description": "Mở lại khối, hành lang khi Ban công tác liên ngành đã xác nhận (ghi số văn bản). Chuyến bị rút cho phép phải cho phép lại.",
+    "operationId": "lift_stop_v1_stops__stop_id__lift_post",
+    "parameters": [
+     {
+      "name": "stop_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Stop Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Confirmation"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Lift Stop V1 Stops  Stop Id  Lift Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/missions": {
+   "post": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "Activate Mission",
+    "description": "Kích hoạt chế độ phục vụ nhiệm vụ: huỷ lịch trong vùng và khung giờ, lệnh hạ cánh cho mọi chuyến đang bay trong vùng,\nchặn xếp lịch mới. Bộ Quốc phòng, Bộ Công an chỉ đọc trên B1: Trưởng bộ phận kích hoạt theo văn bản yêu cầu.",
+    "operationId": "activate_mission_v1_missions_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MissionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Activate Mission V1 Missions Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "List Missions",
+    "operationId": "list_missions_v1_missions_get",
+    "parameters": [
+     {
+      "name": "active",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Active"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response List Missions V1 Missions Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/missions/{mission_id}": {
+   "get": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "Get Mission",
+    "operationId": "get_mission_v1_missions__mission_id__get",
+    "parameters": [
+     {
+      "name": "mission_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Mission Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Mission V1 Missions  Mission Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/missions/{mission_id}/end": {
+   "post": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "End Mission",
+    "operationId": "end_mission_v1_missions__mission_id__end_post",
+    "parameters": [
+     {
+      "name": "mission_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Mission Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Confirmation"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response End Mission V1 Missions  Mission Id  End Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/commands": {
+   "get": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "List Commands",
+    "operationId": "list_commands_v1_commands_get",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Flight Id"
+      }
+     },
+     {
+      "name": "open",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Open"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response List Commands V1 Commands Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/commands/{command_id}": {
+   "get": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "Get Command",
+    "operationId": "get_command_v1_commands__command_id__get",
+    "parameters": [
+     {
+      "name": "command_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Command Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Command V1 Commands  Command Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/incidents": {
+   "get": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "List Incidents",
+    "operationId": "list_incidents_v1_incidents_get",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "draft",
+          "submitted"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "State"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response List Incidents V1 Incidents Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "Open Incident",
+    "description": "Người trực ghi một sự cố B1 chưa tự phát hiện. B1 lập bản nháp ngay.",
+    "operationId": "open_incident_v1_incidents_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IncidentIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Open Incident V1 Incidents Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/incidents/{incident_id}": {
+   "get": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "Get Incident",
+    "operationId": "get_incident_v1_incidents__incident_id__get",
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Incident V1 Incidents  Incident Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/incidents/{incident_id}/sign": {
+   "post": {
+    "tags": [
+     "Thang dừng, nhiệm vụ, sự cố"
+    ],
+    "summary": "Sign Incident",
+    "description": "Ký báo cáo sự cố: phải đăng nhập lại trong 10 phút (như ký cho phép cất cánh). Hạn ký: 10 phút từ khi xảy ra.",
+    "operationId": "sign_incident_v1_incidents__incident_id__sign_post",
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Incident Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Sign Incident V1 Incidents  Incident Id  Sign Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/telemetry/v1/flights/{flight_id}/commands": {
+   "get": {
+    "tags": [
+     "I-07 Telemetry"
+    ],
+    "summary": "Poll Commands",
+    "description": "Lệnh đang mở cho chuyến (seq > after). `wait` > 0: chờ tới khi có lệnh hoặc hết giờ (hỏi vòng dài).\n\nMỗi lệnh có chữ ký JWS ES256 của B1 (`signature`), kiểm bằng khoá ở /v1/signing-keys. Trạm điều khiển phải xác nhận\ntrong 5 giây và cho phương tiện thi hành; B1 kiểm thi hành qua telemetry.",
+    "operationId": "poll_commands_telemetry_v1_flights__flight_id__commands_get",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Id"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "default": 0,
+       "title": "After"
+      }
+     },
+     {
+      "name": "wait",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 25,
+       "minimum": 0,
+       "default": 0,
+       "title": "Wait"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Poll Commands Telemetry V1 Flights  Flight Id  Commands Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/telemetry/v1/flights/{flight_id}/commands/{command_id}/ack": {
+   "post": {
+    "tags": [
+     "I-07 Telemetry"
+    ],
+    "summary": "Ack Command",
+    "operationId": "ack_command_telemetry_v1_flights__flight_id__commands__command_id__ack_post",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Id"
+      }
+     },
+     {
+      "name": "command_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Command Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/b1__control__api__AckIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Ack Command Telemetry V1 Flights  Flight Id  Commands  Command Id  Ack Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/disclaimers": {
    "get": {
     "tags": [
@@ -4051,29 +4864,6 @@
  },
  "components": {
   "schemas": {
-   "AckIn": {
-    "properties": {
-     "resolve": {
-      "type": "boolean",
-      "title": "Resolve",
-      "default": false
-     },
-     "note": {
-      "anyOf": [
-       {
-        "type": "string",
-        "maxLength": 1000
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Note"
-     }
-    },
-    "type": "object",
-    "title": "AckIn"
-   },
    "ActivationIn": {
     "properties": {
      "block_id": {
@@ -4449,6 +5239,54 @@
     ],
     "title": "ClearanceIn"
    },
+   "Confirmation": {
+    "properties": {
+     "reference": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Reference",
+      "description": "Số văn bản xác nhận của Ban công tác liên ngành"
+     },
+     "confirmed_by": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Confirmed By",
+      "description": "Người, đơn vị xác nhận"
+     },
+     "confirmed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confirmed At"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reference",
+     "confirmed_by"
+    ],
+    "title": "Confirmation"
+   },
    "ConformanceIn": {
     "properties": {
      "test": {
@@ -4805,6 +5643,50 @@
     "type": "object",
     "title": "HTTPValidationError"
    },
+   "IncidentIn": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 3,
+      "title": "Title"
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "warning",
+       "critical"
+      ],
+      "title": "Severity",
+      "default": "critical"
+     },
+     "flight_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Flight Ids"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title"
+    ],
+    "title": "IncidentIn"
+   },
    "ItemBody": {
     "properties": {
      "day": {
@@ -4858,6 +5740,75 @@
      "kind"
     ],
     "title": "MarkIn"
+   },
+   "MissionIn": {
+    "properties": {
+     "request_reference": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Request Reference",
+      "description": "Số văn bản yêu cầu của cơ quan có thẩm quyền"
+     },
+     "requesting_agency": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Requesting Agency"
+     },
+     "block_ids": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Block Ids",
+      "description": "Để trống: toàn hành lang"
+     },
+     "starts_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Starts At",
+      "description": "Để trống: ngay bây giờ"
+     },
+     "ends_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Ends At"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "request_reference",
+     "requesting_agency",
+     "ends_at"
+    ],
+    "title": "MissionIn"
    },
    "OrgIn": {
     "properties": {
@@ -5181,6 +6132,28 @@
     ],
     "title": "ShiftIn"
    },
+   "SignIn": {
+    "properties": {
+     "narrative": {
+      "type": "string",
+      "maxLength": 10000,
+      "minLength": 10,
+      "title": "Narrative",
+      "description": "Diễn biến, nguyên nhân sơ bộ, biện pháp đã làm"
+     },
+     "confirm": {
+      "type": "boolean",
+      "const": true,
+      "title": "Confirm"
+     }
+    },
+    "type": "object",
+    "required": [
+     "narrative",
+     "confirm"
+    ],
+    "title": "SignIn"
+   },
    "SlotRef": {
     "properties": {
      "date": {
@@ -5217,6 +6190,66 @@
      "blockIds"
     ],
     "title": "SlotRef"
+   },
+   "StopIn": {
+    "properties": {
+     "level": {
+      "type": "integer",
+      "enum": [
+       1,
+       2,
+       3
+      ],
+      "title": "Level",
+      "description": "1 dừng thiết bị, 2 dừng khối, 3 dừng toàn hành lang"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "HOLD",
+       "RTL",
+       "LAND"
+      ],
+      "title": "Action",
+      "description": "Phương tiện đang bay phải: HOLD dừng tại chỗ, RTL quay về, LAND hạ cánh",
+      "default": "LAND"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Reason"
+     },
+     "flight_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Flight Id"
+     },
+     "block_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Block Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "level",
+     "reason"
+    ],
+    "title": "StopIn"
    },
    "UserIn": {
     "properties": {
@@ -5381,6 +6414,58 @@
      "ceiling_m"
     ],
     "title": "VerticalIn"
+   },
+   "b1__control__api__AckIn": {
+    "properties": {
+     "result": {
+      "type": "string",
+      "enum": [
+       "accepted",
+       "rejected"
+      ],
+      "title": "Result"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "required": [
+     "result"
+    ],
+    "title": "AckIn"
+   },
+   "b1__monitoring__api__AckIn": {
+    "properties": {
+     "resolve": {
+      "type": "boolean",
+      "title": "Resolve",
+      "default": false
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "title": "AckIn"
    }
   },
   "securitySchemes": {

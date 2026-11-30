@@ -165,3 +165,33 @@ def test_suspended_flight_is_not_closable_blocker(client, app, flying, make_user
     assert client.post(f"/telemetry/v1/flights/{f['fid']}/samples", headers=f["tel"], json={"samples": [s]}).status_code == 202
     assert app.state.monitor.is_open(f["fid"], "TAKEOFF_WHILE_STOPPED")
     assert app.state.operations.flight(f["fid"])["state"] == "suspended"
+
+
+def test_mission_over_two_blocks_one_command_no_duplicate_stops(client, app, flying, head, live_block2):
+    """Chuyến qua cả hai khối của nhiệm vụ nhận một lệnh hạ cánh; vòng định kỳ chạy cùng lúc không ra lệnh dừng lần hai."""
+    import threading
+    f = flying(block_ids=("block-1", "block-2"))
+    airborne(client, app, f, km=14.70)
+    stop = threading.Event()
+
+    def ticker():
+        while not stop.is_set():
+            app.state.control.tick()
+
+    th = threading.Thread(target=ticker)
+    th.start()
+    try:
+        r = client.post("/v1/missions", headers=head, json={"request_reference": "CV-T/2", "requesting_agency": "Công an tỉnh",
+                                                           "block_ids": ["block-1", "block-2"],
+                                                           "ends_at": (now() + dt.timedelta(hours=1)).isoformat()})
+    finally:
+        stop.set()
+        th.join()
+    assert r.status_code == 201, r.text
+    m = r.json()
+    mine = [x for x in app.state.control.stops() if x["mission_id"] == m["id"]]
+    assert sorted(x["id"] for x in mine) == sorted(m["stop_order_ids"]) and len(mine) == 2
+    cmds = app.state.commands.list(flight_id=f["fid"])
+    assert len(cmds) == 1 and cmds[0]["kind"] == "LAND" and cmds[0]["state"] != "superseded"
+    assert client.post(f"/v1/missions/{m['id']}/end", headers=head, json=CONF).status_code == 200
+    assert all(app.state.control.stop(uuid.UUID(s))["state"] == "lifted" for s in m["stop_order_ids"])

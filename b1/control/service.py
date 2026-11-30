@@ -77,6 +77,7 @@ class ControlService:
         self.sm, self.s, self.commands, self.ops, self.airspace = sm, settings, commands, operations, airspace
         self.scheduling, self.monitor, self.audit, self.notify = scheduling, monitor, audit, notify
         self.lock = threading.RLock()
+        self._mission_lock = threading.RLock()  # kích hoạt nhiệm vụ và vòng định kỳ không cùng ra lệnh dừng hai lần
         self.listeners: list[Callable[[str, dict], None]] = []  # ("stop_order" | "mission" | "geofence", dữ liệu) → báo cáo sự cố
         self._blocks: dict[str, dict] | None = None
         self._geofence_cmd: dict[uuid.UUID, float] = {}
@@ -142,8 +143,10 @@ class ControlService:
         scope = {1: f"chuyến {flying[0]['request_ref'] if flying else (cleared[0]['request_ref'] if cleared else flight_id)}",
                  2: f"khối {block_id}", 3: "toàn hành lang"}[level]
         why = f"Lệnh {x.ref} ({LEVEL_TEXT[level]}, {scope}): {reason}"
+        # Chuyến đang có lệnh cùng loại chưa xong (ví dụ nhiệm vụ hai khối, chuyến qua cả hai) thì không lập lệnh trùng.
+        already = [f for f in flying if (self.commands._load().get(f["id"]) or {}).get("kind") == action]
         cmds = [self.commands.issue(f, action, source="mission" if mission_id else "stop_order", reason=why, issued_by=actor.id,
-                                    issued_by_label=x.issued_by_label, stop_order_id=x.id) for f in flying]
+                                    issued_by_label=x.issued_by_label, stop_order_id=x.id) for f in flying if f not in already]
         suspended = self.ops.suspend([f["id"] for f in cleared])
         with self.sm() as s:
             y = s.get(StopOrder, x.id, with_for_update=True)
@@ -157,7 +160,8 @@ class ControlService:
                                                  "Cho phép cất cánh của chuyến bị rút lại."),
                                    ref=f.get("request_ref"), dedup_key=f"stop:{x.id}:{f['id']}")
         self.audit.record(actor, "control.stop.issue", target_type="stop_order", target_id=x.id, after=out,
-                          detail={"flights_commanded": [str(f["id"]) for f in flying], "suspended": out["suspended_flight_ids"]})
+                          detail={"flights_commanded": [str(f["id"]) for f in flying if f not in already],
+                                  "already_commanded": [str(f["id"]) for f in already], "suspended": out["suspended_flight_ids"]})
         out["flights"] = [{"flight_id": str(f["id"]), "request_ref": f.get("request_ref"), "uas_id": f.get("uas_id")} for f in flying]
         self._emit("stop_order", out)
         return out
@@ -245,6 +249,12 @@ class ControlService:
             raise ControlError(400, f"khối phải trong {', '.join(allb)}")
         if ends_at <= starts_at:
             raise ControlError(400, "giờ kết thúc phải sau giờ bắt đầu")
+        with self._mission_lock:
+            return self._activate_mission(actor, request_reference=request_reference, requesting_agency=requesting_agency,
+                                          blocks=blocks, starts_at=starts_at, ends_at=ends_at, note=note)
+
+    def _activate_mission(self, actor: Actor, *, request_reference: str, requesting_agency: str, blocks: list[str],
+                          starts_at: dt.datetime, ends_at: dt.datetime, note: str | None) -> dict:
         now = _now()
         with self.lock, self.sm() as s:
             m = Mission(ref=_next_ref(s, "NV", now), request_reference=request_reference[:200],
@@ -277,10 +287,15 @@ class ControlService:
         return out
 
     def _mission_stops(self, actor: Actor, mission_id: uuid.UUID) -> None:
-        with self.sm() as s:
-            m = s.get(Mission, mission_id)
-        if m.stop_order_ids:
-            return
+        with self._mission_lock:
+            with self.sm() as s:
+                m = s.get(Mission, mission_id)
+            if m.stop_order_ids or m.state != "active":
+                return
+            self._issue_mission_stops(actor, m)
+
+    def _issue_mission_stops(self, actor: Actor, m: Mission) -> None:
+        mission_id = m.id
         why = f"Nhiệm vụ an ninh – quốc phòng {m.ref} theo {m.request_reference} ({m.requesting_agency})"
         if set(m.block_ids) == set(self.blocks()):
             ids = [self.issue_stop(actor, level=3, action="LAND", reason=why, mission_id=m.id)["id"]]
@@ -292,6 +307,10 @@ class ControlService:
             s.commit()
 
     def end_mission(self, actor: Actor, mission_id: uuid.UUID, confirmation: dict) -> dict:
+        with self._mission_lock:
+            return self._end_mission(actor, mission_id, confirmation)
+
+    def _end_mission(self, actor: Actor, mission_id: uuid.UUID, confirmation: dict) -> dict:
         with self.sm() as s:
             m = s.get(Mission, mission_id)
             if m is None:
