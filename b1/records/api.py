@@ -1,9 +1,12 @@
 """F-10: gói hồ sơ chuyến bay (gói bằng chứng) niêm phong SHA-256."""
 from __future__ import annotations
 
+import gzip
+import json
+import time
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -36,6 +39,13 @@ def list_records(flight_id: uuid.UUID, request: Request, p: Principal = Depends(
     return {"items": request.app.state.records.list(flight_id)}
 
 
+@router.get("/records")
+def recent_records(request: Request, limit: int = Query(default=50, ge=1, le=500),
+                   p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> dict:
+    """Gói mới nhất của mỗi chuyến, mới trước (chọn chuyến để phát lại)."""
+    return {"items": request.app.state.records.recent(limit)}
+
+
 @router.get("/records/{record_id}")
 def get_record(record_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> dict:
     r = request.app.state.records.get(record_id)
@@ -57,6 +67,31 @@ def download_record(record_id: uuid.UUID, request: Request, p: Principal = Depen
     name = f"B1-{r['flight_id'][:8]}-v{r['version']}.zip"
     return Response(data, media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{name}"', "X-Record-SHA256": r["sha256"]})
+
+
+@router.get("/records/{record_id}/replay", responses={200: {"description": "Dữ liệu phát lại dạng cột, 10 Hz"}})
+def replay_record(record_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> Response:
+    """Phát lại từ đúng gói này: telemetry lấy mẫu lại 10 Hz (cột `series`, khung thứ i ở t0 + i/10 giây), sự kiện, thời tiết,
+    Remote ID trên cùng trục thời gian (`t_ms` tính từ t0). `open_ms`: thời gian B1 mở gói và dựng dữ liệu."""
+    t = time.perf_counter()
+    try:
+        out = request.app.state.records.replay(record_id)
+    except RecordError as e:
+        raise _err(e)
+    body = json.dumps({**out, "open_ms": round((time.perf_counter() - t) * 1000, 1)}, ensure_ascii=False,
+                      separators=(",", ":")).encode()
+    if "gzip" in request.headers.get("accept-encoding", ""):
+        return Response(gzip.compress(body, 5), media_type="application/json", headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+    return Response(body, media_type="application/json")
+
+
+@router.get("/flights/{flight_id}/replay")
+def replay_flight(flight_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> Response:
+    """Phát lại từ phiên bản gói mới nhất của chuyến."""
+    r = request.app.state.records.latest(flight_id)
+    if r is None:
+        raise HTTPException(404, "chuyến chưa có gói hồ sơ")
+    return replay_record(uuid.UUID(r["id"]), request, p)
 
 
 @router.get("/records/{record_id}/verify")

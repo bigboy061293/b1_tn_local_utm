@@ -33,7 +33,29 @@ Nhóm dữ liệu (cá nhân, kỹ thuật, an ninh, Mục 7.2) ghi cho từng t
 **Chưa có:** video MP4/H.265 có mã thời gian (chưa có nguồn camera trạm); PDF chưa đạt PDF/A-3. Phông chữ có dấu cho PDF:
 DejaVu Sans (`fonts-dejavu-core` trong Dockerfile).
 
+## Phát lại (F-10, AT-11)
+
+Phát lại đọc đúng một phiên bản gói (`GET /v1/records/{rid}/replay`, hoặc `GET /v1/flights/{id}/replay` cho phiên bản mới
+nhất): B1 lấy tệp ZIP từ kho, kiểm mã băm, đọc `telemetry.parquet`, `events.json`, `surveillance.json` và trả dữ liệu dạng cột:
+
+- Telemetry lấy mẫu lại đều 10 Hz (`series`, khung thứ i ở `t0` + i/10 giây): vị trí, độ cao so với mặt đất và mực nước biển,
+  tốc độ ngang, đứng, hướng (nội suy vòng tròn), pin, HDOP, chỉ tiêu đường truyền điều khiển (trạng thái, RSSI, chất lượng),
+  chế độ, động cơ. Số đo nội suy tuyến tính; chế độ, trạng thái giữ giá trị gần nhất trước đó.
+- `gap`: khung nằm trong khoảng > 2 giây không có mẫu; giao diện tô xám và ghi "khoảng trống", không vẽ như có dữ liệu thật.
+- Sự kiện trên cùng trục (`t_ms` từ `t0`): cảnh báo, các mốc của lệnh tới phương tiện (lập, xác nhận, bắt đầu thi hành, xong),
+  lệnh dừng, sự cố; thời tiết và Remote ID thu tại trạm.
+- `open_ms`: thời gian B1 mở gói và dựng dữ liệu. B1 giữ 8 gói gần nhất trong bộ nhớ. Trả nén gzip khi trình duyệt chấp nhận.
+
+Màn hình `/ops/replay`: chọn chuyến (gói mới nhất của mỗi chuyến), bản đồ hành lang với quỹ đạo và điểm sự kiện, phát hoặc dừng,
+tốc độ 0,1× đến 10×, thanh thời gian, số đọc tại khung hiện tại, biểu đồ độ cao, tốc độ, đường truyền có vạch sự kiện và vùng mất
+dữ liệu, danh sách sự kiện bấm để nhảy tới, thời tiết tại trạm, giới hạn phép đo. Ghi rõ đang đọc gói nào, mã băm, thời gian mở.
+
+Chưa có: video (chưa có nguồn camera).
+
 ## Kiểm thử
 
 - `tests/test_records.py`: nội dung và mã băm từng tệp, đọc được CSV, Parquet, GeoJSON, KML, PDF; phiên bản tăng; quyền;
-  sửa dòng bị chặn; sửa tệp trong kho bị phát hiện; kho không ghi đè; tự lập sau hạ cánh, không lập trùng.
+  sửa dòng bị chặn; sửa tệp trong kho bị phát hiện; kho không ghi đè; tự lập sau hạ cánh, không lập trùng; phát lại 10 Hz
+  đúng số khung, đánh dấu khoảng mất dữ liệu, quyền.
+- `tools/at_step6_twin.py` + `tools/at_step6_ui.js`: chuyến 30 phút 10 Hz trên bản sao số, đo thời gian lập gói, mở phát lại
+  qua API và trình duyệt, thử các nút trên màn hình. Biên bản `docs/acceptance/step6.md`.
