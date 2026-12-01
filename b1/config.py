@@ -114,5 +114,12 @@ class Settings(BaseSettings):
     # Báo cáo kết quả bay thử: hạn ký sau hạ cánh tính theo ngày làm việc (thứ Hai–thứ Sáu, chưa trừ ngày lễ). Mục 8.1:
     # 3 ngày năm thứ nhất, 2 ngày từ năm thứ hai.
     report_due_working_days: int = 3
+    # Thời hạn lưu theo nhóm dữ liệu (F-11, Mục 7.2), số ngày; None là chưa chốt (UBND tỉnh quyết), không xoá gì của nhóm đó.
+    # Nhật ký kiểm toán luôn giữ tối thiểu 5 năm (F-12). Gói hồ sơ, báo cáo đã ký không tự xoá.
+    retention_days_personal: int | None = None
+    retention_days_technical: int | None = None
+    retention_days_security: int | None = None
+    retention_auto: bool = False
+    retention_interval_s: float = 3600.0
     # Chạy vòng kiểm định kỳ trong tiến trình API (tắt khi chạy tiến trình giám sát riêng).
     monitor_background: bool = True

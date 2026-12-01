@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 
 import jsonschema
 import yaml
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -315,6 +315,18 @@ class SurveillanceService:
         return out
 
     # ---------- đọc ----------
+
+    def retention_stats(self, cutoff: dt.datetime) -> list[dict]:
+        with self.sm() as s:
+            n, oldest = s.execute(select(func.count(), func.min(StationRecord.t_ingest))).one()
+            due = s.scalar(select(func.count()).select_from(StationRecord).where(StationRecord.t_ingest < cutoff))
+        return [{"store": "surveillance.record", "rows": n, "oldest": oldest, "due": due}]
+
+    def purge_before(self, cutoff: dt.datetime) -> dict:
+        with self.sm() as s:
+            n = s.execute(delete(StationRecord).where(StationRecord.t_ingest < cutoff)).rowcount
+            s.commit()
+        return {"surveillance.record": n}
 
     def records(self, streams: tuple[str, ...], start: dt.datetime, end: dt.datetime, key: str | None = None,
                 limit: int = 100_000) -> list[dict]:

@@ -57,14 +57,19 @@ def get_record(record_id: uuid.UUID, request: Request, p: Principal = Depends(re
 
 @router.get("/records/{record_id}/download", response_class=Response,
             responses={200: {"content": {"application/zip": {}}, "description": "Tệp ZIP, có manifest.json"}})
-def download_record(record_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> Response:
-    """Tệp ZIP của gói. B1 băm lại trước khi trả; mã băm ở header X-Record-SHA256. Mỗi lần tải được ghi nhật ký."""
+def download_record(record_id: uuid.UUID, request: Request, purpose: str = Query(description="Mục đích, xem GET /v1/data/catalog"),
+                    p: Principal = Depends(require(Perm.PERSONAL_DATA_READ))) -> Response:
+    """Tệp ZIP gốc niêm phong (có dữ liệu cá nhân, cần quyền đọc dữ liệu cá nhân; người khác dùng /export). B1 băm lại trước khi
+    trả; mã băm ở header X-Record-SHA256. Mỗi lần tải được ghi nhật ký kèm mục đích."""
+    from b1.datagov.catalog import PURPOSES
+    if purpose not in PURPOSES:
+        raise HTTPException(400, f"mục đích không có: {purpose}")
     try:
         r, data = request.app.state.records.blob(record_id)
     except RecordError as e:
         raise _err(e)
     request.app.state.audit.record(p.actor(), "records.flight_record.download", target_type="flight_record", target_id=r["id"],
-                                   detail={"sha256": r["sha256"]})
+                                   detail={"sha256": r["sha256"], "purpose": purpose})
     name = f"B1-{r['flight_id'][:8]}-v{r['version']}.zip"
     return Response(data, media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{name}"', "X-Record-SHA256": r["sha256"]})

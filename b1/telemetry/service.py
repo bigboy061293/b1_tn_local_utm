@@ -10,7 +10,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -194,6 +194,29 @@ class TelemetryService:
             if end:
                 q = q.where(Sample.t_source <= end)
             return list(s.scalars(q))
+
+    # ---------- thời hạn lưu (F-11) ----------
+
+    def retention_stats(self, cutoff: dt.datetime) -> list[dict]:
+        with self.sm() as s:
+            out = []
+            for name, model, col in (("telemetry.sample", Sample, Sample.t_ingest), ("telemetry.rejected", RejectedSample,
+                                                                                     RejectedSample.t_receive)):
+                n, oldest = s.execute(select(func.count(), func.min(col)).select_from(model)).one()
+                due = s.scalar(select(func.count()).select_from(model).where(col < cutoff))
+                out.append({"store": name, "rows": n, "oldest": oldest, "due": due})
+            return out
+
+    def purge_before(self, cutoff: dt.datetime, sealed) -> dict:
+        """Xoá mẫu ghi trước `cutoff`, chỉ của các chuyến mà `sealed(ids)` xác nhận đã có gói hồ sơ niêm phong."""
+        with self.sm() as s:
+            cand = list(s.scalars(select(Sample.flight_id).where(Sample.t_ingest < cutoff).distinct()))
+        fids = sorted(sealed(cand)) if cand else []
+        with self.sm() as s:
+            n = s.execute(delete(Sample).where(Sample.t_ingest < cutoff, Sample.flight_id.in_(fids))).rowcount if fids else 0
+            r = s.execute(delete(RejectedSample).where(RejectedSample.t_receive < cutoff)).rowcount
+            s.commit()
+        return {"telemetry.sample": n, "telemetry.rejected": r, "flights_purged": len(fids), "flights_kept": len(cand) - len(fids)}
 
     def rejected(self, flight_id: uuid.UUID) -> list[RejectedSample]:
         with self.sm() as s:

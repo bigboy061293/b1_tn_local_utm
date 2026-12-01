@@ -187,6 +187,12 @@ class ReportService:
                 q = q.where(TestReport.state == state)
             return [report_out(r, full=False) for r in s.scalars(q)]
 
+    def retention_stats(self, cutoff: dt.datetime | None) -> dict:
+        with self.sm() as s:
+            n, oldest = s.execute(select(func.count(), func.min(TestReport.draft_at))).one()
+            due = s.scalar(select(func.count()).select_from(TestReport).where(TestReport.draft_at < cutoff)) if cutoff else None
+        return {"store": "records.test_report", "rows": n, "oldest": oldest, "due": due}
+
     # ---------- nhắc hạn ----------
 
     def tick(self) -> None:

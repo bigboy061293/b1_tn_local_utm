@@ -44,6 +44,8 @@ class Perm(str, enum.Enum):
     RECORD_MANAGE = "record.manage"            # F-10: lập gói hồ sơ chuyến bay (gói bằng chứng)
     REPORT_EDIT = "report.edit"                # F-10: viết phần văn bản của báo cáo kết quả bay thử
     REPORT_SIGN = "report.sign"                # F-10: ký báo cáo kết quả bay thử
+    DATA_MANAGE = "data.manage"                # F-11: áp thời hạn lưu, xem tình trạng kho
+    PERSONAL_DATA_READ = "data.personal_read"  # F-11: tải gói gốc, trích xuất bản đầy đủ (không làm mờ)
 
 
 R, P = Role, Perm
@@ -80,12 +82,17 @@ GRANTS: dict[Perm, frozenset[Role]] = {
     # Báo cáo kết quả bay thử: kỹ thuật viên bay thử viết, Trưởng bộ phận viết và ký (giả định bước 6, chờ duyệt).
     P.REPORT_EDIT: frozenset({R.CORRIDOR_HEAD, R.FLIGHT_TEST_TECHNICIAN}),
     P.REPORT_SIGN: frozenset({R.CORRIDOR_HEAD}),
+    # Quản lý dữ liệu: Kỹ sư công nghệ thông tin vận hành, Trưởng bộ phận chịu trách nhiệm (giả định bước 6, chờ duyệt).
+    P.DATA_MANAGE: frozenset({R.CORRIDOR_HEAD, R.IT_ENGINEER}),
+    # Dữ liệu cá nhân không làm mờ: Trưởng bộ phận và Kiểm toán; người khác nhận bản làm mờ (giả định bước 6, chờ duyệt).
+    P.PERSONAL_DATA_READ: frozenset({R.CORRIDOR_HEAD, R.AUDITOR}),
 }
 
 # Thao tác đặc quyền: luôn đòi xác thực đa yếu tố.
 PRIVILEGED: frozenset[Perm] = frozenset({P.FLIGHT_CLEAR_TAKEOFF, P.STOP_ISSUE, P.SCHEDULE_MANAGE, P.USER_MANAGE, P.PORTAL_ADMIN,
                                          P.CUSTOMER_MANAGE, P.REGISTRY_VERIFY, P.CONFORMANCE_RECORD,
-                                         P.AIRSPACE_MANAGE, P.DUTY_MANAGE, P.ALERT_ACK, P.MISSION_MANAGE, P.REPORT_SIGN})
+                                         P.AIRSPACE_MANAGE, P.DUTY_MANAGE, P.ALERT_ACK, P.MISSION_MANAGE, P.REPORT_SIGN,
+                                         P.DATA_MANAGE})
 
 
 def allowed(roles: frozenset[Role] | set[Role], perm: Perm) -> bool:
