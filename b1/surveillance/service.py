@@ -316,6 +316,18 @@ class SurveillanceService:
 
     # ---------- đọc ----------
 
+    def records(self, streams: tuple[str, ...], start: dt.datetime, end: dt.datetime, key: str | None = None,
+                limit: int = 100_000) -> list[dict]:
+        """Bản ghi trạm theo luồng trong khoảng thời gian tại trạm, dùng cho gói hồ sơ chuyến bay và phát lại."""
+        with self.sm() as s:
+            q = (select(StationRecord).where(StationRecord.stream.in_(streams), StationRecord.t_station >= start,
+                                             StationRecord.t_station <= end).order_by(StationRecord.t_station).limit(limit))
+            if key is not None:
+                q = q.where(StationRecord.key == key)
+            return [{"station_id": r.station_id, "stream": r.stream, "key": r.key, "t_source": _iso(r.t_source),
+                     "t_station": _iso(r.t_station), "t_receive": _iso(r.t_receive), "t_ingest": _iso(r.t_ingest),
+                     "backfill": r.backfill, "data": r.data} for r in s.scalars(q)]
+
     def tracks(self) -> dict:
         now = time.monotonic()
         with self.lock:

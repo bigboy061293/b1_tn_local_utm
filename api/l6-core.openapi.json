@@ -6401,6 +6401,22 @@
     ],
     "title": "PlanIn"
    },
+   "RecordIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 3,
+      "title": "Reason",
+      "description": "Lý do lập phiên bản mới, ví dụ có mẫu gửi bù muộn"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "RecordIn"
+   },
    "RequestBody": {
     "properties": {
      "aircraft_id": {

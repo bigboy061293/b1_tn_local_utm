@@ -184,9 +184,11 @@ class TelemetryService:
     # ---------- đọc ----------
 
     def samples(self, flight_id: uuid.UUID, start: dt.datetime | None = None, end: dt.datetime | None = None,
-                limit: int = 200_000) -> list[Sample]:
+                limit: int = 200_000, newest: bool = False) -> list[Sample]:
+        """Mẫu của chuyến theo thời gian tại nguồn; newest=True: mới nhất trước."""
         with self.sm() as s:
-            q = select(Sample).where(Sample.flight_id == flight_id).order_by(Sample.t_source).limit(limit)
+            order = Sample.t_source.desc() if newest else Sample.t_source
+            q = select(Sample).where(Sample.flight_id == flight_id).order_by(order).limit(limit)
             if start:
                 q = q.where(Sample.t_source >= start)
             if end:

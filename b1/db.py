@@ -60,6 +60,7 @@ def init_db(engine: Engine) -> None:
     Base.metadata.create_all(engine)
     with engine.begin() as c:
         c.exec_driver_sql(AUDIT_GUARD_SQL)
+        c.exec_driver_sql(_rec.GUARD_SQL)
 
 
 def get_session(request: Request) -> Iterator[Session]:

@@ -90,6 +90,16 @@ class AuditService:
                     prev = r.hash
                 after = rows[-1].seq
 
+    def for_targets(self, target_ids: list[str], limit: int = 20_000) -> list[dict]:
+        """Mọi bản ghi của các đối tượng (chuyến, lệnh, lệnh dừng...), theo thứ tự chuỗi, kèm mã băm để kiểm lại."""
+        if not target_ids:
+            return []
+        with self.sm() as s:
+            rows = s.scalars(select(AuditLog).where(AuditLog.target_id.in_(target_ids)).order_by(AuditLog.seq).limit(limit))
+            return [{c: getattr(r, c) for c in ("seq", "at", "actor_id", "actor_label", "actor_roles", "action", "outcome",
+                                                 "target_type", "target_id", "source_ip", "before", "after", "detail", "prev_hash",
+                                                 "hash")} for r in rows]
+
     def list(self, after_seq: int = 0, limit: int = 100, action: str | None = None, target_id: str | None = None) -> list[AuditLog]:
         q = select(AuditLog).where(AuditLog.seq > after_seq)
         if action:
