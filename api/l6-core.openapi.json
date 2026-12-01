@@ -5510,6 +5510,340 @@
     }
    }
   },
+  "/v1/netrid/devices": {
+   "post": {
+    "tags": [
+     "I-10 Network Remote ID (chờ duyệt)"
+    ],
+    "summary": "Register Device",
+    "description": "Duyệt một thiết bị Network Remote ID cho UAS ID. Chỉ Trưởng bộ phận (xác thực đa yếu tố), ghi nhật ký.",
+    "operationId": "register_device_v1_netrid_devices_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeviceIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Register Device V1 Netrid Devices Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "I-10 Network Remote ID (chờ duyệt)"
+    ],
+    "summary": "List Devices",
+    "operationId": "list_devices_v1_netrid_devices_get",
+    "parameters": [
+     {
+      "name": "uas_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Uas Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response List Devices V1 Netrid Devices Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/netrid/devices/{device_id}/revoke": {
+   "post": {
+    "tags": [
+     "I-10 Network Remote ID (chờ duyệt)"
+    ],
+    "summary": "Revoke Device",
+    "operationId": "revoke_device_v1_netrid_devices__device_id__revoke_post",
+    "parameters": [
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Device Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RevokeIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Revoke Device V1 Netrid Devices  Device Id  Revoke Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/netrid/v1/devices/{device_id}/heartbeat": {
+   "post": {
+    "tags": [
+     "I-10 Network Remote ID (chờ duyệt)"
+    ],
+    "summary": "Heartbeat",
+    "description": "Nhịp tim, mỗi 1–5 giây. Thiết bị được coi là trực tuyến nếu có nhịp tim hoặc hỏi vòng trong 5 giây gần nhất.",
+    "operationId": "heartbeat_netrid_v1_devices__device_id__heartbeat_post",
+    "parameters": [
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Device Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HeartbeatIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Heartbeat Netrid V1 Devices  Device Id  Heartbeat Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/netrid/v1/devices/{device_id}/interventions": {
+   "get": {
+    "tags": [
+     "I-10 Network Remote ID (chờ duyệt)"
+    ],
+    "summary": "Interventions",
+    "description": "Bản tin can thiệp cho các lệnh đang mở của UAS ID gắn thiết bị, có commandSeq > `after`. `wait` > 0: hỏi vòng dài.\n\nMỗi bản tin là JWS ES256 của B1 (khoá ở /v1/signing-keys), typ b1.i10.intervention, aud = mã thiết bị, seq tăng dần,\nexp 30 giây. Thiết bị kiểm chữ ký, aud, exp, seq, UAS ID rồi mới thi hành; khử trùng theo commandId.",
+    "operationId": "interventions_netrid_v1_devices__device_id__interventions_get",
+    "parameters": [
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Device Id"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "After"
+      }
+     },
+     {
+      "name": "wait",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 25,
+       "minimum": 0,
+       "default": 0,
+       "title": "Wait"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Interventions Netrid V1 Devices  Device Id  Interventions Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/netrid/v1/devices/{device_id}/interventions/{command_id}/ack": {
+   "post": {
+    "tags": [
+     "I-10 Network Remote ID (chờ duyệt)"
+    ],
+    "summary": "Ack",
+    "operationId": "ack_netrid_v1_devices__device_id__interventions__command_id__ack_post",
+    "parameters": [
+     {
+      "name": "command_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Command Id"
+      }
+     },
+     {
+      "name": "device_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Device Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeviceAckIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Ack Netrid V1 Devices  Device Id  Interventions  Command Id  Ack Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/disclaimers": {
    "get": {
     "tags": [
