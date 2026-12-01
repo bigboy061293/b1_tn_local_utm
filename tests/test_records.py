@@ -123,3 +123,28 @@ def test_auto_record_after_landing(client, app, flying, monkeypatch):
     app.state.records._last_tick = 0.0
     app.state.records.tick()  # không lập trùng
     assert len(app.state.records.list(f["fid"])) == 1
+
+
+def test_replay_from_sealed_pack_at_10hz(client, app, flying, dso, make_user):
+    f = flying()
+    _, aud = make_user(Role.AUDITOR)
+    assert client.get(f"/v1/flights/{f['fid']}/replay", headers=aud).status_code == 404
+    n = fly_and_land(client, app, f, n=25)
+    stop = client.post("/v1/stops", headers=dso, json={"level": 1, "action": "HOLD", "reason": "thử phát lại", "flight_id": str(f["fid"])})
+    assert stop.status_code in (201, 409), stop.text
+    rec = client.post(f"/v1/flights/{f['fid']}/records", headers=dso, json={"reason": "phát lại"}).json()
+    r = client.get(f"/v1/records/{rec['id']}/replay", headers={**aud, "Accept-Encoding": "gzip"})
+    assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip"
+    d = r.json()
+    assert d["record_id"] == rec["id"] and d["sha256"] == rec["sha256"] and d["samples"] == n and d["rate_hz"] == 10
+    # 25 mẫu 5 Hz (4,8 s) + mẫu chạm đất ở 5,0 s + mẫu cuối ở 15,2 s → 153 khung 10 Hz
+    assert d["duration_s"] == pytest.approx(15.2, abs=0.01) and d["n"] == 153
+    assert all(len(v) == d["n"] for v in d["series"].values())
+    assert d["series"]["gap"][10] == 0 and d["series"]["gap"][100] == 1  # khoảng 10,2 giây không có mẫu
+    assert d["series"]["armed"][0] == 1 and d["series"]["armed"][-1] == 0
+    assert d["dict"]["mode"] and d["open_ms"] >= 0 and d["limitations"]
+    assert d["series"]["lat"][0] is not None and d["series"]["track"][0] is not None
+    # Phát lại theo chuyến dùng phiên bản mới nhất
+    assert client.get(f"/v1/flights/{f['fid']}/replay", headers=aud).json()["record_id"] == rec["id"]
+    assert any(x["flight_id"] == str(f["fid"]) for x in client.get("/v1/records?limit=500", headers=aud).json()["items"])
+    assert client.get(f"/v1/records/{rec['id']}/replay", headers=f["tel"]).status_code == 403

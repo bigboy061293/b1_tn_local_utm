@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from b1.audit.service import Actor
-from b1.records import pack
+from b1.records import pack, replay
 from b1.records.models import FlightRecord
 from b1.records.storage import RecordStore
 
@@ -57,6 +57,7 @@ class RecordService:
         self._failed: dict[uuid.UUID, float] = {}
         self._done: set[uuid.UUID] = set()
         self._last_tick = 0.0
+        self._replay: dict[uuid.UUID, dict] = {}
 
     # ---------- lập gói ----------
 
@@ -151,6 +152,35 @@ class RecordService:
             log.error("gói hồ sơ %s sai mã băm", record_id)
             raise RecordError(409, "gói hồ sơ trong kho không khớp mã băm đã niêm phong")
         return out, data
+
+    def recent(self, limit: int = 50) -> list[dict]:
+        """Gói mới nhất của mỗi chuyến, chuyến lập gần đây trước (danh sách chọn chuyến để phát lại)."""
+        with self.sm() as s:
+            sub = select(FlightRecord.flight_id, func.max(FlightRecord.version).label("v")).group_by(FlightRecord.flight_id).subquery()
+            q = (select(FlightRecord).join(sub, (FlightRecord.flight_id == sub.c.flight_id) & (FlightRecord.version == sub.c.v))
+                 .order_by(FlightRecord.created_at.desc()).limit(limit))
+            out = []
+            for r in s.scalars(q):
+                d = record_out(r)
+                d["request_ref"], d["uas_id"] = r.manifest["flight"].get("request_ref"), r.manifest["flight"].get("uas_id")
+                d["duration_s"] = (r.window_end - r.window_start).total_seconds() if r.window_start and r.window_end else None
+                out.append(d)
+            return out
+
+    def replay(self, record_id: uuid.UUID) -> dict:
+        """Dữ liệu phát lại từ đúng gói này (mã băm đã kiểm). Giữ 8 gói gần nhất trong bộ nhớ."""
+        with self.lock:
+            hit = self._replay.pop(record_id, None)
+            if hit is not None:
+                self._replay[record_id] = hit
+                return hit
+        r, data = self.blob(record_id)
+        out = replay.build(r, data)
+        with self.lock:
+            self._replay[record_id] = out
+            while len(self._replay) > 8:
+                self._replay.pop(next(iter(self._replay)))
+        return out
 
     def verify(self, record_id: uuid.UUID) -> dict:
         with self.sm() as s:

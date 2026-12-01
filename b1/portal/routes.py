@@ -37,6 +37,12 @@ def ops_live() -> FileResponse:
     return FileResponse(STATIC / "live.html", headers={"Cache-Control": "no-store"})
 
 
+@router.get("/ops/replay")
+def ops_replay() -> FileResponse:
+    """Phát lại một chuyến từ gói hồ sơ niêm phong (F-10)."""
+    return FileResponse(STATIC / "replay.html", headers={"Cache-Control": "no-store"})
+
+
 @router.get("/portal/config.json")
 def portal_config(request: Request) -> dict:
     s = request.app.state.settings

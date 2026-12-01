@@ -59,3 +59,28 @@ table.cmds td, table.cmds th { padding: 4px 6px; border-bottom: 1px solid var(--
 table.cmds tr.open td { background: #fff8e6; }
 button.sm { padding: 3px 10px; font-size: 13px; }
 #control h3 { font-size: 15px; margin: 12px 0 6px; }
+/* Phát lại (bước 6) */
+.opsgrid.replay { grid-template-columns: minmax(340px, 640px) 1fr; }
+.rp-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.rp-bar input[type=range] { flex: 1 1 200px; }
+.rp-bar output { font-variant-numeric: tabular-nums; min-width: 128px; font-size: 14px; }
+.rp-read { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px 12px; font-size: 13px; margin-top: 8px; }
+.rp-read b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.rp-chart { width: 100%; height: 70px; display: block; background: #fbfcfd; border: 1px solid var(--line); border-radius: 4px; margin: 4px 0 10px; }
+.rp-chart .ln { fill: none; stroke: #1d6fb8; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.rp-chart .ln2 { fill: none; stroke: #e76f51; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.rp-chart .gap { fill: rgba(138, 150, 163, .18); }
+.rp-chart .cur { stroke: #c0392b; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.rp-chart .ev { stroke: #e9c46a; stroke-width: 1; vector-effect: non-scaling-stroke; }
+#map .trk { fill: none; stroke: #1d6fb8; stroke-width: 1.5; stroke-opacity: .45; vector-effect: non-scaling-stroke; }
+#map .trk.done { stroke-opacity: 1; }
+#map .evpt { fill: #e9c46a; stroke: #1c2430; stroke-width: .8; vector-effect: non-scaling-stroke; }
+#map .evpt.critical { fill: #c0392b; }
+.evlist { max-height: 300px; overflow: auto; font-size: 13px; }
+.evlist button { all: unset; cursor: pointer; display: block; width: 100%; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.evlist button:hover, .evlist button:focus-visible { background: #eef3f7; outline: 2px solid #1d6fb8; }
+.evlist button.past { color: var(--muted); }
+.evlist .sev-critical { color: #c0392b; font-weight: 600; }
+.seal { font-size: 12px; word-break: break-all; }
+table.recs { width: 100%; font-size: 13px; border-collapse: collapse; } table.recs td, table.recs th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+@media (max-width: 900px) { .opsgrid.replay { grid-template-columns: 1fr; } }
