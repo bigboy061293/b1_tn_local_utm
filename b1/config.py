@@ -111,5 +111,8 @@ class Settings(BaseSettings):
     # Tự lập gói hồ sơ khi chuyến đã hạ cánh và không có mẫu mới trong chừng này giây (để kịp nhận mẫu gửi bù).
     records_auto: bool = True
     records_settle_s: float = 60.0
+    # Báo cáo kết quả bay thử: hạn ký sau hạ cánh tính theo ngày làm việc (thứ Hai–thứ Sáu, chưa trừ ngày lễ). Mục 8.1:
+    # 3 ngày năm thứ nhất, 2 ngày từ năm thứ hai.
+    report_due_working_days: int = 3
     # Chạy vòng kiểm định kỳ trong tiến trình API (tắt khi chạy tiến trình giám sát riêng).
     monitor_background: bool = True

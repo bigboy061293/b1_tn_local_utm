@@ -1,47 +1,47 @@
 {
   "run": {
-    "started_at": "2026-11-30T18:56:05.273405+00:00",
-    "finished_at": "2026-11-30T18:58:26.204549+00:00",
+    "started_at": "2026-11-30T19:04:25.846131+00:00",
+    "finished_at": "2026-11-30T19:06:42.576790+00:00",
     "base": "http://localhost:8011"
   },
   "replay": {
-    "flight_id": "4435afe6-f4f3-4c3a-b157-7678c1a76c2a",
-    "record_id": "3b75f852-d6d7-473a-8a23-875bfa51d207",
+    "flight_id": "df2c5d4d-9889-4b05-a57f-ec97349db8b5",
+    "record_id": "dce00e7d-3377-471a-95ec-05a642a60047",
     "landed": true,
     "samples_sent": 17805,
     "stop": "LD-20261201-001",
     "record_samples": 17805,
-    "record_after_landing_s": 12.4,
-    "sha256": "673ad00eea55aa8687e7b681e3e38030d6e621e8bf1a564f317511f19469ed38",
+    "record_after_landing_s": 8.3,
+    "sha256": "836c588af181b172c1c13954208a7f602e14be62de933f4d4a71f3ca6b01a13c",
     "sha256_download_ok": true,
-    "zip_bytes": 1774454,
-    "duration_s": 1821.826,
-    "frames": 18219,
+    "zip_bytes": 1774211,
+    "duration_s": 1821.092,
+    "frames": 18211,
     "rate_hz": 10,
-    "gap_frames": 397,
+    "gap_frames": 389,
     "events": 7,
-    "api_open_cold_s": 0.614,
-    "server_open_cold_ms": 477.6,
-    "api_open_warm_s": 0.091,
+    "api_open_cold_s": 0.442,
+    "server_open_cold_ms": 309.9,
+    "api_open_warm_s": 0.08,
     "verify": true,
     "ui": {
-      "open_ms": 237,
-      "frames": 18219,
+      "open_ms": 235,
+      "frames": 18211,
       "steps": [
         {
           "step": "mở gói từ danh sách chuyến",
           "ok": true,
-          "ms": 435
+          "ms": 404
         },
         {
           "step": "phát 10× trong 3 giây, khung tiến khoảng 300",
           "ok": true,
-          "ms": 3097
+          "ms": 3105
         },
         {
           "step": "kéo thanh thời gian tới phút 11 (đường truyền suy giảm)",
           "ok": true,
-          "ms": 8
+          "ms": 12
         },
         {
           "step": "thấy khoảng mất dữ liệu ở phút 20",
@@ -51,14 +51,70 @@
         {
           "step": "tốc độ 0,1× tiến khoảng 10 khung trong 1 giây",
           "ok": true,
-          "ms": 1084
+          "ms": 1080
         },
         {
           "step": "chụp ảnh",
           "ok": true,
-          "ms": 458
+          "ms": 468
         }
       ],
+      "page_errors": []
+    },
+    "pass": true
+  },
+  "report": {
+    "report_id": "36caee16-7b11-4dab-a94f-4496b469b4e7",
+    "record_id": "dce00e7d-3377-471a-95ec-05a642a60047",
+    "same_record": true,
+    "draft_after_landing_s": 18.4,
+    "due_at": "2026-12-03T19:06:16.156Z",
+    "groups": 11,
+    "limitations": 4,
+    "state": "signed",
+    "signed_by": "at5-corridor_head-262e6a",
+    "signed_after_landing_s": 26.0,
+    "pdf_sha256": "1c282fb90dd8d9ed6a57c34b99c04ea643fbdbc89a81f23f80348a1fae6dbff9",
+    "pdf_sha256_ok": true,
+    "summary": {
+      "airborne_s": 1810.5,
+      "distance_km": 21.28,
+      "share_in_normal_pct": 100.0,
+      "c2_degraded_s": 68.5,
+      "c2_lost_events": 1,
+      "gaps_over_2s": 3,
+      "commands": 1,
+      "alerts": 2
+    },
+    "ui": {
+      "steps": [
+        {
+          "step": "mở bản nháp từ danh sách",
+          "ok": true,
+          "ms": 186
+        },
+        {
+          "step": "ký khi chưa đánh dấu đã đọc bị chặn",
+          "ok": true,
+          "ms": 34
+        },
+        {
+          "step": "viết mục tiêu, kết luận, ghi chú; lưu nháp",
+          "ok": true,
+          "ms": 201
+        },
+        {
+          "step": "ký báo cáo",
+          "ok": true,
+          "ms": 288
+        },
+        {
+          "step": "tải PDF đã ký",
+          "ok": true,
+          "ms": 65
+        }
+      ],
+      "pdf_bytes": 30761,
       "page_errors": []
     },
     "pass": true

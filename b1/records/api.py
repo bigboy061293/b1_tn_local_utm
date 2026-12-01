@@ -5,6 +5,7 @@ import gzip
 import json
 import time
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
@@ -101,3 +102,75 @@ def verify_record(record_id: uuid.UUID, request: Request, p: Principal = Depends
         return request.app.state.records.verify(record_id)
     except RecordError as e:
         raise _err(e)
+
+
+# ---------- báo cáo kết quả bay thử ----------
+
+class ReportDraftIn(BaseModel):
+    record_id: uuid.UUID | None = Field(default=None, description="Gói dùng cho báo cáo; bỏ trống là phiên bản mới nhất")
+
+
+class ReportEditIn(BaseModel):
+    objectives: str | None = Field(default=None, max_length=5000, description="Mục tiêu và phạm vi bay thử")
+    conclusion: str | None = Field(default=None, max_length=5000, description="Kết luận")
+    notes: dict[str, str] | None = Field(default=None, description="Ghi chú theo nhóm (khoá nhóm → văn bản; rỗng để xoá)")
+
+
+class ReportSignIn(BaseModel):
+    confirm: bool = Field(description="Xác nhận đã đọc toàn bộ báo cáo và giới hạn phép đo")
+
+
+@router.post("/flights/{flight_id}/reports", status_code=201)
+def draft_report(flight_id: uuid.UUID, body: ReportDraftIn, request: Request, p: Principal = Depends(require(Perm.REPORT_EDIT))) -> dict:
+    """Lập phiên bản nháp mới (ví dụ dùng gói lập lại sau khi có mẫu gửi bù muộn). B1 tự lập nháp đầu tiên khi có gói."""
+    try:
+        return request.app.state.reports.draft(p.actor(), flight_id, body.record_id)
+    except RecordError as e:
+        raise _err(e)
+
+
+@router.get("/reports")
+def list_reports(request: Request, state: Literal["draft", "signed"] | None = None, flight_id: uuid.UUID | None = None,
+                 limit: int = Query(default=100, ge=1, le=500), p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> dict:
+    return {"items": request.app.state.reports.list(flight_id=flight_id, state=state, limit=limit)}
+
+
+@router.get("/reports/{report_id}")
+def get_report(report_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> dict:
+    r = request.app.state.reports.get(report_id)
+    if r is None:
+        raise HTTPException(404, "không có báo cáo")
+    return r
+
+
+@router.patch("/reports/{report_id}")
+def edit_report(report_id: uuid.UUID, body: ReportEditIn, request: Request, p: Principal = Depends(require(Perm.REPORT_EDIT))) -> dict:
+    """Sửa phần văn bản của bản nháp. Số liệu do B1 tính từ gói, không sửa được."""
+    try:
+        return request.app.state.reports.edit(p.actor(), report_id, objectives=body.objectives, conclusion=body.conclusion,
+                                              notes=body.notes)
+    except RecordError as e:
+        raise _err(e)
+
+
+@router.post("/reports/{report_id}/sign")
+def sign_report(report_id: uuid.UUID, body: ReportSignIn, request: Request, p: Principal = Depends(require(Perm.REPORT_SIGN))) -> dict:
+    """Trưởng bộ phận ký (xác thực đa yếu tố). B1 dựng PDF, lưu kho ghi một lần, ký JWS; báo cáo đã ký không sửa được."""
+    if not body.confirm:
+        raise HTTPException(400, "cần xác nhận đã đọc báo cáo")
+    try:
+        return request.app.state.reports.sign(p.actor(), report_id)
+    except RecordError as e:
+        raise _err(e)
+
+
+@router.get("/reports/{report_id}/pdf", response_class=Response,
+            responses={200: {"content": {"application/pdf": {}}, "description": "PDF báo cáo đã ký"}})
+def report_pdf(report_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> Response:
+    try:
+        r, data = request.app.state.reports.pdf(report_id)
+    except RecordError as e:
+        raise _err(e)
+    name = f"BCKQ-{r['request_ref'] or r['flight_id'][:8]}-v{r['version']}.pdf"
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"',
+                                                                  "X-Report-SHA256": r["pdf_sha256"]})

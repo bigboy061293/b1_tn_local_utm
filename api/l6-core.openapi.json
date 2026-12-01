@@ -5176,20 +5176,32 @@
     }
    }
   },
-  "/v1/netrid/devices": {
+  "/v1/flights/{flight_id}/reports": {
    "post": {
     "tags": [
-     "I-10 Network Remote ID (chờ duyệt)"
+     "Hồ sơ chuyến bay, bằng chứng"
     ],
-    "summary": "Register Device",
-    "description": "Duyệt một thiết bị Network Remote ID cho UAS ID. Chỉ Trưởng bộ phận (xác thực đa yếu tố), ghi nhật ký.",
-    "operationId": "register_device_v1_netrid_devices_post",
+    "summary": "Draft Report",
+    "description": "Lập phiên bản nháp mới (ví dụ dùng gói lập lại sau khi có mẫu gửi bù muộn). B1 tự lập nháp đầu tiên khi có gói.",
+    "operationId": "draft_report_v1_flights__flight_id__reports_post",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Id"
+      }
+     }
+    ],
     "requestBody": {
      "required": true,
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/DeviceIn"
+        "$ref": "#/components/schemas/ReportDraftIn"
        }
       }
      }
@@ -5202,7 +5214,136 @@
         "schema": {
          "type": "object",
          "additionalProperties": true,
-         "title": "Response Register Device V1 Netrid Devices Post"
+         "title": "Response Draft Report V1 Flights  Flight Id  Reports Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/reports": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "List Reports",
+    "operationId": "list_reports_v1_reports_get",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "draft",
+          "signed"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "State"
+      }
+     },
+     {
+      "name": "flight_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Flight Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response List Reports V1 Reports Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/reports/{report_id}": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Get Report",
+    "operationId": "get_report_v1_reports__report_id__get",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Report Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Report V1 Reports  Report Id  Get"
         }
        }
       }
@@ -5219,258 +5360,22 @@
      }
     }
    },
-   "get": {
+   "patch": {
     "tags": [
-     "I-10 Network Remote ID (chờ duyệt)"
+     "Hồ sơ chuyến bay, bằng chứng"
     ],
-    "summary": "List Devices",
-    "operationId": "list_devices_v1_netrid_devices_get",
+    "summary": "Edit Report",
+    "description": "Sửa phần văn bản của bản nháp. Số liệu do B1 tính từ gói, không sửa được.",
+    "operationId": "edit_report_v1_reports__report_id__patch",
     "parameters": [
      {
-      "name": "uas_id",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Uas Id"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response List Devices V1 Netrid Devices Get"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/v1/netrid/devices/{device_id}/revoke": {
-   "post": {
-    "tags": [
-     "I-10 Network Remote ID (chờ duyệt)"
-    ],
-    "summary": "Revoke Device",
-    "operationId": "revoke_device_v1_netrid_devices__device_id__revoke_post",
-    "parameters": [
-     {
-      "name": "device_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "title": "Device Id"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/RevokeIn"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Revoke Device V1 Netrid Devices  Device Id  Revoke Post"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/netrid/v1/devices/{device_id}/heartbeat": {
-   "post": {
-    "tags": [
-     "I-10 Network Remote ID (chờ duyệt)"
-    ],
-    "summary": "Heartbeat",
-    "description": "Nhịp tim, mỗi 1–5 giây. Thiết bị được coi là trực tuyến nếu có nhịp tim hoặc hỏi vòng trong 5 giây gần nhất.",
-    "operationId": "heartbeat_netrid_v1_devices__device_id__heartbeat_post",
-    "parameters": [
-     {
-      "name": "device_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "title": "Device Id"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/HeartbeatIn"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Heartbeat Netrid V1 Devices  Device Id  Heartbeat Post"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/netrid/v1/devices/{device_id}/interventions": {
-   "get": {
-    "tags": [
-     "I-10 Network Remote ID (chờ duyệt)"
-    ],
-    "summary": "Interventions",
-    "description": "Bản tin can thiệp cho các lệnh đang mở của UAS ID gắn thiết bị, có commandSeq > `after`. `wait` > 0: hỏi vòng dài.\n\nMỗi bản tin là JWS ES256 của B1 (khoá ở /v1/signing-keys), typ b1.i10.intervention, aud = mã thiết bị, seq tăng dần,\nexp 30 giây. Thiết bị kiểm chữ ký, aud, exp, seq, UAS ID rồi mới thi hành; khử trùng theo commandId.",
-    "operationId": "interventions_netrid_v1_devices__device_id__interventions_get",
-    "parameters": [
-     {
-      "name": "device_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "title": "Device Id"
-      }
-     },
-     {
-      "name": "after",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "minimum": 0,
-       "default": 0,
-       "title": "After"
-      }
-     },
-     {
-      "name": "wait",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "number",
-       "maximum": 25,
-       "minimum": 0,
-       "default": 0,
-       "title": "Wait"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response Interventions Netrid V1 Devices  Device Id  Interventions Get"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/netrid/v1/devices/{device_id}/interventions/{command_id}/ack": {
-   "post": {
-    "tags": [
-     "I-10 Network Remote ID (chờ duyệt)"
-    ],
-    "summary": "Ack",
-    "operationId": "ack_netrid_v1_devices__device_id__interventions__command_id__ack_post",
-    "parameters": [
-     {
-      "name": "command_id",
+      "name": "report_id",
       "in": "path",
       "required": true,
       "schema": {
        "type": "string",
        "format": "uuid",
-       "title": "Command Id"
-      }
-     },
-     {
-      "name": "device_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "title": "Device Id"
+       "title": "Report Id"
       }
      }
     ],
@@ -5479,7 +5384,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/DeviceAckIn"
+        "$ref": "#/components/schemas/ReportEditIn"
        }
       }
      }
@@ -5492,9 +5397,104 @@
         "schema": {
          "type": "object",
          "additionalProperties": true,
-         "title": "Response Ack Netrid V1 Devices  Device Id  Interventions  Command Id  Ack Post"
+         "title": "Response Edit Report V1 Reports  Report Id  Patch"
         }
        }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/reports/{report_id}/sign": {
+   "post": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Sign Report",
+    "description": "Trưởng bộ phận ký (xác thực đa yếu tố). B1 dựng PDF, lưu kho ghi một lần, ký JWS; báo cáo đã ký không sửa được.",
+    "operationId": "sign_report_v1_reports__report_id__sign_post",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Report Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportSignIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Sign Report V1 Reports  Report Id  Sign Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/reports/{report_id}/pdf": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Report Pdf",
+    "operationId": "report_pdf_v1_reports__report_id__pdf_get",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Report Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "PDF báo cáo đã ký",
+      "content": {
+       "application/pdf": {}
       }
      },
      "422": {
@@ -6778,6 +6778,86 @@
      "reason"
     ],
     "title": "RecordIn"
+   },
+   "ReportDraftIn": {
+    "properties": {
+     "record_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Record Id",
+      "description": "Gói dùng cho báo cáo; bỏ trống là phiên bản mới nhất"
+     }
+    },
+    "type": "object",
+    "title": "ReportDraftIn"
+   },
+   "ReportEditIn": {
+    "properties": {
+     "objectives": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Objectives",
+      "description": "Mục tiêu và phạm vi bay thử"
+     },
+     "conclusion": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 5000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Conclusion",
+      "description": "Kết luận"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes",
+      "description": "Ghi chú theo nhóm (khoá nhóm → văn bản; rỗng để xoá)"
+     }
+    },
+    "type": "object",
+    "title": "ReportEditIn"
+   },
+   "ReportSignIn": {
+    "properties": {
+     "confirm": {
+      "type": "boolean",
+      "title": "Confirm",
+      "description": "Xác nhận đã đọc toàn bộ báo cáo và giới hạn phép đo"
+     }
+    },
+    "type": "object",
+    "required": [
+     "confirm"
+    ],
+    "title": "ReportSignIn"
    },
    "RequestBody": {
     "properties": {

@@ -42,6 +42,8 @@ class Perm(str, enum.Enum):
     ALERT_ACK = "alert.ack"                    # F-06: xác nhận, đóng cảnh báo
     MISSION_MANAGE = "mission.manage"          # F-08: kích hoạt, kết thúc chế độ phục vụ nhiệm vụ an ninh – quốc phòng
     RECORD_MANAGE = "record.manage"            # F-10: lập gói hồ sơ chuyến bay (gói bằng chứng)
+    REPORT_EDIT = "report.edit"                # F-10: viết phần văn bản của báo cáo kết quả bay thử
+    REPORT_SIGN = "report.sign"                # F-10: ký báo cáo kết quả bay thử
 
 
 R, P = Role, Perm
@@ -75,12 +77,15 @@ GRANTS: dict[Perm, frozenset[Role]] = {
     P.MISSION_MANAGE: frozenset({R.CORRIDOR_HEAD}),
     # Gói hồ sơ chuyến bay: B1 tự lập sau hạ cánh; cán bộ vận hành và kỹ thuật viên bay thử lập thêm phiên bản khi cần.
     P.RECORD_MANAGE: frozenset({R.CORRIDOR_HEAD, R.DUTY_SAFETY_OFFICER, R.FLIGHT_TEST_TECHNICIAN}),
+    # Báo cáo kết quả bay thử: kỹ thuật viên bay thử viết, Trưởng bộ phận viết và ký (giả định bước 6, chờ duyệt).
+    P.REPORT_EDIT: frozenset({R.CORRIDOR_HEAD, R.FLIGHT_TEST_TECHNICIAN}),
+    P.REPORT_SIGN: frozenset({R.CORRIDOR_HEAD}),
 }
 
 # Thao tác đặc quyền: luôn đòi xác thực đa yếu tố.
 PRIVILEGED: frozenset[Perm] = frozenset({P.FLIGHT_CLEAR_TAKEOFF, P.STOP_ISSUE, P.SCHEDULE_MANAGE, P.USER_MANAGE, P.PORTAL_ADMIN,
                                          P.CUSTOMER_MANAGE, P.REGISTRY_VERIFY, P.CONFORMANCE_RECORD,
-                                         P.AIRSPACE_MANAGE, P.DUTY_MANAGE, P.ALERT_ACK, P.MISSION_MANAGE})
+                                         P.AIRSPACE_MANAGE, P.DUTY_MANAGE, P.ALERT_ACK, P.MISSION_MANAGE, P.REPORT_SIGN})
 
 
 def allowed(roles: frozenset[Role] | set[Role], perm: Perm) -> bool:
