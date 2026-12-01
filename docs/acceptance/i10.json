@@ -1,0 +1,151 @@
+{
+  "run": {
+    "started_at": "2026-11-30T18:29:27.026749+00:00",
+    "finished_at": "2026-11-30T18:31:27.601258+00:00",
+    "base": "http://localhost:8011"
+  },
+  "vehicles_airborne": true,
+  "devices_online": true,
+  "customer_channel_down": {
+    "command": {
+      "command_id": "084b1321-1e15-4e2e-abc9-2123d152bf25",
+      "flight_id": "bcb45d49-bde7-48cc-868c-947e9f609cd2",
+      "vehicle": "A kênh lệnh của khách hỏng",
+      "kind": "LAND",
+      "source": "stop_order",
+      "state": "completed",
+      "ack_channel": "netrid",
+      "to_vehicle_s": 0.029,
+      "ack_s": 0.052,
+      "executing_s": 0.329,
+      "completed_s": 66.629,
+      "sends": [
+        "netrid"
+      ]
+    },
+    "received_via": "netrid",
+    "to_vehicle_s": 0.029,
+    "flight_state": "landed",
+    "ack_actor": [
+      "netrid:thiết bị Network Remote ID trên phương tiện"
+    ],
+    "pass": true
+  },
+  "both_channels": {
+    "command": {
+      "command_id": "f2f25f7d-8b79-4970-8be5-efb4dee6b084",
+      "flight_id": "2a06b5f9-d175-4232-948e-d12af43c16f6",
+      "vehicle": "B hai kênh",
+      "kind": "HOLD",
+      "source": "stop_order",
+      "state": "completed",
+      "ack_channel": "https",
+      "to_vehicle_s": 0.046,
+      "ack_s": 0.084,
+      "executing_s": 0.411,
+      "completed_s": 0.411,
+      "sends": [
+        "https",
+        "netrid",
+        "netrid"
+      ]
+    },
+    "received_via": "https",
+    "duplicates_ignored": [
+      "netrid"
+    ],
+    "executed_times": 1,
+    "vehicle_mode": "LOITER",
+    "pass": true
+  },
+  "rejections": {
+    "fresh_envelope_accepted": true,
+    "replay_old_envelope": "seq không tăng (bản tin cũ gửi lại)",
+    "envelope_for_other_device": "bản tin không dành cho thiết bị này",
+    "forged_key": "chữ ký không hợp lệ: Signature verification failed",
+    "expired_envelope": "bản tin quá hạn",
+    "request_replay_http": [
+      200,
+      401
+    ],
+    "other_vehicle_device_ack_http": 404,
+    "pass": true
+  },
+  "devices": [
+    {
+      "id": "14ad14df-db6d-4a07-a09e-a10e14c8b21d",
+      "device_id": "NRID-814c5e-B",
+      "uas_id": "SIM10D606DA",
+      "profile": "guardian",
+      "note": "bản sao số",
+      "state": "active",
+      "approved_by": "b5fe0f2a-3d53-43e9-a5a2-64020f9b61e5",
+      "approved_at": "2026-11-30T18:29:33.226Z",
+      "revoked_at": null,
+      "last_seen_at": "2026-11-30T18:31:27.363Z",
+      "online": true,
+      "last_status": {
+        "lat": 11.259983396595088,
+        "lon": 106.32821477077869,
+        "alt_m": 54.399999999998734,
+        "ready": true,
+        "fc_link": true,
+        "received_at": "2026-11-30T18:31:27.363Z"
+      },
+      "key_thumbprint": "SwUYFfgL_LqVz35WGoXQchJc7ArFbGe-FyUVwOwuySc"
+    },
+    {
+      "id": "585db42e-93aa-401d-848d-e6f07ba278ad",
+      "device_id": "NRID-814c5e-A",
+      "uas_id": "SIM10987B60",
+      "profile": "guardian",
+      "note": "bản sao số",
+      "state": "active",
+      "approved_by": "b5fe0f2a-3d53-43e9-a5a2-64020f9b61e5",
+      "approved_at": "2026-11-30T18:29:33.136Z",
+      "revoked_at": null,
+      "last_seen_at": "2026-11-30T18:31:27.506Z",
+      "online": true,
+      "last_status": {
+        "ready": true,
+        "received_at": "2026-11-30T18:31:27.506Z"
+      },
+      "key_thumbprint": "csvXOF6w4ILvqMkXttPfby07bzGRWSOiZhuUgC7A9VU"
+    }
+  ],
+  "links": {
+    "A kênh lệnh của khách hỏng": {
+      "channel": "https",
+      "sent": 804,
+      "commands": 0,
+      "acks": 0,
+      "rejected": 0,
+      "errors": 9
+    },
+    "B hai kênh": {
+      "channel": "https",
+      "sent": 1145,
+      "commands": 2,
+      "acks": 2,
+      "rejected": 0,
+      "errors": 0
+    }
+  },
+  "netrid_links": {
+    "A": {
+      "heartbeats": 70,
+      "commands": 1,
+      "acks": 1,
+      "rejected": 0,
+      "errors": 0
+    },
+    "B": {
+      "heartbeats": 115,
+      "commands": 2,
+      "acks": 2,
+      "rejected": 0,
+      "errors": 0
+    }
+  },
+  "pass": true
+}

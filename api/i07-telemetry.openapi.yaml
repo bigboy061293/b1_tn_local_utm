@@ -26,6 +26,8 @@ info:
       cho HOLD; `confirmation` tăng mỗi lần gửi lại. Phương tiện trả COMMAND_ACK (MAV_RESULT_ACCEPTED hoặc IN_PROGRESS là
       chấp nhận, kết quả khác là từ chối).
     - Lệnh mới cho cùng chuyến thay lệnh cũ chưa xong (`superseded`). Lệnh hết hạn sau 10 phút.
+    - Cùng lệnh cũng đi qua thiết bị Network Remote ID gắn trên phương tiện (I-10, `i10-netrid-device.openapi.yaml`);
+      xác nhận tới trước từ kênh nào thì B1 ghi kênh đó (`ackChannel`).
 servers:
   - url: https://api.b1.example.invalid/telemetry
     description: Giữ chỗ; địa chỉ thật chốt theo D2.
