@@ -1,5 +1,7 @@
 FROM python:3.12-slim
 WORKDIR /app
+# Phông có dấu tiếng Việt cho PDF trong gói hồ sơ chuyến bay
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY b1 ./b1
