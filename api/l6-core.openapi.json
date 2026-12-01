@@ -4913,6 +4913,54 @@
     }
    }
   },
+  "/v1/records": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Recent Records",
+    "description": "Gói mới nhất của mỗi chuyến, mới trước (chọn chuyến để phát lại).",
+    "operationId": "recent_records_v1_records_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Recent Records V1 Records Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/records/{record_id}": {
    "get": {
     "tags": [
@@ -4983,6 +5031,90 @@
       "description": "Tệp ZIP, có manifest.json",
       "content": {
        "application/zip": {}
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/records/{record_id}/replay": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Replay Record",
+    "description": "Phát lại từ đúng gói này: telemetry lấy mẫu lại 10 Hz (cột `series`, khung thứ i ở t0 + i/10 giây), sự kiện, thời tiết,\nRemote ID trên cùng trục thời gian (`t_ms` tính từ t0). `open_ms`: thời gian B1 mở gói và dựng dữ liệu.",
+    "operationId": "replay_record_v1_records__record_id__replay_get",
+    "parameters": [
+     {
+      "name": "record_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Record Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Dữ liệu phát lại dạng cột, 10 Hz",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/flights/{flight_id}/replay": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Replay Flight",
+    "description": "Phát lại từ phiên bản gói mới nhất của chuyến.",
+    "operationId": "replay_flight_v1_flights__flight_id__replay_get",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
       }
      },
      "422": {
