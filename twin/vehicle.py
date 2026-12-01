@@ -15,6 +15,8 @@ Ba kênh liên kết giống trạm điều khiển của khách thật:
 - `MqttLink`: đăng mẫu lên `b1/v1/telemetry/{flightId}`, nhận lệnh trên `b1/v1/commands/{flightId}`, xác nhận trên `…/ack`;
 - `MavlinkLink`: gửi HEARTBEAT, SYSTEM_TIME, SYS_STATUS, GPS_RAW_INT, GLOBAL_POSITION_INT có ký; nhận COMMAND_LONG có ký của B1,
   trả COMMAND_ACK.
+
+Thêm kênh phụ `twin.netrid.NetridLink` (thiết bị Network Remote ID, I-10) bằng `Fleet.attach`.
 """
 from __future__ import annotations
 
@@ -62,8 +64,12 @@ class Vehicle:
         self.mode_mono = {"AUTO": time.monotonic()}
 
     def command(self, kind: str, command_id: str, channel: str) -> None:
+        """Một lệnh có thể tới qua hai kênh (trạm của khách và thiết bị Network Remote ID): chỉ thi hành lần tới đầu."""
         now = time.time()
         with self.lock:
+            if any(e["event"] == "received" and e["command_id"] == command_id for e in self.events):
+                self.events.append({"event": "duplicate", "t": now, "command": kind, "command_id": command_id, "channel": channel})
+                return
             self.pending.append((time.monotonic() + self.react_s, kind, command_id))
             self.events.append({"event": "received", "t": now, "command": kind, "command_id": command_id, "channel": channel})
 
@@ -185,12 +191,15 @@ class _Base:
 class HttpsLink(_Base):
     channel = "https"
 
-    def __init__(self, vehicle: Vehicle, base: str, token: str, jwks: Jwks):
+    def __init__(self, vehicle: Vehicle, base: str, token: str, jwks: Jwks, commands: bool = True):
+        """commands=False: trạm vẫn gửi telemetry nhưng không nhận lệnh (kênh lệnh của khách hỏng)."""
         super().__init__(vehicle)
         self.base, self.h, self.jwks = base, {"Authorization": f"Bearer {token}"}, jwks
         self.q: queue.Queue = queue.Queue()
         self.after = 0
-        self.threads = [threading.Thread(target=self._send, daemon=True), threading.Thread(target=self._poll, daemon=True)]
+        self.threads = [threading.Thread(target=self._send, daemon=True)]
+        if commands:
+            self.threads.append(threading.Thread(target=self._poll, daemon=True))
         [t.start() for t in self.threads]
 
     def telemetry(self, t_wall: float) -> None:
@@ -348,11 +357,16 @@ class Fleet:
 
     def __init__(self, rate: float = 10.0):
         self.items: list[tuple[Vehicle, _Base]] = []
+        self.extra: list[tuple[Vehicle, object]] = []  # kênh phụ của cùng phương tiện, ví dụ thiết bị Network Remote ID
         self.rate, self.stop = rate, threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True)
 
     def add(self, v: Vehicle, link: _Base) -> None:
         self.items.append((v, link))
+
+    def attach(self, v: Vehicle, link) -> None:
+        """Thêm một kênh phụ cho phương tiện đã add (không chạy động học lần nữa)."""
+        self.extra.append((v, link))
 
     def start(self):
         self.thread.start()
@@ -371,10 +385,16 @@ class Fleet:
                         link.telemetry(t)
                     except Exception:  # noqa: BLE001
                         link.stats["errors"] += 1
+            for v, link in list(self.extra):
+                if v.armed:
+                    try:
+                        link.telemetry(t)
+                    except Exception:  # noqa: BLE001
+                        link.stats["errors"] += 1
             k += 1
 
     def close(self):
         self.stop.set()
         self.thread.join(timeout=5)
-        for _, link in self.items:
+        for _, link in [*self.items, *self.extra]:
             link.close()

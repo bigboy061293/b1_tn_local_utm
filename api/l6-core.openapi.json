@@ -6201,6 +6201,89 @@
     ],
     "title": "CustomerRef"
    },
+   "DeviceAckIn": {
+    "properties": {
+     "result": {
+      "type": "string",
+      "enum": [
+       "accepted",
+       "rejected"
+      ],
+      "title": "Result"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "required": [
+     "result"
+    ],
+    "title": "DeviceAckIn"
+   },
+   "DeviceIn": {
+    "properties": {
+     "device_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[A-Za-z0-9._:-]+$",
+      "title": "Device Id",
+      "description": "Số sê-ri thiết bị"
+     },
+     "uas_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 3,
+      "title": "Uas Id",
+      "description": "UAS ID của phương tiện gắn thiết bị"
+     },
+     "profile": {
+      "type": "string",
+      "enum": [
+       "identification",
+       "guardian"
+      ],
+      "title": "Profile",
+      "description": "identification: chỉ nhận dạng; guardian: giám hộ, can thiệp được bộ điều khiển bay"
+     },
+     "public_jwk": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Public Jwk",
+      "description": "Khoá công khai EC P-256 (JWK) của thiết bị, dùng kiểm chữ ký yêu cầu"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "device_id",
+     "uas_id",
+     "profile",
+     "public_jwk"
+    ],
+    "title": "DeviceIn"
+   },
    "DocRef": {
     "properties": {
      "kind": {
@@ -6338,6 +6421,81 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "HeartbeatIn": {
+    "properties": {
+     "ready": {
+      "type": "boolean",
+      "title": "Ready",
+      "description": "Thiết bị sẵn sàng thi hành lệnh"
+     },
+     "fc_link": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fc Link",
+      "description": "Liên kết với bộ điều khiển bay (cấu hình giám hộ)"
+     },
+     "lat": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 90.0,
+        "minimum": -90.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lat"
+     },
+     "lon": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 180.0,
+        "minimum": -180.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lon"
+     },
+     "alt_m": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alt M"
+     },
+     "firmware": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Firmware"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ready"
+    ],
+    "title": "HeartbeatIn"
    },
    "IncidentIn": {
     "properties": {
@@ -6751,6 +6909,21 @@
      "items"
     ],
     "title": "RequestBody"
+   },
+   "RevokeIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "RevokeIn"
    },
    "Role": {
     "type": "string",

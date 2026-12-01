@@ -1,7 +1,7 @@
 """Lệnh tới phương tiện: gửi, xác nhận, kiểm thi hành bằng telemetry.
 
-B1 không điều khiển phương tiện trực tiếp: lệnh đi tới trạm điều khiển của khách qua chính các kênh I-07 khách đang dùng
-(phương án đề xuất, chờ Vũ chốt; xem docs/stop-ladder-and-incidents.md):
+B1 không điều khiển phương tiện trực tiếp. Vũ chốt ngày 30/11/2026: lệnh đi song song qua trạm điều khiển của khách (các
+kênh I-07 dưới đây) và qua thiết bị Network Remote ID gắn trên phương tiện (I-10, b1/netrid); xem docs/stop-ladder-and-incidents.md.
 - HTTPS: khách hỏi vòng dài `GET /telemetry/v1/flights/{id}/commands`, xác nhận bằng `POST …/commands/{cid}/ack`;
 - MQTT: B1 đăng `b1/v1/commands/{flightId}` (QoS 1), khách đăng xác nhận lên `b1/v1/commands/{flightId}/ack`;
 - MAVLink v2: B1 gửi COMMAND_LONG (NAV_LAND, NAV_RETURN_TO_LAUNCH, DO_PAUSE_CONTINUE) tới địa chỉ UDP của phương tiện, có
@@ -69,6 +69,11 @@ class CommandError(Exception):
     def __init__(self, status: int, detail: str):
         super().__init__(detail)
         self.status, self.detail = status, detail
+
+
+# Ai xác nhận lệnh, theo kênh: I-07 là trạm điều khiển của khách; I-10 là thiết bị Network Remote ID trên phương tiện.
+SOURCE_LABEL = {"https": "trạm điều khiển của khách", "mqtt": "trạm điều khiển của khách", "mavlink": "trạm điều khiển của khách",
+                "netrid": "thiết bị Network Remote ID trên phương tiện"}
 
 
 class CommandService:
@@ -186,6 +191,23 @@ class CommandService:
                 self._mark_sent(c.id, [{"channel": "https", "at": iso(_now()), "detail": "khách lấy qua hỏi vòng"}])
         return out
 
+    # ---------- kênh I-10 (thiết bị Network Remote ID) ----------
+
+    def open_for_uas(self, uas_id: str, after: int = 0, wait_s: float = 0.0) -> list[dict]:
+        """Lệnh đang mở cho một UAS ID (mọi chuyến) có seq > after, cũ trước. Chờ tối đa wait_s giây nếu chưa có."""
+        deadline = time.monotonic() + max(0.0, min(wait_s, 25.0))
+        while True:
+            with self.sm() as s:
+                rows = list(s.scalars(select(Command).where(Command.uas_id == uas_id, Command.seq > after, Command.state.in_(OPEN))
+                                      .order_by(Command.seq)))
+            if rows or time.monotonic() >= deadline:
+                return [command_out(c) for c in rows]
+            with self.cond:
+                self.cond.wait(timeout=min(0.5, max(0.0, deadline - time.monotonic())))
+
+    def mark_sent(self, cid: uuid.UUID, channel: str, detail: str) -> None:
+        self._mark_sent(cid, [{"channel": channel, "at": iso(_now()), "detail": detail}])
+
     # ---------- xác nhận ----------
 
     def ack(self, command_id: uuid.UUID, channel: str, result: str, detail: str | None = None,
@@ -200,7 +222,7 @@ class CommandService:
             if c.acked_at is None and c.state in OPEN:
                 c.acked_at, c.ack_channel, c.ack_result, c.ack_detail = now, channel, result, (detail or "")[:300] or None
                 if result == "rejected":
-                    c.state, c.closed_reason = "rejected", "trạm điều khiển của khách từ chối lệnh"
+                    c.state, c.closed_reason = "rejected", f"{SOURCE_LABEL.get(channel, SOURCE_LABEL['https'])} từ chối lệnh"
                 elif c.state in ("issued", "sent"):
                     c.state = "acknowledged"
                 if c.sent_at is None:  # xác nhận tới trước khi B1 ghi được lần gửi (MQTT rất nhanh)
@@ -220,7 +242,7 @@ class CommandService:
                 logged = False
             out = command_out(c)
         if logged:
-            self._log(Actor(None, f"{channel}:trạm điều khiển của khách"), "control.command.ack", c,
+            self._log(Actor(None, f"{channel}:{SOURCE_LABEL.get(channel, SOURCE_LABEL['https'])}"), "control.command.ack", c,
                       "ok" if result == "accepted" else "rejected", detail={"channel": channel, "result": result, "detail": detail})
         return out
 
