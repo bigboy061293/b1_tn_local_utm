@@ -102,6 +102,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
                                       surveillance=app.state.surveillance)
     app.state.reports = ReportService(app.state.sessionmaker, settings, app.state.records, app.state.monitor, app.state.signer,
                                       app.state.audit)
+    app.state.netrid = NetridService(app.state.sessionmaker, app.state.signer, app.state.commands, app.state.audit)
     app.state.monitor.control, app.state.monitor.commands = app.state.control, app.state.commands
     app.state.monitor.periodic += [app.state.commands.tick, app.state.control.tick, app.state.incidents.tick,
                                app.state.records.tick, app.state.reports.tick]
