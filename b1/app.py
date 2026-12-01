@@ -94,6 +94,11 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
                                        app.state.notify)
     app.state.incidents = IncidentService(app.state.sessionmaker, settings, app.state.control, app.state.commands,
                                           app.state.monitor, app.state.operations, app.state.signer, app.state.audit)
+    app.state.records = RecordService(app.state.sessionmaker, settings, record_storage.make(settings.records_store, settings.records_dir),
+                                      app.state.signer, app.state.audit, operations=app.state.operations,
+                                      telemetry=app.state.telemetry, monitor=app.state.monitor, commands=app.state.commands,
+                                      control=app.state.control, incidents=app.state.incidents,
+                                      surveillance=app.state.surveillance)
     app.state.netrid = NetridService(app.state.sessionmaker, app.state.signer, app.state.commands, app.state.audit)
     app.state.monitor.control, app.state.monitor.commands = app.state.control, app.state.commands
     app.state.monitor.periodic += [app.state.commands.tick, app.state.control.tick, app.state.incidents.tick,
@@ -120,6 +125,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.include_router(monitoring_router)
     app.include_router(control_router)
     app.include_router(control_i07_router)
+    app.include_router(records_router)
     app.include_router(netrid_router)
     app.include_router(netrid_device_router)
 

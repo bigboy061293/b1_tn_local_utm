@@ -4814,6 +4814,236 @@
     }
    }
   },
+  "/v1/flights/{flight_id}/records": {
+   "post": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Create Record",
+    "description": "Lập một phiên bản gói hồ sơ mới cho chuyến. B1 tự lập phiên bản 1 sau hạ cánh; phiên bản cũ giữ nguyên.",
+    "operationId": "create_record_v1_flights__flight_id__records_post",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecordIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Create Record V1 Flights  Flight Id  Records Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "List Records",
+    "operationId": "list_records_v1_flights__flight_id__records_get",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response List Records V1 Flights  Flight Id  Records Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/records/{record_id}": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Get Record",
+    "operationId": "get_record_v1_records__record_id__get",
+    "parameters": [
+     {
+      "name": "record_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Record Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Record V1 Records  Record Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/records/{record_id}/download": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Download Record",
+    "description": "Tệp ZIP của gói. B1 băm lại trước khi trả; mã băm ở header X-Record-SHA256. Mỗi lần tải được ghi nhật ký.",
+    "operationId": "download_record_v1_records__record_id__download_get",
+    "parameters": [
+     {
+      "name": "record_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Record Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Tệp ZIP, có manifest.json",
+      "content": {
+       "application/zip": {}
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/records/{record_id}/verify": {
+   "get": {
+    "tags": [
+     "Hồ sơ chuyến bay, bằng chứng"
+    ],
+    "summary": "Verify Record",
+    "description": "Kiểm niêm phong: mã băm của tệp trong kho, chữ ký của B1, mã băm từng tệp theo manifest.",
+    "operationId": "verify_record_v1_records__record_id__verify_get",
+    "parameters": [
+     {
+      "name": "record_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Record Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Verify Record V1 Records  Record Id  Verify Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/netrid/devices": {
    "post": {
     "tags": [
