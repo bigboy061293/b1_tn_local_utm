@@ -11,7 +11,8 @@ const KIND = { LATERAL_DEVIATION: "Lệch tuyến", BOUNDARY: "Vượt ranh", CE
   LOW_BATTERY: "Năng lượng", SAFETY_FLAG: "Cờ an toàn", TELEMETRY_STALE: "Mất telemetry", HANDOVER: "Chuyển vùng phủ",
   RID_MISMATCH: "Remote ID lệch", RID_UNKNOWN: "Remote ID lạ", TRAFFIC: "Tàu bay có người lái", STATION: "Trạm RIS",
   GEOFENCE_NEAR: "Sắp chạm ranh", COMMAND_UNACKED: "Lệnh chưa xác nhận", COMMAND_NOT_EXECUTED: "Lệnh chưa thi hành",
-  COMMAND_REJECTED: "Lệnh bị từ chối", TAKEOFF_WHILE_STOPPED: "Cất cánh khi đã dừng", INCIDENT_REPORT_DUE: "Hạn báo cáo sự cố" };
+  COMMAND_REJECTED: "Lệnh bị từ chối", TAKEOFF_WHILE_STOPPED: "Cất cánh khi đã dừng", INCIDENT_REPORT_DUE: "Hạn báo cáo sự cố",
+  STATION_POLICY: "Trạm chưa áp cắt giảm", SEGMENT_DEGRADED: "Chặng suy giảm", TEST_REPORT_DUE: "Hạn ký báo cáo bay thử" };
 const LEVEL = { L0: ["Bình thường", "ok"], L1: ["L1 4G/5G", "warn"], L2: ["L2 mất trạm", "bad"], L4: ["L4 lưu điện", "warn"], unknown: ["Chưa có dữ liệu", ""] };
 function toast(msg) { const d = document.createElement("div"); d.textContent = msg; document.getElementById("toast").append(d); setTimeout(() => d.remove(), 5000); }
 
@@ -78,8 +79,13 @@ function drawLive() {
       <td>${Math.round(f.lateral_m)} m</td><td>${f.alt_agl != null ? Math.round(f.alt_agl) : "—"} m</td><td>${f.battery_pct != null ? Math.round(f.battery_pct) + "%" : "—"}</td>
       <td>${esc(f.c2)}</td><td>${esc(f.station)}</td><td>${f.age_s.toFixed(1)} s</td>
       ${ctl?.canStop ? `<td><button class="danger sm" data-stopflight="${f.flight_id}" data-label="${esc(f.request_ref || f.uas_id)}">Dừng</button></td>` : ""}</tr>`).join("")}</table>` : `<p class="muted">Không có chuyến đang gửi telemetry.</p>`;
-  document.getElementById("stn").innerHTML = live.stations.map((s) => { const [t, c] = LEVEL[s.level] || [s.level, ""]; const w = s.weather || {};
-    return `<div class="stnrow"><strong>${esc(s.station_id)}</strong> <span class="badge ${c}">${esc(t)}</span>
+  const locked = Object.entries(live.locked_blocks || {});
+  document.getElementById("stn").innerHTML = (locked.length ? `<div class="alert bad" id="locked">Khoá xếp lịch chuyến mới: ${locked.map(([b, s]) =>
+      `${esc(b.replace("block-", "khối "))} (mất ${esc(s.join(", "))})`).join("; ")}</div>` : "")
+    + live.stations.map((s) => { const [t, c] = LEVEL[s.level] || [s.level, ""]; const w = s.weather || {}; const st = s.status || {};
+    const pol = s.policy_applied === false ? ` <span class="badge warn">chưa áp cắt giảm</span>` : "";
+    const cut = s.level === "L1" ? ` <small>video ${esc(st.videoMode || "?")}</small>` : s.level === "L4" ? ` <small>camera ${st.cameraOn ? "bật" : "tắt"}, phổ ${st.spectrumOn ? "bật" : "tắt"}${st.upsMinutesLeft != null ? `, lưu điện còn ${Math.round(st.upsMinutesLeft)} phút` : ""}</small>` : "";
+    return `<div class="stnrow" data-station="${esc(s.station_id)}"><strong>${esc(s.station_id)}</strong> <span class="badge ${c}">${esc(t)}</span>${pol}${cut}
       <small>${w.windSpeedMs != null ? `gió ${w.windSpeedMs} m/s, giật ${w.windGustMs ?? "—"} m/s (${esc(w.kind)})` : ""}</small></div>`; }).join("");
 }
 

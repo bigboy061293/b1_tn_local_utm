@@ -59,6 +59,15 @@ def app(pg_url, signing_key):
                                signing_key_file=key_file, records_dir=str(pathlib.Path(signing_key[1]).parent / "records")))
 
 
+@pytest.fixture(autouse=True)
+def _forget_stations(request):
+    """Trạm đã gửi rồi im quá station_timeout_s là mất trạm (L2) và khoá xếp lịch chặng của nó: quên các trạm sau mỗi bài
+    để trạng thái trạm của bài trước không lọt sang bài sau (app dùng chung cả phiên)."""
+    yield
+    if "app" in request.fixturenames:
+        request.getfixturevalue("app").state.surveillance.station_seen.clear()
+
+
 @pytest.fixture(scope="session")
 def client(app):
     from fastapi.testclient import TestClient

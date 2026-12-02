@@ -3540,6 +3540,58 @@
     }
    }
   },
+  "/ris/v1/stations/{station_id}/policy": {
+   "get": {
+    "tags": [
+     "I-06 Trạm RIS"
+    ],
+    "summary": "Station Policy",
+    "description": "Chính sách cắt giảm hiện hành của trạm (Mục 8.4). Trạm đọc định kỳ, áp, báo lại `policyVersion` trong bản ghi trạng thái.",
+    "operationId": "station_policy_ris_v1_stations__station_id__policy_get",
+    "parameters": [
+     {
+      "name": "station_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "RIS-1",
+        "RIS-2",
+        "RIS-3",
+        "RIS-4",
+        "RIS-5"
+       ],
+       "type": "string",
+       "title": "Station Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Station Policy Ris V1 Stations  Station Id  Policy Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/ris/v1/stations/{station_id}/records": {
    "post": {
     "tags": [
@@ -3592,6 +3644,30 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/surveillance/degradation": {
+   "get": {
+    "tags": [
+     "Giám sát"
+    ],
+    "summary": "Degradation",
+    "description": "Mức suy giảm từng trạm và cả hành lang, chính sách cắt giảm và trạm đã áp chưa, khối đang khoá xếp lịch do mất trạm.",
+    "operationId": "degradation_v1_surveillance_degradation_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Degradation V1 Surveillance Degradation Get"
         }
        }
       }
