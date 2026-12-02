@@ -122,6 +122,7 @@ class MonitorService:
                 "flight_id": str(fid), "request_ref": flight.get("request_ref"), "uas_id": row["uas_id"],
                 "state": flight.get("state"), "lat": row["lat"], "lon": row["lon"], "alt_agl": row.get("alt_agl"),
                 "alt_amsl": row.get("alt_amsl"), "ground_speed": row["ground_speed"], "track": row["track"],
+                "vertical_speed": row.get("vertical_speed"),
                 "battery_pct": row.get("battery_pct"), "c2": row["c2_state"], "flags": row.get("safety_flags") or [],
                 "armed": row["armed"], "mode": row["mode"], "t_source": _iso(row["t_source"]), "t_receive": _iso(row["t_receive"]),
                 "received_mono": time.monotonic(), "lateral_m": m["lateral_m"], "km": m["km"], "station": station,

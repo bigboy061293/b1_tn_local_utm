@@ -37,6 +37,8 @@ from b1.portal.routes import STATIC as PORTAL_STATIC
 from b1.portal.routes import router as portal_router
 from b1.datagov.api import router as datagov_router
 from b1.datagov.service import DataGovService
+from b1.oversight.api import router as oversight_router
+from b1.oversight.service import OversightService
 from b1.records import storage as record_storage
 from b1.records.api import router as records_router
 from b1.records.reports import ReportService
@@ -108,6 +110,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.datagov = DataGovService(settings, records=app.state.records, reports=app.state.reports, telemetry=app.state.telemetry,
                                        surveillance=app.state.surveillance, monitor=app.state.monitor, audit=app.state.audit,
                                        signer=app.state.signer)
+    app.state.oversight = OversightService(monitor=app.state.monitor, airspace=app.state.airspace, operations=app.state.operations)
     app.state.monitor.control, app.state.monitor.commands = app.state.control, app.state.commands
     app.state.monitor.periodic += [app.state.commands.tick, app.state.control.tick, app.state.incidents.tick,
                                app.state.records.tick, app.state.reports.tick, app.state.datagov.tick]
@@ -137,6 +140,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.include_router(netrid_router)
     app.include_router(netrid_device_router)
     app.include_router(datagov_router)
+    app.include_router(oversight_router)
 
     @app.get("/v1/disclaimers", tags=["Chung"])
     def disclaimers() -> dict:

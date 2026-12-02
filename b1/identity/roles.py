@@ -46,6 +46,7 @@ class Perm(str, enum.Enum):
     REPORT_SIGN = "report.sign"                # F-10: ký báo cáo kết quả bay thử
     DATA_MANAGE = "data.manage"                # F-11: áp thời hạn lưu, xem tình trạng kho
     PERSONAL_DATA_READ = "data.personal_read"  # F-11: tải gói gốc, trích xuất bản đầy đủ (không làm mờ)
+    OVERSIGHT_READ = "oversight.read"          # I-03: API chỉ đọc cho tỉnh và cơ quan quản lý
 
 
 R, P = Role, Perm
@@ -86,6 +87,8 @@ GRANTS: dict[Perm, frozenset[Role]] = {
     P.DATA_MANAGE: frozenset({R.CORRIDOR_HEAD, R.IT_ENGINEER}),
     # Dữ liệu cá nhân không làm mờ: Trưởng bộ phận và Kiểm toán; người khác nhận bản làm mờ (giả định bước 6, chờ duyệt).
     P.PERSONAL_DATA_READ: frozenset({R.CORRIDOR_HEAD, R.AUDITOR}),
+    # I-03 chỉ đọc: cơ quan quản lý, Bộ phận điều phối bay tầm thấp, Kiểm toán, cổng tỉnh (tài khoản máy) và cán bộ hành lang.
+    P.OVERSIGHT_READ: frozenset(_STAFF_READ | {R.REGULATOR, R.LOW_ALTITUDE_COORDINATION, R.AUDITOR, R.PROVINCE_PORTAL}),
 }
 
 # Thao tác đặc quyền: luôn đòi xác thực đa yếu tố.

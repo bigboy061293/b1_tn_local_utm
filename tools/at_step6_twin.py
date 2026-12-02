@@ -1,4 +1,4 @@
-"""Bước 6 trên bản sao số qua API của một B1 đang chạy: phát lại, gói hồ sơ (AT-11).
+"""Bước 6 trên bản sao số qua API của một B1 đang chạy: phát lại, gói hồ sơ, trích xuất (AT-11), tài khoản chỉ đọc (AT-12).
 
 Dùng phần chuẩn bị của tools/at_step5_twin.py.
 
@@ -6,6 +6,13 @@ Phát lại (AT-11 "phát lại ≤60 giây"): một chuyến 30 phút ở 10 Hz
 một khoảng mất dữ liệu 20 giây, đổi chế độ, pin giảm) gửi bù vào B1, rồi vài mẫu trực tiếp cho chuyến cất cánh, hạ cánh.
 B1 tự lập gói sau hạ cánh. Đo: thời gian từ lúc hạ cánh tới khi có gói, thời gian mở phát lại qua API (lần đầu, chưa có
 trong bộ nhớ) và trên trình duyệt (tools/at_step6_ui.js), số khung, gói đúng mã băm.
+
+Trích xuất (AT-11 "tự động làm mờ; xuất đủ định dạng"): cơ quan quản lý trích xuất gói, B1 tự làm mờ; Kiểm toán nhận bản đầy đủ;
+đủ CSV, Parquet, GeoJSON, KML, JSON, PDF; mã băm, chữ ký.
+
+Tài khoản chỉ đọc (AT-12): khi chuyến đang bay, cơ quan quản lý đọc vị trí, vận tốc, quỹ đạo dự kiến qua I-03; thử mọi thao tác
+ghi trong hợp đồng OpenAPI của B1 bằng tài khoản cơ quan quản lý và Kiểm toán (phải bị từ chối); mở các màn hình vận hành
+(tools/at_step6_readonly_ui.js).
 
     B1_RECORDS_SETTLE_S=5 ... uvicorn --factory b1.app:create_app --port 8011
     python tools/at_step6_twin.py --base http://localhost:8011
@@ -18,9 +25,12 @@ import hashlib
 import json
 import math
 import pathlib
+import io
 import subprocess
 import sys
 import time
+import uuid
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -100,6 +110,99 @@ class Step6(Run):
                            and all(x["ok"] for x in u.get("steps", [{"ok": False}])) and not u.get("page_errors"))
         return res
 
+    def oversight(self, fid: str) -> dict:
+        """I-03 khi chuyến đang bay, bằng tài khoản cơ quan quản lý."""
+        t = time.perf_counter()
+        snap = self.b1.ok("GET", "/oversight/v1/snapshot", self.reg).json()
+        ms = round((time.perf_counter() - t) * 1000, 1)
+        me = next((x for x in snap["flights"] if x["flight_id"] == fid), None)
+        gj = self.b1.ok("GET", "/oversight/v1/snapshot.geojson", self.reg).json()
+        fl = self.b1.ok("GET", "/oversight/v1/flights", self.reg,
+                        params={"from": (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)).isoformat()}).json()["items"]
+        pos = (me or {}).get("position") or {}
+        res = {"snapshot_ms": ms, "found": me is not None, "state": (me or {}).get("state"), "age_s": pos.get("age_s"),
+               "altitude": pos.get("altitude"), "velocity": (me or {}).get("velocity"),
+               "projection": len(((me or {}).get("intent") or {}).get("projection") or []),
+               "volumes": [v["block_id"] for v in ((me or {}).get("intent") or {}).get("volumes", [])],
+               "blocks_active": sorted(b["id"] for b in snap["blocks"] if b["status"] == "active"),
+               "geojson_kinds": sorted({x["properties"]["kind"] for x in gj["features"]}),
+               "scheduled_listed": any(x["flight_id"] == fid for x in fl), "scheduled_count": len(fl)}
+        res["pass"] = bool(res["found"] and res["state"] == "airborne" and res["age_s"] is not None and res["age_s"] < 5
+                           and res["altitude"] and res["altitude"].get("reference") and res["velocity"]
+                           and res["velocity"].get("ground_speed") is not None and res["projection"] == 3 and res["volumes"]
+                           and {"block", "flight", "projection"} <= set(res["geojson_kinds"]) and res["scheduled_listed"])
+        return res
+
+    def export(self, rec: dict) -> dict:
+        """AT-11: trích xuất có mục đích; người không có quyền dữ liệu cá nhân nhận bản tự làm mờ; đủ định dạng."""
+        log("trích xuất gói")
+        out = {}
+        for who, sub, purpose in (("regulator", self.reg, "authority_request"), ("auditor", self.aud, "audit")):
+            r = self.b1.call("GET", f"/v1/records/{rec['id']}/export", sub, params={"purpose": purpose})
+            z = zipfile.ZipFile(io.BytesIO(r.content))
+            man = json.loads(z.read("manifest.json"))
+            aud = json.loads(z.read("audit.json"))
+            people = {a["actor_label"] for a in aud if not str(a["actor_label"]).startswith("system")}
+            files_ok = all(hashlib.sha256(z.read(e["path"])).hexdigest() == e["sha256"] for e in man["files"])
+            fmt = {"csv": z.read("telemetry.csv").count(b"\n") - 1, "parquet": z.read("telemetry.parquet")[:4] == b"PAR1",
+                   "geojson": json.loads(z.read("track.geojson"))["type"] == "FeatureCollection",
+                   "kml": b"<kml" in z.read("track.kml")[:300], "pdf": z.read("summary.pdf")[:4] == b"%PDF"}
+            out[who] = {"status": r.status_code, "profile": man["profile"], "purpose": man["purpose"], "bytes": len(r.content),
+                        "sha256_ok": hashlib.sha256(r.content).hexdigest() == r.headers.get("x-export-sha256"),
+                        "derived_from_ok": man["derived_from"]["sha256"] == rec["sha256"], "files_ok": files_ok,
+                        "redacted_fields": (man["redaction"] or {}).get("fields", 0), "people": sorted(people)[:5],
+                        "people_all_aliased": bool(people) and all(x.startswith("ẩn-") for x in people), "formats": fmt}
+        denied = self.b1.call("GET", f"/v1/records/{rec['id']}/export", self.reg, params={"purpose": "audit", "profile": "full"}).status_code
+        no_purpose = self.b1.call("GET", f"/v1/records/{rec['id']}/export", self.reg).status_code
+        raw = self.b1.call("GET", f"/v1/records/{rec['id']}/download", self.reg, params={"purpose": "audit"}).status_code
+        cat = self.b1.ok("GET", "/v1/data/catalog", self.aud).json()
+        dry = self.b1.ok("POST", "/v1/data/retention/run", self.head, json={"dry_run": True}).json()
+        g, a = out["regulator"], out["auditor"]
+        res = {**out, "full_denied_status": denied, "no_purpose_status": no_purpose, "raw_download_regulator_status": raw,
+               "classes": [c["key"] for c in cat["classes"]], "retention_dry_run": {"skipped": dry["skipped_classes"], "purged": dry["purged"]}}
+        res["pass"] = bool(g["status"] == 200 and g["profile"] == "redacted" and g["people_all_aliased"] and g["redacted_fields"] > 0
+                           and a["profile"] == "full" and not a["people_all_aliased"] and all(x["sha256_ok"] and x["derived_from_ok"]
+                                                                                             and x["files_ok"] for x in out.values())
+                           and all(all(v for v in x["formats"].values()) for x in out.values())
+                           and denied == 403 and no_purpose == 422 and raw == 403 and len(res["classes"]) == 3)
+        return res
+
+    def readonly(self, record_id: str, report_id: str) -> dict:
+        """AT-12: mọi thao tác ghi trong hợp đồng OpenAPI bị từ chối với cơ quan quản lý và Kiểm toán; màn hình không có nút thao tác."""
+        log("tài khoản chỉ đọc")
+        spec = self.b1.c.get("/openapi.json").json()
+        ops = [(m.upper(), path) for path, item in spec["paths"].items() for m in item if m in ("post", "put", "patch", "delete")]
+        sweep = {}
+        for who, sub in (("regulator", self.reg), ("auditor", self.aud)):
+            codes, wrong = {}, []
+            for m, path in ops:
+                url = path
+                while "{" in url:
+                    a, b = url.index("{"), url.index("}")
+                    name = url[a + 1:b]
+                    url = url[:a] + (str(uuid.uuid4()) if "id" in name else "block-1") + url[b + 1:]
+                c = self.b1.call(m, url, sub, json={}).status_code
+                codes[c] = codes.get(c, 0) + 1
+                if c not in (401, 403):
+                    wrong.append(f"{m} {path} → {c}")
+            sweep[who] = {"operations": len(ops), "codes": codes, "not_denied": wrong}
+        reads = {path: self.b1.call("GET", path, self.reg).status_code
+                 for path in ("/oversight/v1/snapshot", "/oversight/v1/blocks", "/oversight/v1/flights", "/v1/records", "/v1/reports",
+                              f"/v1/records/{record_id}/replay", f"/v1/reports/{report_id}", "/v1/data/catalog")}
+        dev = ROOT / ".dev"
+        (dev / "at6-reg.tok").write_text(token(self.reg))
+        ui = subprocess.run(["node", "tools/at_step6_readonly_ui.js", self.a.base, str(dev / "at6-reg.tok"), str(ROOT / self.a.img),
+                             record_id, report_id], cwd=ROOT, capture_output=True, text=True, timeout=300)
+        try:
+            u = json.loads(ui.stdout.strip().splitlines()[-1])
+        except Exception:  # noqa: BLE001
+            u = {"error": (ui.stderr or ui.stdout)[-800:]}
+        res = {"live": self.oversight_live, "sweep": sweep, "reads": reads, "ui": u}
+        res["pass"] = bool(self.oversight_live["pass"] and all(not x["not_denied"] and x["operations"] > 40 for x in sweep.values())
+                           and all(c == 200 for c in reads.values())
+                           and all(s["ok"] for s in u.get("steps", [{"ok": False}])) and not u.get("page_errors"))
+        return res
+
     def replay(self) -> dict:
         log("phát lại: chuẩn bị chuyến 30 phút")
         uas = f"SIM6{self.tag.upper()}R"
@@ -133,7 +236,9 @@ class Step6(Run):
             return t
 
         live()
-        time.sleep(0.1)
+        time.sleep(0.3)
+        live()
+        self.oversight_live = self.oversight(fid)
         live(c2Link={"state": "lost"})
         stop = self.stop({"level": 1, "action": "LAND", "reason": "AT-11: dừng để có sự kiện trong phát lại", "flight_id": fid})
         time.sleep(0.3)
@@ -142,7 +247,7 @@ class Step6(Run):
         t_dis = live(armed=False)
         time.sleep(max(0.0, t_dis + 10.6 - time.time()))
         live(armed=False)
-        n_live = 5
+        n_live = 6  # cất cánh, mẫu thứ hai (đọc I-03), mất đường truyền, LAND, hai mẫu tắt động cơ
         landed = wait(lambda: self.state(fid) == "landed", 10, 0.5)
         t_landed = time.time()
         recs = wait(lambda: self.b1.ok("GET", f"/v1/flights/{fid}/records", self.aud).json()["items"], 180, 2)
@@ -189,6 +294,8 @@ def markdown(r: dict) -> str:
          "`tools/at_step6_twin.py`; số liệu đầy đủ trong `step6.json`.", "",
          "| Hạng mục | Tiêu chí | Kết quả |", "|---|---|---|",
          f"| AT-11 phát lại | Mở một chuyến ≤{OPEN_LIMIT_S:.0f} s; ≥10 Hz; đọc đúng gói có mã băm | {ok(p['pass'])} |",
+         f"| AT-11 trích xuất | Tự động làm mờ; xuất đủ định dạng; mục đích bắt buộc; mã băm, chữ ký | {ok(r['export']['pass'])} |",
+         f"| AT-12 tài khoản chỉ đọc | Xem được (I-03, màn hình), không sửa được (mọi thao tác ghi bị từ chối) | {ok(r['readonly']['pass'])} |",
          f"| F-10 báo cáo kết quả bay thử | Nháp ≤1 giờ sau hạ cánh, 11 nhóm, có giới hạn phép đo, ký, PDF đúng mã băm | {ok(r['report']['pass'])} |", "",
          "## Phát lại một chuyến 30 phút", "",
          f"Chuyến {p['duration_s'] / 60:.1f} phút, {p['samples_sent']} mẫu (10 Hz, có đoạn đường truyền suy giảm, khoảng mất dữ liệu "
@@ -215,6 +322,33 @@ def markdown(r: dict) -> str:
           f"{sm['commands']} lệnh tới phương tiện, {sm['alerts']} cảnh báo.", "", "Các bước trên trình duyệt:", ""]
     L += [f"- {s['step']}: {'đạt' if s['ok'] else 'không đạt ' + s.get('error', '')}" for s in q["ui"].get("steps", [])]
     L += ["", "![Báo cáo nháp](../img/ops-report.png)", ""]
+    e = r["export"]
+    g, a = e["regulator"], e["auditor"]
+    L += ["## Trích xuất gói (AT-11)", "",
+          "| Người trích xuất | Mục đích | Bản | Trường cá nhân làm mờ | Người thao tác trong audit.json | Mã băm, gói gốc, từng tệp |",
+          "|---|---|---|---|---|---|",
+          f"| Cơ quan quản lý | {g['purpose']} | {g['profile']} | {g['redacted_fields']} | {', '.join(g['people'])} | "
+          f"{'đúng' if g['sha256_ok'] and g['derived_from_ok'] and g['files_ok'] else 'sai'} |",
+          f"| Kiểm toán | {a['purpose']} | {a['profile']} | {a['redacted_fields']} | {', '.join(a['people'])} | "
+          f"{'đúng' if a['sha256_ok'] and a['derived_from_ok'] and a['files_ok'] else 'sai'} |", "",
+          f"Định dạng trong bản trích xuất: CSV ({g['formats']['csv']} dòng), Parquet, GeoJSON, KML, JSON, PDF: "
+          f"{'đủ' if all(g['formats'].values()) else 'thiếu'}. Cơ quan quản lý đòi bản đầy đủ: {e['full_denied_status']}; thiếu mục đích: "
+          f"{e['no_purpose_status']}; tải gói gốc: {e['raw_download_regulator_status']}. Thời hạn lưu chạy thử: nhóm chưa chốt hạn "
+          f"{', '.join(e['retention_dry_run']['skipped']) or 'không'}, không xoá gì.", ""]
+    q = r["readonly"]
+    lv = q["live"]
+    L += ["## Tài khoản chỉ đọc (AT-12)", "",
+          f"Khi chuyến đang bay, cơ quan quản lý đọc I-03 `/oversight/v1/snapshot` trong {lv['snapshot_ms']} ms: trạng thái {lv['state']}, "
+          f"tuổi dữ liệu {lv['age_s']} s, độ cao {lv['altitude']}, vận tốc {lv['velocity']}, {lv['projection']} điểm dự đoán, khối "
+          f"{', '.join(lv['volumes'])}; khối đang kích hoạt {', '.join(lv['blocks_active'])}; GeoJSON có {', '.join(lv['geojson_kinds'])}; "
+          f"danh sách chuyến đã xếp lịch có chuyến này: {'có' if lv['scheduled_listed'] else 'không'}.", "",
+          "| Tài khoản | Thao tác ghi đã thử (từ hợp đồng OpenAPI) | Mã trả về | Không bị từ chối |", "|---|---|---|---|"]
+    L += [f"| {w} | {x['operations']} | {', '.join(f'{k}: {v}' for k, v in sorted(x['codes'].items()))} | "
+          f"{'; '.join(x['not_denied']) or 'không có'} |" for w, x in q["sweep"].items()]
+    L += ["", "Đọc bằng tài khoản cơ quan quản lý: " + ", ".join(f"`{k}` {v}" for k, v in q["reads"].items()) + ".", "",
+          "Màn hình, tài khoản cơ quan quản lý:", ""]
+    L += [f"- {s['step']}: {'đạt' if s['ok'] else 'không đạt ' + s.get('error', '')}" for s in q["ui"].get("steps", [])]
+    L += ["", "![Bản đồ trực tiếp, tài khoản cơ quan quản lý](../img/ops-live-regulator.png)", ""]
     return "\n".join(L)
 
 
@@ -231,6 +365,8 @@ def main() -> int:
     run.setup()
     rp = run.replay()
     res = {"replay": rp, "report": run.report(rp["flight_id"], rp["record_id"])}
+    res["export"] = run.export(run.b1.ok("GET", f"/v1/records/{rp['record_id']}", run.aud).json())
+    res["readonly"] = run.readonly(rp["record_id"], res["report"]["report_id"])
     run.fleet.close()
     out = {"run": {"started_at": t0.isoformat(), "finished_at": dt.datetime.now(dt.timezone.utc).isoformat(), "base": a.base}, **res}
     p = ROOT / a.out
