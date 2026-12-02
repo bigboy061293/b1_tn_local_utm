@@ -1,0 +1,10 @@
+# Bổ sung cho CSDL vận hành khi triển khai: bật lưu trữ WAL vào kho cục bộ.
+#   docker compose -f docker-compose.yml -f deploy/backup/docker-compose.backup.yml up -d db
+# /mnt/b1-backup là đĩa hoặc NAS riêng, chủ sở hữu uid 999 (postgres trong ảnh postgis Debian) hoặc 70 (ảnh alpine).
+services:
+  db:
+    volumes:
+      - /mnt/b1-backup:/backup
+      - ./deploy/backup/postgresql-backup.conf:/etc/postgresql/postgresql-backup.conf:ro
+      - ./deploy/backup/b1-archive-wal:/usr/local/bin/b1-archive-wal:ro
+      - ./deploy/backup/50-backup.sh:/docker-entrypoint-initdb.d/50-backup.sh:ro

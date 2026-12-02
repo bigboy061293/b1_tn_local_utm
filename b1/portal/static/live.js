@@ -12,7 +12,8 @@ const KIND = { LATERAL_DEVIATION: "Lệch tuyến", BOUNDARY: "Vượt ranh", CE
   RID_MISMATCH: "Remote ID lệch", RID_UNKNOWN: "Remote ID lạ", TRAFFIC: "Tàu bay có người lái", STATION: "Trạm RIS",
   GEOFENCE_NEAR: "Sắp chạm ranh", COMMAND_UNACKED: "Lệnh chưa xác nhận", COMMAND_NOT_EXECUTED: "Lệnh chưa thi hành",
   COMMAND_REJECTED: "Lệnh bị từ chối", TAKEOFF_WHILE_STOPPED: "Cất cánh khi đã dừng", INCIDENT_REPORT_DUE: "Hạn báo cáo sự cố",
-  STATION_POLICY: "Trạm chưa áp cắt giảm", SEGMENT_DEGRADED: "Chặng suy giảm", TEST_REPORT_DUE: "Hạn ký báo cáo bay thử" };
+  STATION_POLICY: "Trạm chưa áp cắt giảm", SEGMENT_DEGRADED: "Chặng suy giảm", TEST_REPORT_DUE: "Hạn ký báo cáo bay thử",
+  BACKUP: "Sao lưu" };
 const LEVEL = { L0: ["Bình thường", "ok"], L1: ["L1 4G/5G", "warn"], L2: ["L2 mất trạm", "bad"], L4: ["L4 lưu điện", "warn"], unknown: ["Chưa có dữ liệu", ""] };
 function toast(msg) { const d = document.createElement("div"); d.textContent = msg; document.getElementById("toast").append(d); setTimeout(() => d.remove(), 5000); }
 

@@ -19,6 +19,7 @@ from b1.control.api import router as control_router
 from b1.control.commands import CommandService
 from b1.control.service import ControlService
 from b1.connectors import i02
+from b1.backup.service import BackupMonitor
 from b1.degradation.service import DegradationService
 from b1.db import init_db, make_engine, make_sessionmaker
 from b1.gateway.api import router as gateway_router
@@ -120,6 +121,8 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
                                                monitor=app.state.monitor)
     app.state.scheduling.segment_lock = app.state.degradation.segment_lock
     app.state.monitor.periodic.append(app.state.degradation.tick)
+    app.state.backup = BackupMonitor(settings, engine=app.state.engine, monitor=app.state.monitor)
+    app.state.monitor.periodic.append(app.state.backup.tick)
     app.state.control.listeners.append(app.state.incidents.on_control)
     app.state.commands.listeners.append(app.state.incidents.on_command)
     app.include_router(identity_router)

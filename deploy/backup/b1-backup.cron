@@ -1,0 +1,11 @@
+# Lịch sao lưu B1 (Mục 8.2). Cài vào /etc/cron.d/b1-backup trên máy chạy sao lưu; biến môi trường trong /etc/b1/backup.env.
+# WAL vào kho cục bộ liên tục qua archive_command (archive_timeout 60 s), không cần lịch.
+SHELL=/bin/bash
+B=/opt/b1/deploy/backup/b1_backup.py
+# Chép gói hồ sơ mới vào kho cục bộ và đẩy kho cục bộ (kèm WAL) ra ngoài nơi đặt: mỗi 5 phút (ngưỡng mất dữ liệu 15 phút)
+*/5 * * * *  b1  set -a; . /etc/b1/backup.env; $B files              >> /var/log/b1/backup.log 2>&1
+# CSDL: đầy đủ Chủ nhật, gia tăng các ngày khác, 01:15
+15 1 * * 0   b1  set -a; . /etc/b1/backup.env; $B db --type full      >> /var/log/b1/backup.log 2>&1
+15 1 * * 1-6 b1  set -a; . /etc/b1/backup.env; $B db --type incr      >> /var/log/b1/backup.log 2>&1
+# Kiểm bản sao và kho ngoài nơi đặt, áp thời hạn giữ: hằng ngày
+30 3 * * *   b1  set -a; . /etc/b1/backup.env; $B verify && $B prune  >> /var/log/b1/backup.log 2>&1

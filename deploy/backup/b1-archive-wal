@@ -1,0 +1,9 @@
+#!/bin/sh
+# archive_command: chép một đoạn WAL vào kho cục bộ, ghi xuống đĩa rồi mới đổi tên (không để lại tệp dở).
+# Không ghi đè tệp đã có khác nội dung (PostgreSQL thử lại khi trả lỗi).
+set -e
+src="$1"; name="$2"; dir="${B1_WAL_ARCHIVE:-/backup/wal}"
+if [ -f "$dir/$name" ]; then cmp -s "$src" "$dir/$name" && exit 0; echo "đã có $name khác nội dung" >&2; exit 1; fi
+cp "$src" "$dir/.$name.tmp"
+sync "$dir/.$name.tmp"
+mv "$dir/.$name.tmp" "$dir/$name"
