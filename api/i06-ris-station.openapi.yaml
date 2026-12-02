@@ -12,11 +12,31 @@ info:
     - Gửi bù sau mất kết nối giữ nhãn thời gian gốc; trạm lưu ≥72 giờ dữ liệu không phải video.
     - Ngân sách độ trễ trạm → trung tâm: ≤100 ms cáp quang, ≤300 ms 4G/5G.
     - Camera/video không đi qua API này.
+    - Suy giảm (Mục 8.4): trạm đọc chính sách cắt giảm ở `GET /v1/stations/{stationId}/policy` (mỗi ≤10 giây, và ngay khi
+      đổi đường truyền hoặc nguồn), áp theo thứ tự cố định (video trước, dữ liệu phụ trợ sau, không bao giờ cắt dữ liệu an toàn),
+      rồi báo lại trong bản ghi trạng thái (`policyVersion`, `videoMode`, `cameraOn`, `spectrumOn`, `safetyKbps`).
+    - Khi không gửi được lên trung tâm (mất đường truyền hoặc máy chủ trung tâm hỏng, L2–L3), trạm vẫn ghi vào bộ nhớ tại trạm,
+      chạy màn hình vận hành tối thiểu từ dữ liệu của chính trạm, và gửi bù (`backfill: true`) khi liên lạc lại.
 servers:
   - url: https://api.b1.example.invalid/ris
 security:
   - mtls: []
 paths:
+  /v1/stations/{stationId}/policy:
+    get:
+      operationId: getStationPolicy
+      summary: Chính sách cắt giảm hiện hành của trạm theo mức suy giảm (Mục 8.4)
+      parameters:
+        - name: stationId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/StationId' }
+      responses:
+        '200':
+          description: Chính sách; trạm áp và báo lại `policyVersion` trong bản ghi trạng thái
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StationPolicy' }
   /v1/stations/{stationId}/records:
     post:
       operationId: postStationRecords
@@ -160,3 +180,34 @@ components:
         sensors:
           type: object
           additionalProperties: { type: string, enum: [ok, degraded, down] }
+        policyVersion: { type: string, description: Phiên bản chính sách cắt giảm trạm đang áp }
+        videoMode: { type: string, enum: ['4k', '1080p', 'off'] }
+        videoKbps: { type: number, description: Tốc độ video đang gửi }
+        cameraOn: { type: boolean }
+        spectrumOn: { type: boolean }
+        safetyKbps: { type: number, description: Tốc độ đo được của dữ liệu an toàn (ADS-B, Remote ID, trạng thái, thời tiết) }
+        bufferedRecords: { type: integer, description: Số bản ghi đang chờ gửi bù trong bộ nhớ tại trạm }
+        centralReachable: { type: boolean, description: Trạm gửi được lên trung tâm ở lần gần nhất }
+    StationPolicy:
+      type: object
+      required: [stationId, level, version, video, camera, spectrum, safety, order]
+      properties:
+        stationId: { $ref: '#/components/schemas/StationId' }
+        level: { type: string, enum: [L0, L1, L2, L4, unknown], description: Mức suy giảm B1 tính cho trạm }
+        version: { type: string, description: Đổi khi chính sách đổi }
+        video:
+          type: object
+          required: [mode, maxKbps]
+          properties:
+            mode: { type: string, enum: ['4k', '1080p', 'off'] }
+            maxKbps: { type: number }
+        camera: { type: boolean, description: false là tắt camera }
+        spectrum: { type: boolean, description: false là tắt giám sát phổ }
+        safety:
+          type: object
+          required: [minKbps, cut]
+          properties:
+            minKbps: { type: number, description: Băng thông giữ cho dữ liệu an toàn (0,15 Mbit/s) }
+            cut: { const: false, description: Không bao giờ cắt dữ liệu an toàn }
+        order: { type: array, items: { type: string }, description: Thứ tự cắt giảm cố định }
+        reason: { type: string }

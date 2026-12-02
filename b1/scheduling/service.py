@@ -57,6 +57,7 @@ class SchedulingService:
         self.sm, self.registry, self.ops, self.audit, self.notify = sm, registry, operations, audit, notify
         # F-08: chế độ phục vụ nhiệm vụ. Hàm (block_ids, start, end) -> mã nhiệm vụ đang chiếm vùng và khung giờ, hoặc None.
         self.mission_conflict = None
+        self.segment_lock = None  # Mục 8.4 L2: trả lý do khi khối của yêu cầu đang khoá do mất trạm RIS
 
     def _tell(self, r: FlightRequest, kind: str, title: str, body: str, dedup: str | None = None) -> None:
         if self.notify:
@@ -317,8 +318,11 @@ class SchedulingService:
                 blocks = set(r.block_ids)
                 here = occupied[(i.day, i.slot)]
                 mission = self.mission_conflict(r.block_ids, i.starts_at, i.ends_at) if self.mission_conflict else None
+                lock = self.segment_lock(r.block_ids, i.starts_at, i.ends_at) if self.segment_lock else None
                 if mission:
                     reason = "MISSION_MODE"
+                elif lock:
+                    reason = "STATION_DOWN"
                 elif not blocks <= set(p.open_blocks):
                     reason = "BLOCK_CLOSED"
                 elif len(here) >= p.max_concurrent_corridor:
@@ -327,12 +331,19 @@ class SchedulingService:
                     reason = "BLOCK_TAKEN"
                 else:
                     reason = None
+                if reason == "STATION_DOWN" and i.day > tomorrow:  # còn kỳ xếp lịch sau: giữ chờ, trạm có thể hoạt động lại
+                    i.last_reason = reason
+                    decisions.append({"queue_no": r.queue_no, "item_id": str(i.id), "day": str(i.day), "slot": i.slot,
+                                      "decision": "held", "reason": reason, "detail": lock})
+                    continue
                 if reason:
                     i.status, i.last_reason, i.decided_in_run = "not_scheduled", reason, run_id
                     self._tell(r, "not_scheduled", f"Không xếp được khung {i.day} khung {i.slot + 1} ({r.queue_no})",
                                {"MISSION_MODE": "Hành lang đang phục vụ nhiệm vụ an ninh – quốc phòng trong vùng và khung giờ này.",
                                 "BLOCK_CLOSED": "Khối chưa mở.", "CORRIDOR_FULL": "Hành lang đã đủ 2 chuyến trong khung này.",
-                                "BLOCK_TAKEN": "Khối đã được xếp cho yêu cầu ưu tiên hơn."}[reason], dedup=f"ns:{i.id}")
+                                "BLOCK_TAKEN": "Khối đã được xếp cho yêu cầu ưu tiên hơn.",
+                                "STATION_DOWN": f"{lock}. Không còn kỳ xếp lịch nào trước khung này."}[reason],
+                               dedup=f"ns:{i.id}")
                     decisions.append({"queue_no": r.queue_no, "item_id": str(i.id), "day": str(i.day), "slot": i.slot,
                                       "decision": "not_scheduled", "reason": reason})
                     continue

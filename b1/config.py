@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     traffic_vertical_m: float = 300.0
     # Trạm mất bản tin trạng thái quá chừng này (giây) là mất trạm (L2).
     station_timeout_s: float = 5.0
+    # Mục 8.4: trạm phải áp chính sách cắt giảm trong chừng này giây kể từ khi mức suy giảm đổi, quá thì cảnh báo STATION_POLICY.
+    degradation_policy_grace_s: float = 30.0
     # Luồng cảnh báo, bản đồ đọc hộp thư đi mỗi chừng này giây.
     alert_poll_s: float = 0.1
     # Kênh MAVLink v2 UDP và MQTT 5 (để trống thì không mở).

@@ -57,7 +57,15 @@ def live(request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))
 def snapshot(request: Request) -> dict:
     m = svc(request)
     sv = request.app.state.surveillance
-    return {"t": time.time(), "flights": m.live_flights(), **sv.tracks(), "stations": sv.stations()}
+    stations = sv.stations()
+    deg = getattr(request.app.state, "degradation", None)
+    if deg is not None:
+        from b1.degradation.service import policy_for
+        for x in stations:
+            if x["level"] not in ("L2", "unknown"):
+                x["policy_applied"] = (x.get("status") or {}).get("policyVersion") == policy_for(x["level"])["version"]
+    return {"t": time.time(), "flights": m.live_flights(), **sv.tracks(), "stations": stations,
+            "locked_blocks": deg.locked_blocks(stations) if deg is not None else {}}
 
 
 @router.get("/live/stream")

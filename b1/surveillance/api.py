@@ -23,6 +23,21 @@ def svc(request: Request) -> SurveillanceService:
     return request.app.state.surveillance
 
 
+@router.get("/stations/{station_id}/policy")
+def station_policy(station_id: Literal[STATIONS], request: Request,  # type: ignore[valid-type]
+                   p: Principal = Depends(require(Perm.STATION_SUBMIT))) -> dict:
+    """Chính sách cắt giảm hiện hành của trạm (Mục 8.4). Trạm đọc định kỳ, áp, báo lại `policyVersion` trong bản ghi trạng thái."""
+    if p.claims.get("station_id") != station_id:
+        raise HTTPException(403, "token không thuộc trạm này")
+    return request.app.state.degradation.policy(station_id)
+
+
+@ops_router.get("/degradation")
+def degradation(request: Request, p: Principal = Depends(require(Perm.AIRSPACE_READ))) -> dict:
+    """Mức suy giảm từng trạm và cả hành lang, chính sách cắt giảm và trạm đã áp chưa, khối đang khoá xếp lịch do mất trạm."""
+    return request.app.state.degradation.state()
+
+
 @router.post("/stations/{station_id}/records", status_code=202)
 def post_records(station_id: Literal[STATIONS], request: Request, body: dict = Body(...),  # type: ignore[valid-type]
                  p: Principal = Depends(require(Perm.STATION_SUBMIT))) -> JSONResponse:
