@@ -5979,6 +5979,30 @@
     }
    }
   },
+  "/v1/data/backup": {
+   "get": {
+    "tags": [
+     "Quản lý dữ liệu"
+    ],
+    "summary": "Backup Status",
+    "description": "Tình trạng sao lưu (Mục 8.2): lưu trữ WAL liên tục, bản sao CSDL và kho gói hồ sơ ở kho cục bộ và kho ngoài nơi đặt hệ\nthống, lần diễn tập khôi phục gần nhất; các vấn đề đang có (cũng phát cảnh báo BACKUP).",
+    "operationId": "backup_status_v1_data_backup_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Backup Status V1 Data Backup Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/data/retention/run": {
    "post": {
     "tags": [

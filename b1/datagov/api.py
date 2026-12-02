@@ -30,6 +30,13 @@ def retention_status(request: Request, p: Principal = Depends(require(Perm.DATA_
     return request.app.state.datagov.status()
 
 
+@router.get("/data/backup")
+def backup_status(request: Request, p: Principal = Depends(require(Perm.DATA_MANAGE, Perm.AUDIT_READ))) -> dict:
+    """Tình trạng sao lưu (Mục 8.2): lưu trữ WAL liên tục, bản sao CSDL và kho gói hồ sơ ở kho cục bộ và kho ngoài nơi đặt hệ
+    thống, lần diễn tập khôi phục gần nhất; các vấn đề đang có (cũng phát cảnh báo BACKUP)."""
+    return request.app.state.backup.state()
+
+
 class RetentionRunIn(BaseModel):
     dry_run: bool = Field(default=True, description="true: chỉ đếm; false: xoá dữ liệu quá hạn (không hoàn tác)")
 

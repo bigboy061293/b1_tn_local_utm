@@ -106,6 +106,13 @@ class Settings(BaseSettings):
     # Báo cáo sự cố: phải ký trong chừng này giây kể từ sự cố (F-09: 05–10 phút); nhắc trước hạn chừng này giây.
     incident_sign_due_s: float = 600.0
     incident_remind_before_s: float = 120.0
+    # ---------- Bước 7: sao lưu (Mục 8.2) ----------
+    # Tệp tình trạng do deploy/backup/b1-backup.sh ghi; để trống (máy phát triển) thì chỉ xét lưu trữ WAL.
+    backup_status_file: str | None = None
+    backup_wal_max_age_s: float = 900.0      # mất dữ liệu tối đa của CSDL vận hành ≤15 phút
+    backup_base_max_age_s: float = 26 * 3600.0  # bản sao vi sai hằng ngày
+    backup_files_max_age_s: float = 900.0    # kho gói hồ sơ ≤15 phút
+    backup_check_every_s: float = 60.0
     # ---------- Bước 6: hồ sơ chuyến bay, phát lại, báo cáo ----------
     # Kho gói hồ sơ (ghi một lần). "file" là thư mục cục bộ; thay bằng kho đối tượng khi chốt hạ tầng lưu trữ (D2, AT-13).
     records_store: str = "file"

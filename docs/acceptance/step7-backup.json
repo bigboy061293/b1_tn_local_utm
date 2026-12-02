@@ -1,0 +1,97 @@
+{
+  "started_at": "2026-12-02T16:24:31.140680+00:00",
+  "image": "postgis/postgis:17-3.5",
+  "push_every_s": 60.0,
+  "offsite": "s3:https://127.0.0.1:9000/b1-offsite",
+  "b1_backup_status_before": {
+    "ok": true,
+    "problems": [],
+    "wal_age_s": 29.8,
+    "archived_count": 8,
+    "offsite_wal_age_s": 58.1
+  },
+  "restored_bytes": 206319662,
+  "finished_at": "2026-12-02T16:27:47.989836+00:00",
+  "timeline": [
+    {
+      "at": "2026-12-02T16:24:37+00:00",
+      "event": "hệ thống chạy, đã có dữ liệu ban đầu"
+    },
+    {
+      "at": "2026-12-02T16:24:39+00:00",
+      "event": "bản sao đầy đủ",
+      "label": "20261202T162437Z-full"
+    },
+    {
+      "at": "2026-12-02T16:25:36+00:00",
+      "event": "chuyến A hạ cánh, B1 đã lập gói hồ sơ",
+      "wait_s": 55.68
+    },
+    {
+      "at": "2026-12-02T16:26:12+00:00",
+      "event": "bản sao gia tăng",
+      "label": "20261202T162611Z-incr"
+    },
+    {
+      "at": "2026-12-02T16:27:42+00:00",
+      "event": "SỰ CỐ: mất máy chủ CSDL, kho cục bộ, kho gói hồ sơ; bắt đầu khôi phục",
+      "last_offsite_push_s_before": 59.1
+    },
+    {
+      "at": "2026-12-02T16:27:46+00:00",
+      "event": "B1 chạy lại trên dữ liệu khôi phục",
+      "rto_s": 4.4
+    }
+  ],
+  "restored_from": "offsite",
+  "restore_chain": [
+    "20261202T162437Z-full",
+    "20261202T162611Z-incr"
+  ],
+  "restore_steps_s": {
+    "lấy kho cục bộ từ kho ngoài nơi đặt (restic)": 1.3,
+    "ghép chuỗi bản sao (pg_combinebackup)": 1.2,
+    "phát lại WAL, CSDL mới nhận kết nối": 0.7,
+    "trả kho gói hồ sơ": 0.0,
+    "chạy B1": 1.2
+  },
+  "rto_s": 4.4,
+  "rto_limit_s": 14400,
+  "data_loss_s": 90.3,
+  "data_loss_limit_s": 900,
+  "last_sample_before": "2026-12-02T16:27:41.065000+00:00",
+  "last_sample_restored": "2026-12-02T16:26:10.773000+00:00",
+  "new_timeline": 2,
+  "audit_chain": "{\"ok\": true, \"records\": 42, \"head\": \"cebe86cb0df3e1b10930603badac2ddc8df1e9813fc87987b2accf38a879f299\"}",
+  "audit_ok": true,
+  "records": {
+    "before": 1,
+    "restored": 1,
+    "seal_ok": true,
+    "verify": {
+      "6d5770c5-434c-41c5-9350-f7afe58f7d9b": {
+        "ok": true,
+        "sha256_ok": true,
+        "signature_ok": true
+      }
+    }
+  },
+  "api_ok": true,
+  "tables": 42,
+  "tables_changed": {
+    "telemetry.sample": {
+      "before": 446,
+      "after": 271
+    }
+  },
+  "flights": {
+    "A_landed_with_record": "5c182524-4a58-4566-aa54-9bedc72a5077",
+    "B_streaming": "1bab7cf5-89d1-4463-ae7c-0218bc7a1c43",
+    "B_samples_sent": 348
+  },
+  "restore_mb_per_s": 158.7,
+  "data_loss_bound_s": "archive_timeout (60 s) + chu kỳ đẩy ra ngoài nơi đặt",
+  "offsite_pushes": 2,
+  "offsite_push_failures": 0,
+  "pass": true
+}
