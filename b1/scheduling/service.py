@@ -58,10 +58,27 @@ class SchedulingService:
         # F-08: chế độ phục vụ nhiệm vụ. Hàm (block_ids, start, end) -> mã nhiệm vụ đang chiếm vùng và khung giờ, hoặc None.
         self.mission_conflict = None
         self.segment_lock = None  # Mục 8.4 L2: trả lý do khi khối của yêu cầu đang khoá do mất trạm RIS
+        self.weather = None  # dự báo thời tiết: "không bay" chỉ cảnh báo, không chặn xếp lịch (Vu chốt 2026-12-03)
 
     def _tell(self, r: FlightRequest, kind: str, title: str, body: str, dedup: str | None = None) -> None:
         if self.notify:
             self.notify.notify(r.customer_id, kind, title, body, ref=r.queue_no, dedup_key=dedup)
+
+    def _weather_warning(self, r: FlightRequest, i: RequestItem) -> dict | None:
+        """Dự báo "không bay" cho khung vừa xếp: báo khách hàng và ghi vào kết quả kỳ xếp lịch, vẫn giữ lịch."""
+        if self.weather is None:
+            return None
+        try:
+            a = self.weather.assess(r.block_ids, i.starts_at, i.ends_at, uas_id=r.uas_id)
+        except Exception:  # noqa: BLE001  thiếu dữ liệu thời tiết không làm hỏng xếp lịch
+            return None
+        if a.get("decision") != "no_go":
+            return None
+        why = "; ".join(str(x) for x in a.get("deciding", [])[:3])
+        self._tell(r, "weather_warning", f"Cảnh báo thời tiết khung {i.day} khung {i.slot + 1} ({r.queue_no})",
+                   f"Dự báo cho khung giờ đã xếp vượt giới hạn bay ({why}). Lịch vẫn giữ; trước giờ bay B1 kiểm lại thời tiết "
+                   "và chỉ cho phép cất cánh khi đạt.", dedup=f"wx:{i.id}")
+        return {"decision": a["decision"], "deciding": a.get("deciding", [])[:3]}
 
     @staticmethod
     def _missing_text(missing) -> str:
@@ -354,8 +371,12 @@ class SchedulingService:
                 self._tell(r, "scheduled", f"Đã xếp lịch {i.day} khung {i.slot + 1} ({r.queue_no})",
                            f"Từ {i.starts_at.astimezone(TZ):%H:%M} đến {i.ends_at.astimezone(TZ):%H:%M} ngày {i.day:%d/%m/%Y}, "
                            f"{', '.join(r.block_ids)}. Đây là lịch bay nội bộ của hành lang, không phải phép bay.", dedup=f"sch:{i.id}")
-                decisions.append({"queue_no": r.queue_no, "item_id": str(i.id), "day": str(i.day), "slot": i.slot,
-                                  "decision": "scheduled", "flight_id": str(i.flight_id)})
+                d = {"queue_no": r.queue_no, "item_id": str(i.id), "day": str(i.day), "slot": i.slot,
+                     "decision": "scheduled", "flight_id": str(i.flight_id)}
+                warn = self._weather_warning(r, i)
+                if warn:
+                    d["weather"] = warn
+                decisions.append(d)
             s.flush()
 
             # 5. Xác nhận lần cuối T − 3 ngày làm việc (kể cả khung vừa xếp sát ngày).

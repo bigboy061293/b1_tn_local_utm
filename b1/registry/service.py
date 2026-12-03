@@ -119,6 +119,11 @@ class RegistryService:
             return None if a is None else {"id": a.id, "customer_id": a.customer_id, "uas_id": a.uas_id,
                                            "config_ref": a.config_ref, "max_speed_ms": a.max_speed_ms, "mtow_kg": a.mtow_kg}
 
+    def weather_limits_for_uas(self, uas_id: str) -> dict | None:
+        """Giới hạn thời tiết phương tiện đã khai (Mục 7.1), theo UAS ID; None khi chưa khai hoặc không có phương tiện."""
+        with self.sm() as s:
+            return s.scalar(select(Aircraft.weather_limits).where(Aircraft.uas_id == uas_id))
+
     def record_conformance(self, aircraft_id: uuid.UUID, test: str, passed: bool, tested_at: dt.datetime, measured: dict,
                            report_ref: str | None, recorded_by: uuid.UUID | None) -> uuid.UUID:
         """Ghi kết quả CT chính thức từ phiên kiểm tra do Kỹ thuật viên bay thử mở (hiệu lực 12 tháng)."""
