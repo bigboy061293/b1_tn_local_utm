@@ -19,6 +19,15 @@ COMMAND_TOPIC = "b1/v1/commands/{}"
 ACK_TOPIC = "b1/v1/commands/+/ack"
 
 
+def tls_context(ca_file: str | None, cert_file: str | None, key_file: str | None) -> ssl.SSLContext:
+    """TLS 1.3 trở lên (Mục 8.3), kiểm chứng chỉ và tên máy chủ MQTT; chứng chỉ khách của B1 nếu máy chủ đòi."""
+    ctx = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=ca_file)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    if cert_file:
+        ctx.load_cert_chain(cert_file, key_file)
+    return ctx
+
+
 class MqttBridge:
     def __init__(self, telemetry, url: str, client_id: str = "b1-telemetry-bridge", ca_file: str | None = None,
                  cert_file: str | None = None, key_file: str | None = None):
@@ -32,7 +41,7 @@ class MqttBridge:
         if u.username:
             self.client.username_pw_set(urllib.parse.unquote(u.username), urllib.parse.unquote(u.password or ""))
         if u.scheme == "mqtts":
-            self.client.tls_set(ca_certs=ca_file, certfile=cert_file, keyfile=key_file, tls_version=ssl.PROTOCOL_TLS_CLIENT)
+            self.client.tls_set_context(tls_context(ca_file, cert_file, key_file))
         self.client.on_connect = self._on_connect
         self.client.on_message = self._on_message
         self.connected = False

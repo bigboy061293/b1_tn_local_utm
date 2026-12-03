@@ -1,0 +1,27 @@
+# Cổng vào TLS 1.3 trước B1 (Mục 8.3). Chạy cùng mạng với dịch vụ api của docker-compose.yml:
+#   docker compose -f docker-compose.yml -f deploy/ingress/docker-compose.ingress.yml up -d
+# /etc/b1/certs cần: server.pem, server.key, customer-ca.pem, station-ca.pem (xem docs/security-assessment.md).
+services:
+  ingress:
+    image: nginx:1.25
+    environment:
+      B1_UPSTREAM: api:8000
+      NGINX_ENVSUBST_FILTER: "^B1_"
+    volumes:
+      - ./deploy/ingress/b1-ingress.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./deploy/ingress/b1-proxy-headers.inc:/etc/nginx/b1-proxy-headers.inc:ro
+      - /etc/b1/certs:/certs:ro
+    ports: ["80:80", "443:443", "8443:8443", "9443:9443"]
+    depends_on: [api]
+    restart: unless-stopped
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
+  api:
+    environment:
+      B1_TRUSTED_PROXIES: '["172.30.0.10"]'   # chỉ tin tiêu đề TLS từ cổng vào; khi vận hành bỏ cổng 8000 ra ngoài
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

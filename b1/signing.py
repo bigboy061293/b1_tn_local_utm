@@ -19,8 +19,10 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 
 class Signer:
-    def __init__(self, key_file: str):
+    def __init__(self, key_file: str, create: bool = True):
         p = pathlib.Path(key_file)
+        if not p.exists() and not create:
+            raise FileNotFoundError(f"không có khoá ký {key_file}: khi vận hành, khoá lấy từ hệ thống quản lý khoá (L9)")
         if p.exists():
             self.key = serialization.load_pem_private_key(p.read_bytes(), password=None)
         else:

@@ -1,6 +1,8 @@
 """Cấu hình B1, đọc từ biến môi trường tiền tố B1_ (ví dụ B1_DATABASE_URL)."""
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -84,7 +86,8 @@ class Settings(BaseSettings):
     alert_poll_s: float = 0.1
     # Kênh MAVLink v2 UDP và MQTT 5 (để trống thì không mở).
     mavlink_udp_port: int | None = None
-    mavlink_udp_host: str = "0.0.0.0"
+    # Nghe mọi giao diện: cổng UDP chỉ mở trong vùng mạng trung gian nhận telemetry (Mục 8.3).
+    mavlink_udp_host: str = "0.0.0.0"  # nosec B104
     mqtt_url: str | None = None
     mqtt_ca_file: str | None = None
     mqtt_cert_file: str | None = None
@@ -106,6 +109,12 @@ class Settings(BaseSettings):
     # Báo cáo sự cố: phải ký trong chừng này giây kể từ sự cố (F-09: 05–10 phút); nhắc trước hạn chừng này giây.
     incident_sign_due_s: float = 600.0
     incident_remind_before_s: float = 120.0
+    # ---------- Bước 7: an ninh thông tin (Mục 8.3) ----------
+    # "production": B1 không khởi động khi còn mục kiểm an ninh mức nghiêm trọng (xem `python -m b1.admin security-check`),
+    # không tự tạo khoá ký, và gửi tiêu đề HSTS. "dev": chỉ ghi cảnh báo.
+    deployment: Literal["dev", "production"] = "dev"
+    # Địa chỉ cổng vào TLS được tin để gắn tiêu đề X-B1-TLS-*, X-B1-Client-* (CT-6). Yêu cầu từ nơi khác bị bỏ các tiêu đề đó.
+    trusted_proxies: list[str] = ["127.0.0.1", "::1"]
     # ---------- Bước 7: giám sát vận hành ----------
     # Token Prometheus dùng để đọc /metrics; để trống thì chỉ máy cục bộ đọc được.
     metrics_token: str | None = None

@@ -1,0 +1,234 @@
+{
+ "run_at": "2026-12-03T01:11:00+00:00",
+ "tool": "tools/tls_check.py",
+ "endpoints": {
+  "443 cán bộ, cổng khách hàng": {
+   "url": "https://localhost:4443",
+   "checks": [
+    {
+     "check": "TLS 1.2 bị từ chối",
+     "expected": "refused",
+     "got": "refused",
+     "pass": true,
+     "detail": {
+      "handshake": false,
+      "error": "SSLError: [SSL: TLSV1_ALERT_PROTOCOL_VERSION] tlsv1 alert protocol version (_ssl.c:1035)"
+     }
+    },
+    {
+     "check": "TLS 1.3 được nhận",
+     "expected": "accepted",
+     "got": "accepted",
+     "pass": true,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "status": 404
+     }
+    },
+    {
+     "check": "Có HSTS",
+     "expected": "max-age ≥ 1 năm",
+     "got": "max-age=31536000; includeSubDomains",
+     "pass": true,
+     "detail": {}
+    }
+   ],
+   "exit": 0
+  },
+  "8443 telemetry khách": {
+   "url": "https://localhost:8444",
+   "checks": [
+    {
+     "check": "TLS 1.2 bị từ chối",
+     "expected": "refused",
+     "got": "refused",
+     "pass": true,
+     "detail": {
+      "handshake": false,
+      "error": "SSLError: [SSL: TLSV1_ALERT_PROTOCOL_VERSION] tlsv1 alert protocol version (_ssl.c:1035)"
+     }
+    },
+    {
+     "check": "TLS 1.3 được nhận",
+     "expected": "accepted",
+     "got": "accepted",
+     "pass": true,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "status": 404
+     }
+    },
+    {
+     "check": "Không có chứng chỉ khách bị từ chối",
+     "expected": "refused",
+     "got": "refused",
+     "pass": true,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "status": 400
+     }
+    },
+    {
+     "check": "Chứng chỉ của CA khác bị từ chối",
+     "expected": "refused",
+     "got": "refused",
+     "pass": true,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "status": 400
+     }
+    }
+   ],
+   "exit": 0
+  },
+  "9443 trạm RIS": {
+   "url": "https://localhost:9444",
+   "checks": [
+    {
+     "check": "TLS 1.2 bị từ chối",
+     "expected": "refused",
+     "got": "refused",
+     "pass": true,
+     "detail": {
+      "handshake": false,
+      "error": "SSLError: [SSL: TLSV1_ALERT_PROTOCOL_VERSION] tlsv1 alert protocol version (_ssl.c:1035)"
+     }
+    },
+    {
+     "check": "TLS 1.3 được nhận",
+     "expected": "accepted",
+     "got": "accepted",
+     "pass": true,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "status": 404
+     }
+    },
+    {
+     "check": "Không có chứng chỉ khách bị từ chối",
+     "expected": "refused",
+     "got": "refused",
+     "pass": true,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "status": 400
+     }
+    },
+    {
+     "check": "Chứng chỉ của CA khác bị từ chối",
+     "expected": "refused",
+     "got": "refused",
+     "pass": true,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "status": 400
+     }
+    }
+   ],
+   "exit": 0
+  },
+  "8883 MQTT": {
+   "url": "mqtts://localhost:8883",
+   "checks": [
+    {
+     "check": "TLS 1.2 bị từ chối",
+     "expected": "refused",
+     "got": "refused",
+     "pass": true,
+     "detail": {
+      "handshake": false,
+      "error": "SSLError: [SSL: TLSV1_ALERT_PROTOCOL_VERSION] tlsv1 alert protocol version (_ssl.c:1035)"
+     }
+    },
+    {
+     "check": "TLS 1.3 được nhận",
+     "expected": "accepted",
+     "got": "accepted",
+     "pass": true,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "connack": 0
+     }
+    },
+    {
+     "check": "Không có chứng chỉ khách bị từ chối",
+     "expected": "refused",
+     "got": "refused",
+     "pass": true,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "error": "SSLError: [SSL: TLSV13_ALERT_CERTIFICATE_REQUIRED] tlsv13 alert certificate required (_ssl.c:2663)"
+     }
+    },
+    {
+     "check": "Chứng chỉ của CA khác bị từ chối",
+     "expected": "refused",
+     "got": "refused",
+     "pass": true,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "error": "SSLError: [SSL: TLSV1_ALERT_UNKNOWN_CA] tlsv1 alert unknown ca (_ssl.c:2663)"
+     }
+    }
+   ],
+   "exit": 0
+  },
+  "đối chứng: openssl s_server mặc định": {
+   "url": "https://localhost:5443",
+   "checks": [
+    {
+     "check": "TLS 1.2 bị từ chối",
+     "expected": "refused",
+     "got": "accepted",
+     "pass": false,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.2",
+      "cipher": "ECDHE-ECDSA-AES256-GCM-SHA384",
+      "status": 200
+     }
+    },
+    {
+     "check": "TLS 1.3 được nhận",
+     "expected": "accepted",
+     "got": "accepted",
+     "pass": true,
+     "detail": {
+      "handshake": true,
+      "version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "status": 200
+     }
+    },
+    {
+     "check": "Có HSTS",
+     "expected": "max-age ≥ 1 năm",
+     "got": "không có",
+     "pass": false,
+     "detail": {}
+    }
+   ],
+   "exit": 1
+  }
+ }
+}

@@ -79,7 +79,8 @@ class LocalStore:
             return self.db.execute("SELECT count(*) FROM rec WHERE sent = 0").fetchone()[0]
 
     def latest(self, streams: tuple[str, ...], since: float) -> list[dict]:
-        q = (f"SELECT body FROM rec WHERE id IN (SELECT max(id) FROM rec WHERE stream IN ({','.join('?' * len(streams))}) "
+        # chỉ ghép số dấu ? theo số luồng, giá trị vẫn truyền bằng tham số
+        q = (f"SELECT body FROM rec WHERE id IN (SELECT max(id) FROM rec WHERE stream IN ({','.join('?' * len(streams))}) "  # nosec B608
              "AND t_station >= ? GROUP BY stream, key)")
         with self.lock:
             return [json.loads(b) for (b,) in self.db.execute(q, (*streams, since)).fetchall()]

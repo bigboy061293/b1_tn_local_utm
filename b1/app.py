@@ -52,6 +52,8 @@ from b1.registry.api import router as registry_router
 from b1.registry.service import RegistryService
 from b1.scheduling.api import router as scheduling_router
 from b1.scheduling.service import SchedulingService
+from b1.security.headers import SecurityHeaders
+from b1.security.posture import enforce as security_enforce
 from b1.signing import Signer
 from b1.surveillance.api import ops_router as surveillance_router
 from b1.surveillance.api import router as ris_router
@@ -74,11 +76,13 @@ DISCLAIMERS = [
 
 def create_app(settings: Settings | None = None, *, create_schema: bool = True) -> FastAPI:
     settings = settings or Settings()
+    findings = security_enforce(settings)  # vận hành thật mà cấu hình chưa an toàn thì dừng ở đây
     app = FastAPI(title="B1 Tây Ninh Local UTM", version="0.2.0-dev", lifespan=_lifespan)
     engine = make_engine(settings.database_url)
     if create_schema:
         init_db(engine)
     app.state.settings = settings
+    app.state.security_findings = findings
     app.state.engine = engine
     app.state.sessionmaker = make_sessionmaker(engine)
     app.state.audit = AuditService(app.state.sessionmaker)
@@ -92,7 +96,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.airspace = AirspaceService(app.state.sessionmaker, app.state.audit)
     if create_schema:
         app.state.airspace.load_config(settings.corridor_dir)
-    app.state.signer = Signer(settings.signing_key_file)
+    app.state.signer = Signer(settings.signing_key_file, create=settings.deployment != "production")
     app.state.monitor = MonitorService(app.state.sessionmaker, settings, app.state.audit, app.state.airspace, app.state.operations)
     app.state.surveillance = SurveillanceService(app.state.sessionmaker, settings, app.state.monitor, app.state.airspace)
     app.state.monitor.surveillance = app.state.surveillance
@@ -129,6 +133,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.metrics = Metrics(app.version)
     app.state.metrics.instrument(app)
     app.add_middleware(HttpMetrics, metrics=app.state.metrics)
+    app.add_middleware(SecurityHeaders, settings=settings)
     app.state.control.listeners.append(app.state.incidents.on_control)
     app.state.commands.listeners.append(app.state.incidents.on_command)
     app.include_router(identity_router)
@@ -175,6 +180,10 @@ async def _lifespan(app: FastAPI):
     st = app.state.settings
     stop = threading.Event()
     extra = []
+    fs = app.state.security_findings
+    if fs:
+        log.warning("kiểm an ninh: %d mục nghiêm trọng, %d cảnh báo (python -m b1.admin security-check)",
+                    sum(f.level == "critical" for f in fs), sum(f.level == "warn" for f in fs))
     if st.monitor_background:
         def loop():
             while not stop.wait(st.monitor_tick_s):
