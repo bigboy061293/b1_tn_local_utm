@@ -37,3 +37,22 @@ jobs:
         env:
           B1_TEST_REQUIRE_DB: '1'
         run: pytest -q tests
+  security:
+    # Mục 8.3: rà lỗ hổng thư viện (cơ sở dữ liệu OSV/PyPI) và mã nguồn; xuất danh mục thành phần (SBOM) cho đánh giá an ninh.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pip-audit==2.10.1 bandit==1.9.4
+      - name: Thư viện không có lỗ hổng đã công bố
+        run: pip-audit -r requirements.txt
+      - name: Mã nguồn không có lỗi an ninh mức trung bình trở lên
+        run: bandit -q -r b1 edge -ll
+      - name: Danh mục thành phần phần mềm (CycloneDX)
+        run: pip-audit -r requirements.txt -f cyclonedx-json -o sbom-b1.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-b1
+          path: sbom-b1.cdx.json

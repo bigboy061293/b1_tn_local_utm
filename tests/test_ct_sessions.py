@@ -107,7 +107,7 @@ def test_ct7_load_window_and_ct8_disconnect_backfill():
     assert r3["measured"]["arrival"]["max_gap_s"] >= 4.9
 
 
-def test_session_flow_self_check_and_official(client, app, onboard, make_user):
+def test_session_flow_self_check_and_official(client, app, onboard, make_user, monkeypatch):
     o = onboard()
     aid = o["aircraft_id"]
     uas = client.get(f"/v1/registry/aircraft/{aid}", headers=o["customer"]).json()["uas_id"]
@@ -122,6 +122,7 @@ def test_session_flow_self_check_and_official(client, app, onboard, make_user):
     assert sess["telemetry_url"] == f"/telemetry/v1/flights/{sid}/samples" and sess["official"] is False
     t0 = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=70)
     t0 = t0.replace(microsecond=0)
+    monkeypatch.setattr(app.state.settings, "trusted_proxies", ["testclient"])  # yêu cầu coi như đi qua cổng vào
     for k in range(7):
         batch = [make_sample(sid, uas, t0 + dt.timedelta(milliseconds=100 * i), km=0.0,
                              safetyFlags=["c2_lost"] if i in range(300, 320) else [])

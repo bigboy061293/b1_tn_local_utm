@@ -230,7 +230,7 @@ class VehicleState:
 class MavlinkGateway:
     """Nghe UDP, ánh xạ sysid → chuyến, chuyển mẫu cho dịch vụ telemetry. Chạy một luồng nền."""
 
-    def __init__(self, telemetry, sm, host: str = "0.0.0.0", port: int = 14560):
+    def __init__(self, telemetry, sm, host: str = "0.0.0.0", port: int = 14560):  # nosec B104
         self.telemetry, self.sm, self.host, self.port = telemetry, sm, host, port
         self.vehicles: dict[int, VehicleState] = {}
         self.keys: dict[int, bytes] = {}

@@ -1,0 +1,14 @@
+# ACL theo tên trong chứng chỉ (CN). B1 cấp chứng chỉ khách có CN = mã khách; danh sách chuyến của khách do B1 sinh lại
+# tệp này khi xếp lịch (chưa tự động: hiện kỹ sư công nghệ thông tin cập nhật theo lịch đã duyệt).
+#
+# Cầu nối của B1: đọc mọi telemetry và xác nhận lệnh, đăng lệnh xuống.
+user b1-telemetry-bridge
+topic read b1/v1/telemetry/+
+topic read b1/v1/commands/+/ack
+topic write b1/v1/commands/+
+
+# Mẫu cho một khách (thay <flightId> bằng mã chuyến đã duyệt):
+# user kh-demo
+# topic write b1/v1/telemetry/<flightId>
+# topic read b1/v1/commands/<flightId>
+# topic write b1/v1/commands/<flightId>/ack

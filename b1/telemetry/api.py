@@ -7,6 +7,7 @@ cổng vào (ingress) đảm nhận, B1 đọc kết quả qua tiêu đề do c�
 from __future__ import annotations
 
 import datetime as dt
+import ipaddress
 import math
 import uuid
 
@@ -45,9 +46,30 @@ def _problem(e: IngestError) -> HTTPException:
     return HTTPException(e.status, e.detail, headers=headers)
 
 
+def from_trusted_proxy(request: Request) -> bool:
+    """Yêu cầu đến từ cổng vào được tin (`trusted_proxies`: địa chỉ IP hoặc dải CIDR)."""
+    host = request.client.host if request.client else ""
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return host in request.app.state.settings.trusted_proxies  # máy khách kiểm thử
+    for net in request.app.state.settings.trusted_proxies:
+        try:
+            if ip in ipaddress.ip_network(net, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def tls_info(request: Request) -> dict:
-    """Thông tin TLS do cổng vào gắn (CT-6). Không có tiêu đề thì là kết nối nội bộ hoặc kiểm thử."""
+    """Thông tin TLS do cổng vào gắn (CT-6). Không có tiêu đề thì là kết nối nội bộ hoặc kiểm thử.
+
+    Chỉ tin tiêu đề khi yêu cầu đến từ cổng vào (`trusted_proxies`): khách gọi thẳng B1 không tự khai được TLS 1.3 hay
+    chứng chỉ đã kiểm."""
     h = request.headers
+    if not from_trusted_proxy(request):
+        return {"tls_version": None, "client_cert_verified": None, "client_cert_subject": None}
     return {"tls_version": h.get("x-b1-tls-version"), "client_cert_verified": h.get("x-b1-client-verify"),
             "client_cert_subject": h.get("x-b1-client-subject")}
 

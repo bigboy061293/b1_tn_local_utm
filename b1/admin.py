@@ -2,6 +2,7 @@
 
     python -m b1.admin bootstrap --issuer https://idp.b1.local/realms/b1 --subject <sub> --name "Họ tên"
     python -m b1.admin verify-audit
+    python -m b1.admin security-check [--json]   # kiểm cấu hình an ninh (Mục 8.3); mã thoát 1 khi còn mục nghiêm trọng
     B1_ALLOW_TWIN_TOOLS=1 python -m b1.admin twin-flight --uas-id SIM… --block block-1 --start-in-min 10
 
 `twin-flight` chỉ dùng trên bản sao số: tạo một chuyến đã xếp lịch bắt đầu sau vài phút (quy trình xếp lịch thật chỉ nhận
@@ -32,6 +33,8 @@ def main() -> int:
     b.add_argument("--subject", required=True)
     b.add_argument("--name", required=True)
     sub.add_parser("verify-audit")
+    sc = sub.add_parser("security-check")
+    sc.add_argument("--json", action="store_true")
     t = sub.add_parser("twin-flight")
     t.add_argument("--uas-id", required=True)
     t.add_argument("--customer-id")
@@ -40,6 +43,17 @@ def main() -> int:
     t.add_argument("--minutes", type=int, default=30)
     t.add_argument("--queue-no", default=None)
     a = ap.parse_args()
+    if a.cmd == "security-check":
+        from b1.security.posture import as_dicts, check
+
+        found = check(Settings())
+        if a.json:
+            print(json.dumps(as_dicts(found), ensure_ascii=False, indent=2))
+        else:
+            for f in found:
+                print(f"{'NGHIÊM TRỌNG' if f.level == 'critical' else 'cảnh báo':12} [{f.id}] {f.message}")
+            print(f"{sum(f.level == 'critical' for f in found)} mục nghiêm trọng, {sum(f.level == 'warn' for f in found)} cảnh báo")
+        return 1 if any(f.level == "critical" for f in found) else 0
     engine = make_engine(Settings().database_url)
     init_db(engine)
     sm = make_sessionmaker(engine)

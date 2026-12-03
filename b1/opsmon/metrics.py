@@ -229,6 +229,10 @@ class _StateCollector:
         for (k, s), v in oc.items():
             g.add_metric([k, s], float(v))
         yield g
+        g = GaugeMetricFamily("b1_security_findings", "Mục kiểm cấu hình an ninh lúc khởi động (Mục 8.3)", labels=["level"])
+        for lv in ("critical", "warn"):
+            g.add_metric([lv], float(sum(f.level == lv for f in getattr(st, "security_findings", []))))
+        yield g
         bk = st.backup.state()
         g = GaugeMetricFamily("b1_backup_problems", "Số vấn đề sao lưu đang có (Mục 8.2)")
         g.add_metric([], float(len(bk["problems"])))
