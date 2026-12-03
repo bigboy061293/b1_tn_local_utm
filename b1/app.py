@@ -63,6 +63,8 @@ from b1.telemetry.api import router as telemetry_router
 from b1.telemetry.ct import CtService
 from b1.telemetry.ct_api import router as ct_router
 from b1.telemetry.service import TelemetryService
+from b1.uss.api import router as uss_router
+from b1.uss.auth import EcosystemVerifier
 from b1.uss.service import UssService
 
 log = logging.getLogger("b1")
@@ -132,7 +134,8 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.backup = BackupMonitor(settings, engine=app.state.engine, monitor=app.state.monitor)
     app.state.monitor.periodic.append(app.state.backup.tick)
     app.state.uss = UssService(app.state.sessionmaker, settings, operations=app.state.operations, airspace=app.state.airspace,
-                               audit=app.state.audit)
+                               audit=app.state.audit, monitor=app.state.monitor)
+    app.state.uss_verifier = EcosystemVerifier(settings)
     app.state.monitor.periodic.append(app.state.uss.tick)
     app.state.metrics = Metrics(app.version)
     app.state.metrics.instrument(app)
@@ -165,6 +168,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.include_router(datagov_router)
     app.include_router(oversight_router)
     app.include_router(opsmon_router)
+    app.include_router(uss_router)
 
     @app.get("/v1/disclaimers", tags=["Chung"])
     def disclaimers() -> dict:

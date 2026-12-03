@@ -50,11 +50,30 @@ class FakeAirspace:
         return {"A": blk(SQ_A), "B": blk(SQ_B)}
 
 
+class FakeMonitor:
+    def __init__(self):
+        self.live: dict = {}
+        self.open: set = set()
+        self.raised: list = []
+        self.resolved: list = []
+
+    def is_open(self, fid, kind, subject=None):
+        return (fid, kind) in self.open
+
+    def raise_condition(self, c, fid, *a):
+        self.raised.append((fid, c.kind, c.data))
+        return []
+
+    def resolve_condition(self, fid, kind, subject):
+        self.resolved.append((fid, kind))
+        return []
+
+
 class FakeAudit:
     def __init__(self):
         self.rows = []
 
-    def record(self, actor, action, **kw):
+    def record(self, actor, action, *a, **kw):
         self.rows.append((action, kw))
 
 
@@ -66,6 +85,7 @@ class FakeDss:
         self.calls: list[tuple] = []
         self.posts: list[tuple] = []
         self.foreign: list[dict] = []
+        self.foreign_details: dict[str, dict] = {}
         self.fail_next: DssError | None = None
         self.subscribers = [{"uss_base_url": "http://uss2.test", "subscriptions": [{"subscription_id": "s2",
                                                                                      "notification_index": 1}]}]
@@ -100,7 +120,11 @@ class FakeDss:
 
     def uss_get(self, base, path):
         self.calls.append(("uss_get", base, path))
-        return {"operational_intent": {"reference": {"ovn": "ovn-foreign-from-uss"}}}
+        oid = path.rsplit("/", 1)[1]
+        if oid in self.foreign_details:
+            return {"operational_intent": self.foreign_details[oid]}
+        return {"operational_intent": {"reference": {"id": oid, "ovn": "ovn-foreign-from-uss", "state": "Accepted", "version": 1,
+                                                     "uss_base_url": base}, "details": {"volumes": [], "priority": 0}}}
 
     def uss_post(self, base, path, body):
         self.posts.append((base, path, body))
@@ -111,8 +135,10 @@ class FakeDss:
 def uss(app):
     from b1.config import Settings
 
-    s = Settings(database_url="postgresql://x/x", uss_enabled=True, uss_base_url="http://b1.test", uss_inset_m=50, terrain_elev_m=25, geoid_undulation_m=0)
-    svc = UssService(app.state.sessionmaker, s, operations=FakeOps(), airspace=FakeAirspace(), audit=FakeAudit(), dss=FakeDss())
+    s = Settings(database_url="postgresql://x/x", uss_enabled=True, uss_base_url="http://b1.test", uss_inset_m=50,
+                 terrain_elev_m=25, geoid_undulation_m=0, uss_off_nominal_radius_m=300)
+    svc = UssService(app.state.sessionmaker, s, operations=FakeOps(), airspace=FakeAirspace(), audit=FakeAudit(),
+                     monitor=FakeMonitor(), dss=FakeDss())
     return svc
 
 
@@ -141,7 +167,7 @@ def test_volumes_are_wgs84_inset_and_timed(uss):
 def test_sync_lifecycle_accepted_activated_ended(uss):
     ops, dss, audit = uss.operations, uss.dss, uss.audit
     fid = _flight(ops)
-    assert uss.sync(NOW) == {"created": 1, "updated": 0, "ended": 0, "errors": 0}
+    assert uss.sync(NOW) == {"created": 1, "updated": 0, "ended": 0, "errors": 0, "conflicts": 0}
     [oi] = uss.for_flight(fid)
     assert oi["dss_state"] == "Accepted" and oi["ovn"].endswith("-1") and oi["subscription_id"] == "sub-b1"
     put = [c for c in dss.calls if c[0] == "put"][-1]
@@ -198,7 +224,7 @@ def test_dss_error_is_kept_and_retried(uss):
     assert uss.sync(NOW)["errors"] == 1
     [oi] = uss.for_flight(fid)
     assert oi["ovn"] is None and "409" in oi["last_error"]
-    assert uss.sync(NOW)["updated"] == 1  # lần sau gửi lại (tạo mới ở DSS vì chưa có OVN)
+    assert uss.sync(NOW)["created"] == 1  # lần sau gửi lại (tạo mới ở DSS vì chưa có OVN)
     [oi] = uss.for_flight(fid)
     assert oi["dss_state"] == "Accepted" and oi["last_error"] is None
 
@@ -220,6 +246,206 @@ def test_operational_intents_endpoint(app, client, make_user):
     assert r.status_code == 200 and r.json() == []
     _, h2 = make_user()
     assert client.get(f"/v1/flights/{uuid.uuid4()}/operational-intents", headers=h2).status_code == 403
+
+
+def _vol(ring_lnglat=None, circle=None, lo=0.0, hi=100.0, t0="2026-12-03T09:00:00Z", t1="2026-12-03T10:00:00Z"):
+    v = {"altitude_lower": {"value": lo, "reference": "W84", "units": "M"},
+         "altitude_upper": {"value": hi, "reference": "W84", "units": "M"}}
+    if circle:
+        (lng, lat), r = circle
+        v["outline_circle"] = {"center": {"lat": lat, "lng": lng}, "radius": {"value": r, "units": "M"}}
+    else:
+        v["outline_polygon"] = {"vertices": [{"lat": la, "lng": lo_} for lo_, la in ring_lnglat[:-1]]}
+    return {"volume": v, "time_start": {"value": t0, "format": "RFC3339"}, "time_end": {"value": t1, "format": "RFC3339"}}
+
+
+def test_volume4d_intersection():
+    from b1.uss import geom
+
+    a, b = _vol(SQ_A), _vol(SQ_B)
+    assert geom.intersects(a, b)                       # chung cạnh: chạm là giao
+    inner = [[105.824, 21.594], [105.826, 21.594], [105.826, 21.596], [105.824, 21.596], [105.824, 21.594]]
+    assert geom.intersects(a, _vol(inner))             # nằm hẳn bên trong
+    assert not geom.intersects(_vol(SQ_A), _vol([[x + 0.02, y] for x, y in SQ_A]))
+    assert not geom.intersects(a, _vol(SQ_A, lo=150, hi=200))
+    assert not geom.intersects(a, _vol(SQ_A, t0="2026-12-03T11:00:00Z", t1="2026-12-03T12:00:00Z"))
+    kx = geo.scale(21.595)[0]
+    assert geom.intersects(a, _vol(circle=((105.83 + 200 / kx, 21.595), 250)))   # tròn chờm sang
+    assert not geom.intersects(a, _vol(circle=((105.83 + 300 / kx, 21.595), 250)))
+
+
+def _foreign(dss, oid, ring, priority=0, state="Accepted", t0="2026-12-03T09:00:00Z", t1="2026-12-03T09:30:00Z"):
+    dss.foreign.append({"id": oid, "ovn": OVN_HIDDEN, "version": 1, "uss_base_url": "http://uss2.test"})
+    dss.foreign_details[oid] = {"reference": {"id": oid, "ovn": f"ovn-{oid}", "version": 1, "state": state,
+                                              "manager": "uss2", "uss_base_url": "http://uss2.test"},
+                                "details": {"volumes": [_vol(ring, lo=0, hi=200, t0=t0, t1=t1)], "priority": priority}}
+
+
+def test_conflict_with_equal_priority_is_not_sent(uss):
+    dss, mon = uss.dss, uss.monitor
+    _foreign(dss, "c1", SQ_A)
+    fid = _flight(uss.operations)
+    assert uss.sync(NOW)["conflicts"] == 1
+    [oi] = uss.for_flight(fid)
+    assert oi["ovn"] is None and oi["last_error"].startswith("xung đột chiến lược") and "c1" in oi["last_error"]
+    assert not [c for c in dss.calls if c[0] == "put"]
+    assert mon.raised[-1][:2] == (fid, "USS_CONFLICT") and mon.raised[-1][2]["others"][0]["id"] == "c1"
+    assert [a for a, _ in uss.audit.rows] == ["uss.operational_intent.conflict"]
+    uss.sync(NOW)  # vẫn xung đột: không ghi thêm nhật ký, không phát lại cảnh báo
+    assert len(uss.audit.rows) == 1 and len(mon.raised) == 1
+    dss.foreign_details["c1"]["reference"]["version"] = 2    # USS kia dời sang khối B
+    dss.foreign_details["c1"]["details"]["volumes"] = [_vol(SQ_B, lo=0, hi=200)]
+    dss.foreign[0]["version"] = 2
+    assert uss.sync(NOW)["created"] == 1
+    assert (fid, "USS_CONFLICT") in mon.resolved
+    put = [c for c in dss.calls if c[0] == "put"][-1]
+    assert put[2]["key"] == ["ovn-c1"]
+
+
+def test_no_conflict_with_lower_priority_or_other_time(uss):
+    uss.s.uss_priority = 10
+    _foreign(uss.dss, "low", SQ_A, priority=5)
+    _foreign(uss.dss, "later", SQ_A, priority=20, t0="2026-12-03T12:00:00Z", t1="2026-12-03T13:00:00Z")
+    _foreign(uss.dss, "gone", SQ_A, priority=20, state="Ended")
+    fid = _flight(uss.operations)
+    assert uss.sync(NOW)["created"] == 1, uss.for_flight(fid)
+
+
+def test_state_change_does_not_recheck_conflicts(uss):
+    fid = _flight(uss.operations)
+    uss.sync(NOW)
+    _foreign(uss.dss, "newer", SQ_A)  # USS khác chen vào sau (DSS đã nhận vì họ biết OVN của B1)
+    uss.operations.flights[fid]["state"] = "cleared"
+    assert uss.sync(NOW)["updated"] == 1
+    assert uss.for_flight(fid)[0]["dss_state"] == "Activated"
+
+
+def test_notification_is_stored_and_reused(uss, app):
+    from b1.uss.models import ForeignIntent
+
+    oid = f"n-{uuid.uuid4().hex[:8]}"
+    det = {"reference": {"id": oid, "ovn": "ovn-n", "version": 3, "state": "Activated", "manager": "uss2",
+                         "uss_base_url": "http://uss2.test"},
+           "details": {"volumes": [_vol(SQ_B)], "off_nominal_volumes": [], "priority": 1}}
+    uss.on_notification({"operational_intent_id": oid, "operational_intent": det, "subscriptions": []})
+    uss.dss.foreign.append({"id": oid, "ovn": OVN_HIDDEN, "version": 3, "uss_base_url": "http://uss2.test"})
+    _flight(uss.operations)
+    uss.sync(NOW)
+    assert not [c for c in uss.dss.calls if c[0] == "uss_get"]  # dùng bản đã nhận, không hỏi lại
+    assert [c for c in uss.dss.calls if c[0] == "put"][-1][2]["key"] == ["ovn-n"]
+    uss.on_notification({"operational_intent_id": oid, "subscriptions": []})
+    with app.state.sessionmaker() as s:
+        assert s.get(ForeignIntent, oid).deleted_at is not None
+
+
+def test_nonconforming_and_contingent(uss):
+    ops, mon, dss = uss.operations, uss.monitor, uss.dss
+    fid = _flight(ops, state="airborne", start=NOW - dt.timedelta(minutes=5))
+    uss.sync(NOW)
+    mon.live[fid] = {"lat": 21.595, "lon": 105.835, "alt_amsl": 80.0, "ground_speed": 12.0, "track": 90.0,
+                     "t_source": "2026-12-03T08:00:00+00:00", "conformance": "nonconforming"}
+    assert uss.sync(NOW)["updated"] == 1
+    [oi] = uss.for_flight(fid)
+    assert oi["dss_state"] == "Nonconforming"
+    circ = oi["off_nominal_volumes"][0]["volume"]["outline_circle"]
+    assert circ["center"] == {"lat": 21.595, "lng": 105.835} and circ["radius"]["value"] == 300
+    put = [c for c in dss.calls if c[0] == "put"][-1]
+    assert len(put[2]["extents"]) == 2  # khối A + vùng ngoài kế hoạch
+    st, body = uss.telemetry(uuid.UUID(oi["id"]))
+    assert st == "ok" and body["telemetry"]["position"]["altitude"]["value"] == 80.0
+    assert body["telemetry"]["time_measured"]["value"] == "2026-12-03T08:00:00Z"
+    assert uss.details(uss.get(uuid.UUID(oi["id"])))["details"]["off_nominal_volumes"] == oi["off_nominal_volumes"]
+
+    kx = geo.scale(21.595)[0]
+    mon.live[fid]["lon"] = 105.835 + 100 / kx           # dời 100 m < nửa bán kính: không gửi lại
+    assert uss.sync(NOW)["updated"] == 0
+    mon.live[fid]["lon"] = 105.835 + 200 / kx           # dời 200 m: dời vùng
+    assert uss.sync(NOW)["updated"] == 1
+
+    mon.open.add((fid, "BOUNDARY"))
+    uss.sync(NOW)
+    assert uss.for_flight(fid)[0]["dss_state"] == "Contingent"
+    mon.open.clear()
+    mon.live[fid]["conformance"] = "conforming"
+    uss.sync(NOW)
+    [oi] = uss.for_flight(fid)
+    assert oi["dss_state"] == "Activated" and oi["off_nominal_volumes"] == []
+    assert uss.telemetry(uuid.UUID(oi["id"]))[0] == "nominal"
+
+
+@pytest.fixture
+def uss_api(app, uss, monkeypatch, tmp_path):
+    """Bật API USS trên app dùng chung, với khoá công khai thử cho token hệ sinh thái."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    from b1.uss.auth import EcosystemVerifier
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = tmp_path / "eco.pem"
+    pem.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+    s = app.state.settings.model_copy(update={"uss_enabled": True, "uss_public_key_file": str(pem),
+                                              "uss_base_url": "http://b1.test"})
+    monkeypatch.setattr(app.state, "settings", s)
+    monkeypatch.setattr(app.state, "uss_verifier", EcosystemVerifier(s))
+    monkeypatch.setattr(app.state, "uss", uss)
+
+    def tok(scope="utm.strategic_coordination", aud="b1.test", sub="uss2"):
+        import time
+
+        import jwt
+        now = int(time.time())
+        return {"Authorization": "Bearer " + jwt.encode({"sub": sub, "aud": aud, "scope": scope, "iss": "eco", "iat": now,
+                                                         "exp": now + 300}, key, algorithm="RS256")}
+    return tok
+
+
+def test_uss_api_auth_and_details(client, uss, uss_api):
+    fid = _flight(uss.operations)
+    uss.sync(NOW)
+    oid = uss.for_flight(fid)[0]["id"]
+    assert client.get(f"/uss/v1/operational_intents/{oid}").status_code == 401
+    assert client.get(f"/uss/v1/operational_intents/{oid}", headers=uss_api(aud="other")).status_code == 401
+    assert client.get(f"/uss/v1/operational_intents/{oid}", headers=uss_api(scope="utm.constraint_processing")).status_code == 403
+    r = client.get(f"/uss/v1/operational_intents/{oid}", headers=uss_api())
+    assert r.status_code == 200
+    ref = r.json()["operational_intent"]["reference"]
+    assert ref["id"] == oid and ref["state"] == "Accepted" and ref["ovn"]
+    assert client.get(f"/uss/v1/operational_intents/{uuid.uuid4()}", headers=uss_api()).status_code == 404
+    # telemetry cần phạm vi giám sát tuân thủ; ý định đang theo kế hoạch thì 409
+    assert client.get(f"/uss/v1/operational_intents/{oid}/telemetry", headers=uss_api()).status_code == 403
+    assert client.get(f"/uss/v1/operational_intents/{oid}/telemetry",
+                      headers=uss_api(scope="utm.conformance_monitoring_sa")).status_code == 409
+
+
+def test_uss_api_notifications_and_reports(client, app, uss_api):
+    from b1.uss.models import ForeignIntent
+
+    oid = f"api-{uuid.uuid4().hex[:8]}"
+    body = {"operational_intent_id": oid, "subscriptions": [{"subscription_id": "s", "notification_index": 1}],
+            "operational_intent": {"reference": {"id": oid, "ovn": "o1", "version": 1, "state": "Accepted", "manager": "uss2",
+                                                 "uss_base_url": "http://uss2.test"},
+                                   "details": {"volumes": [_vol(SQ_A)], "priority": 0}}}
+    assert client.post("/uss/v1/operational_intents", json=body, headers=uss_api()).status_code == 204
+    with app.state.sessionmaker() as s:
+        assert s.get(ForeignIntent, oid).ovn == "o1"
+    bad = {**body, "operational_intent": {"reference": {"id": oid}}}
+    assert client.post("/uss/v1/operational_intents", json=bad, headers=uss_api()).status_code == 400
+    r = client.post("/uss/v1/reports", json={"exchange": {"url": "x"}}, headers=uss_api())
+    assert r.status_code == 201 and r.json()["report_id"]
+
+
+def test_uss_api_off_by_default(client, make_token):
+    r = client.get(f"/uss/v1/operational_intents/{uuid.uuid4()}", headers={"Authorization": f"Bearer {make_token('x')}"})
+    assert r.status_code == 401 and "chưa bật" in r.json()["detail"]
+
+
+def test_posture_flags_uss_dummy_auth():
+    from b1.config import Settings
+    from b1.security.posture import check
+
+    ids = {f.id for f in check(Settings(database_url="postgresql://x/x", uss_enabled=True, uss_auth_kind="dummy"))}
+    assert {"uss.dummy_auth", "uss.verify", "uss.dss_url.tls"} <= ids
 
 
 @pytest.mark.skipif(not os.environ.get("B1_TEST_DSS_URL"), reason="cần DSS InterUSS cục bộ (B1_TEST_DSS_URL)")

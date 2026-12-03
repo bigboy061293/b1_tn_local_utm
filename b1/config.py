@@ -155,5 +155,11 @@ class Settings(BaseSettings):
     uss_priority: int = 0
     uss_sync_s: float = 5.0
     uss_horizon_h: float = 72.0            # chỉ gửi chuyến bắt đầu trong khoảng này
+    uss_off_nominal_radius_m: float = 300.0  # vùng ngoài kế hoạch quanh tàu bay khi Nonconforming, Contingent
+    # Kiểm token USS khác gọi API USS của B1 (khoá công khai của máy chủ cấp quyền hệ sinh thái UTM)
+    uss_jwks_url: str | None = None
+    uss_public_key_file: str | None = None
+    uss_token_issuer: str | None = None    # None: không kiểm iss
+    uss_audiences: list[str] | None = None  # mặc định: tên máy trong uss_base_url
     # Chạy vòng kiểm định kỳ trong tiến trình API (tắt khi chạy tiến trình giám sát riêng).
     monitor_background: bool = True
