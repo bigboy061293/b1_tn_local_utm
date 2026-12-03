@@ -14,6 +14,9 @@ Bộ công cụ gồm:
 - **`tools/field_rehearsal.py`**: diễn tập toàn bộ trên bản sao số trước khi ra trạm (kết quả ở
   `docs/acceptance/step7-field-rehearsal.md`).
 
+Kết quả dự kiến từng phép thử (ước tính, chưa phải số đo) ở `docs/acceptance/step7-field-estimate.md`. Tệp đó sẽ được
+bổ sung số đo thật sau khi chạy tại trạm.
+
 ## 1. Chuẩn bị
 
 **Người:**
