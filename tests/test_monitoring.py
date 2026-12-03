@@ -173,3 +173,16 @@ def test_geometry_against_geodesic():
         for off in (-3000, -750, 500, 760, 2900):
             p = corridor_point(km, off)
             assert abs(poly.project(p)[0] - g.inv(p[0], p[1], foot[0], foot[1])[2]) < 0.1, (km, off)
+
+
+def test_live_stream_tick_keeps_rate():
+    """Luồng trực tiếp giữ đúng 5 Hz dù mỗi vòng lặp chậm 0,1 s (F-05 ≥5 Hz)."""
+    from b1.monitoring.api import next_tick
+    due, now, sent = 0.0, 1000.0, 0
+    while now < 1060.0:
+        if now >= due:
+            due = next_tick(due, now, 0.2)
+            sent += 1
+        now += 0.1 + 0.013  # chu kỳ ngủ 0,1 s cộng thời gian dựng ảnh chụp
+    assert sent >= 299
+    assert next_tick(1000.0, 1005.0, 0.2) == 1005.2  # chậm nhiều chu kỳ: không gửi dồn
