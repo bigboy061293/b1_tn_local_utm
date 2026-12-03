@@ -126,7 +126,7 @@ class Settings(BaseSettings):
     backup_files_max_age_s: float = 900.0    # kho gói hồ sơ ≤15 phút
     backup_check_every_s: float = 60.0
     # ---------- Bước 6: hồ sơ chuyến bay, phát lại, báo cáo ----------
-    # Kho gói hồ sơ (ghi một lần). "file" là thư mục cục bộ; thay bằng kho đối tượng khi chốt hạ tầng lưu trữ (D2, AT-13).
+    # Kho gói hồ sơ (ghi một lần): "file" thư mục cục bộ, "pg" bảng chỉ ghi thêm trong CSDL; kho đối tượng khi chốt D2 (AT-13).
     records_store: str = "file"
     records_dir: str = ".dev/records"
     # Tự lập gói hồ sơ khi chuyến đã hạ cánh và không có mẫu mới trong chừng này giây (để kịp nhận mẫu gửi bù).

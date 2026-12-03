@@ -108,7 +108,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
                                        app.state.notify)
     app.state.incidents = IncidentService(app.state.sessionmaker, settings, app.state.control, app.state.commands,
                                           app.state.monitor, app.state.operations, app.state.signer, app.state.audit)
-    app.state.records = RecordService(app.state.sessionmaker, settings, record_storage.make(settings.records_store, settings.records_dir),
+    app.state.records = RecordService(app.state.sessionmaker, settings, record_storage.make(settings.records_store, settings.records_dir, engine),
                                       app.state.signer, app.state.audit, operations=app.state.operations,
                                       telemetry=app.state.telemetry, monitor=app.state.monitor, commands=app.state.commands,
                                       control=app.state.control, incidents=app.state.incidents,
