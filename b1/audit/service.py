@@ -90,6 +90,21 @@ class AuditService:
                     prev = r.hash
                 after = rows[-1].seq
 
+    def anchor(self) -> dict:
+        """Mã băm đầu chuỗi hiện tại để công bố ra ngoài B1 (in vào báo cáo tháng, gửi cơ quan quản lý). Kẻ có quyền chủ sở hữu
+        CSDL có thể ghi lại toàn bộ chuỗi cho khớp; mốc đã công bố thì không đổi được, nên `check_anchor` vẫn phát hiện."""
+        with self.sm() as s:
+            r = s.execute(select(AuditLog.seq, AuditLog.hash, AuditLog.at).order_by(AuditLog.seq.desc()).limit(1)).first()
+        return {"seq": 0, "hash": GENESIS, "at": None} if r is None else {"seq": r.seq, "hash": r.hash, "at": _iso(r.at)}
+
+    def check_anchor(self, seq: int, hash_: str) -> dict:
+        """Chuỗi còn nguyên và bản ghi `seq` vẫn mang đúng mã băm đã công bố."""
+        v = self.verify_chain()
+        with self.sm() as s:
+            cur = s.scalar(select(AuditLog.hash).where(AuditLog.seq == seq))
+        ok = v["ok"] and cur == hash_
+        return {**v, "ok": ok, "anchor": {"seq": seq, "hash": hash_, "found": cur, "match": cur == hash_}}
+
     def stats(self) -> dict:
         """Số bản ghi và bản ghi cũ nhất (danh mục dữ liệu, thời hạn lưu F-11, F-12)."""
         with self.sm() as s:

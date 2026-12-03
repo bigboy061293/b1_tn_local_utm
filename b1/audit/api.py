@@ -18,5 +18,15 @@ def list_audit(request: Request, after_seq: int = 0, limit: int = 100, action: s
 
 
 @router.get("/verify")
-def verify(request: Request, p: Principal = Depends(require(Perm.AUDIT_READ))) -> dict:
+def verify(request: Request, anchor_seq: int | None = None, anchor_hash: str | None = None,
+           p: Principal = Depends(require(Perm.AUDIT_READ))) -> dict:
+    """Kiểm chuỗi mã băm; kèm `anchor_seq`, `anchor_hash` đã công bố thì kiểm thêm mốc đó còn nguyên."""
+    if anchor_seq is not None and anchor_hash:
+        return request.app.state.audit.check_anchor(anchor_seq, anchor_hash)
     return request.app.state.audit.verify_chain()
+
+
+@router.get("/anchor")
+def anchor(request: Request, p: Principal = Depends(require(Perm.AUDIT_READ))) -> dict:
+    """Mã băm đầu chuỗi để công bố ra ngoài B1 (báo cáo tháng, gửi cơ quan quản lý)."""
+    return request.app.state.audit.anchor()

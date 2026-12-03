@@ -68,6 +68,12 @@ def snapshot(request: Request) -> dict:
             "locked_blocks": deg.locked_blocks(stations) if deg is not None else {}}
 
 
+def next_tick(due: float, now: float, period: float) -> float:
+    """Lần gửi kế tiếp theo nhịp cố định: cộng dồn chu kỳ thay vì tính từ lúc gửi, để độ trễ vòng lặp không làm tụt dưới
+    tần số đặt (bước 4 đo 4,68 Hz khi đặt 5 Hz). Chậm quá một chu kỳ thì đặt lại từ bây giờ, không gửi dồn."""
+    return due + period if now - due < period else now + period
+
+
 @router.get("/live/stream")
 async def live_stream(request: Request, after: int | None = None, hz: float = Query(5.0, ge=0.5, le=10),
                       p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))):
@@ -85,7 +91,7 @@ async def live_stream(request: Request, after: int | None = None, hz: float = Qu
                 yield f"id: {seq}\nevent: alert\ndata: {json.dumps(e, ensure_ascii=False, default=str)}\n\n"
             now = time.monotonic()
             if now >= next_snap:
-                next_snap = now + 1.0 / hz
+                next_snap = next_tick(next_snap, now, 1.0 / hz)
                 snap = await asyncio.to_thread(snapshot, request)
                 yield f"event: live\ndata: {json.dumps(snap, ensure_ascii=False, default=str)}\n\n"
             await asyncio.sleep(poll)

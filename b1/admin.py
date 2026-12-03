@@ -32,9 +32,14 @@ def main() -> int:
     b.add_argument("--issuer", required=True)
     b.add_argument("--subject", required=True)
     b.add_argument("--name", required=True)
-    sub.add_parser("verify-audit")
+    va = sub.add_parser("verify-audit")
+    va.add_argument("--anchor", help="SEQ:HASH đã công bố trước đó (python -m b1.admin audit-anchor)")
+    sub.add_parser("audit-anchor")
+    ds = sub.add_parser("db-setup", help="chạy bằng tài khoản chủ sở hữu CSDL: tạo lược đồ, cấp quyền cho tài khoản ứng dụng")
+    ds.add_argument("--app-role", required=True)
     sc = sub.add_parser("security-check")
     sc.add_argument("--json", action="store_true")
+    sc.add_argument("--no-db", action="store_true", help="chỉ kiểm cấu hình, không kết nối CSDL")
     t = sub.add_parser("twin-flight")
     t.add_argument("--uas-id", required=True)
     t.add_argument("--customer-id")
@@ -46,7 +51,12 @@ def main() -> int:
     if a.cmd == "security-check":
         from b1.security.posture import as_dicts, check
 
-        found = check(Settings())
+        settings = Settings()
+        found = check(settings)
+        if not a.no_db:
+            from b1.security.posture import check_db
+
+            found += check_db(make_engine(settings.database_url))
         if a.json:
             print(json.dumps(as_dicts(found), ensure_ascii=False, indent=2))
         else:
@@ -54,8 +64,18 @@ def main() -> int:
                 print(f"{'NGHIÊM TRỌNG' if f.level == 'critical' else 'cảnh báo':12} [{f.id}] {f.message}")
             print(f"{sum(f.level == 'critical' for f in found)} mục nghiêm trọng, {sum(f.level == 'warn' for f in found)} cảnh báo")
         return 1 if any(f.level == "critical" for f in found) else 0
-    engine = make_engine(Settings().database_url)
-    init_db(engine)
+    settings = Settings()
+    engine = make_engine(settings.database_url)
+    if a.cmd == "db-setup":
+        from b1.db import grant_app_role
+
+        init_db(engine)
+        for st in grant_app_role(engine, a.app_role):
+            print(st)
+        print(f"xong: {a.app_role} đọc ghi dữ liệu, không sửa xoá được nhật ký truy vết; chạy lại sau mỗi lần nâng cấp lược đồ")
+        return 0
+    if settings.db_manage_schema:
+        init_db(engine)
     sm = make_sessionmaker(engine)
     audit = AuditService(sm)
     if a.cmd == "twin-flight":
@@ -73,8 +93,15 @@ def main() -> int:
                      detail={"uas_id": a.uas_id, "blocks": a.block, "starts_at": st.isoformat(), "queue_no": qn})
         print(fid)
         return 0
+    if a.cmd == "audit-anchor":
+        print(json.dumps(audit.anchor(), ensure_ascii=False))
+        return 0
     if a.cmd == "verify-audit":
-        r = audit.verify_chain()
+        if a.anchor:
+            seq, _, h = a.anchor.partition(":")
+            r = audit.check_anchor(int(seq), h)
+        else:
+            r = audit.verify_chain()
         print(json.dumps(r, ensure_ascii=False))
         return 0 if r["ok"] else 1
     with sm() as s:
