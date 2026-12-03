@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+from collections import deque
 import threading
 import time
 import uuid
@@ -48,6 +49,7 @@ BLOCKING_STATES = ("Accepted", "Activated", "Nonconforming", "Contingent")
 OFF_NOMINAL = ("Nonconforming", "Contingent")
 CONTINGENT_ALERTS = ("BOUNDARY", "C2_LINK")
 CONFLICT_PREFIX = "xung đột chiến lược"
+DOWN_LOW, DOWN_HIGH = -(10 ** 9), 10 ** 9   # ưu tiên gán cho ý định của USS đang Down (SCD0005)
 
 
 class UssConflict(ValueError):
@@ -55,6 +57,71 @@ class UssConflict(ValueError):
         super().__init__(CONFLICT_PREFIX + " với " + ", ".join(
             f"{o['id']} ({o.get('manager') or o.get('uss_base_url')}, ưu tiên {o['priority']}, {o['state']})" for o in others))
         self.others = others
+
+
+class UssUnverifiable(ValueError):
+    """Không lấy được chi tiết hợp lệ của một ý định khác trong vùng, nên không chứng minh được là không xung đột (SCD0035)."""
+
+
+OI_STATES = ("Accepted", "Activated", "Nonconforming", "Contingent")
+
+
+def _bad_volume(v) -> str | None:
+    if not isinstance(v, dict) or not isinstance(v.get("volume"), dict):
+        return "volume không phải đối tượng"
+    vol = v["volume"]
+    poly, circ = vol.get("outline_polygon"), vol.get("outline_circle")
+    if bool(poly) == bool(circ):
+        return "volume phải có đúng một đường bao"
+    if poly and not (isinstance(poly.get("vertices"), list) and len(poly["vertices"]) >= 3 and all(
+            isinstance(p, dict) and _num(p.get("lat")) and _num(p.get("lng")) for p in poly["vertices"])):
+        return "outline_polygon không hợp lệ"
+    if circ and not (isinstance(circ.get("center"), dict) and _num(circ["center"].get("lat")) and _num(circ["center"].get("lng"))
+                     and isinstance(circ.get("radius"), dict) and _num(circ["radius"].get("value"))):
+        return "outline_circle không hợp lệ"
+    for k in ("altitude_lower", "altitude_upper"):
+        a = vol.get(k)
+        if a is not None and not (isinstance(a, dict) and _num(a.get("value")) and a.get("reference") == "W84"):
+            return f"{k} không hợp lệ"
+    for k in ("time_start", "time_end"):
+        t = v.get(k)
+        if t is not None:
+            try:
+                dt.datetime.fromisoformat(str(t["value"]).replace("Z", "+00:00"))
+            except (KeyError, TypeError, ValueError):
+                return f"{k} không hợp lệ"
+    return None
+
+
+def _num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def invalid_operational_intent(oi, entity_id: str | None = None) -> str | None:
+    """Kiểm OperationalIntent (utm.yaml) USS khác gửi tới. Trả lý do nếu không hợp lệ."""
+    if not isinstance(oi, dict) or not isinstance(oi.get("reference"), dict) or not isinstance(oi.get("details"), dict):
+        return "thiếu reference hoặc details"
+    r, d = oi["reference"], oi["details"]
+    for k in ("id", "manager", "ovn", "uss_base_url"):
+        if not isinstance(r.get(k), str) or not r[k]:
+            return f"reference.{k} không hợp lệ"
+    if entity_id is not None and r["id"] != entity_id:
+        return "reference.id khác ý định được hỏi"
+    if r.get("state") not in OI_STATES:
+        return f"reference.state không hợp lệ: {r.get('state')!r}"
+    if not isinstance(r.get("version"), int) or isinstance(r.get("version"), bool):
+        return "reference.version không phải số nguyên"
+    p = d.get("priority", 0)
+    if not isinstance(p, int) or isinstance(p, bool):
+        return f"details.priority không phải số nguyên: {p!r}"
+    vols, offn = d.get("volumes", []), d.get("off_nominal_volumes", [])
+    if not isinstance(vols, list) or not isinstance(offn, list):
+        return "details.volumes không phải danh sách"
+    for v in vols + offn:
+        bad = _bad_volume(v)
+        if bad:
+            return "details: " + bad
+    return None
 
 
 def _t(x: dt.datetime) -> dict:
@@ -68,6 +135,8 @@ class UssService:
         self.dss = dss or DssClient(settings)
         self.lock = threading.Lock()
         self._last_tick = 0.0
+        # Thông báo xung đột cho người dùng (SCD0090, SCD0095)
+        self.user_notifications: deque[dict] = deque(maxlen=1000)
 
     # ---------- dựng ý định ----------
 
@@ -160,10 +229,25 @@ class UssService:
         base = ref.get("uss_base_url")
         if not base:
             return None
+        if base.rstrip("/") == self.s.uss_base_url.rstrip("/"):  # ý định khác của chính B1: đọc tại chỗ
+            try:
+                mine = s.get(OperationalIntent, uuid.UUID(ref["id"]))
+            except ValueError:
+                mine = None
+            if mine is None or not mine.ovn:
+                return None
+            d = self.details(mine)
+            return {"id": ref["id"], "manager": self.s.uss_client_id, "uss_base_url": base, "ovn": mine.ovn, "version": mine.version,
+                    "state": mine.dss_state, "priority": mine.priority, "volumes": d["details"]["volumes"],
+                    "off_nominal_volumes": d["details"]["off_nominal_volumes"]}
         try:
             oi = self.dss.uss_get(base, f"/uss/v1/operational_intents/{ref['id']}")["operational_intent"]
-        except Exception as e:  # noqa: BLE001  USS khác không trả lời: không có OVN, DSS sẽ từ chối và lần sau thử lại
+        except Exception as e:  # noqa: BLE001  USS khác không trả lời: không kiểm được xung đột, lần sau thử lại
             log.warning("lấy ý định %s từ %s: %s", ref.get("id"), base, e)
+            return None
+        bad = invalid_operational_intent(oi, ref["id"])
+        if bad:
+            log.warning("ý định %s từ %s không hợp lệ: %s", ref.get("id"), base, bad)
             return None
         return _foreign_out(self._store_foreign(s, oi, "fetch"))
 
@@ -183,51 +267,110 @@ class UssService:
         with self.sm() as s:
             oi = body.get("operational_intent")
             if oi:
-                if oi["reference"]["id"] != body["operational_intent_id"]:
-                    raise ValueError("operational_intent_id khác reference.id")
-                self._store_foreign(s, oi, "notify")
+                bad = invalid_operational_intent(oi, body["operational_intent_id"])
+                if bad:
+                    raise ValueError(bad)
+                row = self._store_foreign(s, oi, "notify")
+                self._conflicts_created_by(s, _foreign_out(row))
             else:
                 row = s.get(ForeignIntent, body["operational_intent_id"])
                 if row is not None:
                     row.deleted_at = dt.datetime.now(dt.timezone.utc)
             s.commit()
 
-    def conflicts(self, volumes: list[dict], others: list[dict]) -> list[dict]:
-        mine = self.s.uss_priority
-        return [o for o in others if o["state"] in BLOCKING_STATES and o["priority"] >= mine
-                and geom.any_intersect(volumes, o["volumes"] + o["off_nominal_volumes"])]
+    def notify_user(self, flight_id: uuid.UUID, kind: str, n: int, text: str) -> None:
+        self.user_notifications.append({"observed_at": dt.datetime.now(dt.timezone.utc), "flight_id": str(flight_id),
+                                        "kind": kind, "conflicts": "Single" if n == 1 else "Multiple", "text": text})
 
-    # ---------- gửi DSS ----------
+    def _conflicts_created_by(self, s: Session, other: dict) -> None:
+        """SCD0095: ý định USS khác vừa đổi giao với ý định đang có hiệu lực của B1: báo người dùng (chuyến B1: cảnh báo)."""
+        if other["state"] not in BLOCKING_STATES:
+            return
+        theirs = other["volumes"] + other["off_nominal_volumes"]
+        for oi in s.scalars(select(OperationalIntent).where(OperationalIntent.ended_at.is_(None), OperationalIntent.ovn.is_not(None))):
+            if not geom.any_intersect((oi.volumes or []) + (oi.off_nominal_volumes or []), theirs):
+                continue
+            text = f"ý định {other['id']} của {other.get('manager')} (ưu tiên {other['priority']}, {other['state']}) giao với ý định {oi.id}"
+            self.notify_user(oi.flight_id, "conflict_by_other", 1, text)
+            if oi.kind == "b1" and self.monitor is not None:
+                self.monitor.raise_condition(rules.Condition("USS_CONFLICT_BY_OTHER", "warning", "USS khác tạo xung đột với chuyến: " + text,
+                                                             subject=other["id"], data={"other": other["id"]}), oi.flight_id)
 
-    def _put(self, s: Session, oi: OperationalIntent, state: str, volumes: list[dict], off_nominal: list[dict],
-             check: bool) -> dict:
-        extents = volumes + off_nominal
-        refs = [x for x in self.dss.query_oirs(self.bounding(extents)) if x["id"] != str(oi.id)]
+    def conflicts(self, volumes: list[dict], others: list[dict], priority: int | None = None,
+                  old_volumes: list[dict] | None = None, flying: bool = False) -> list[dict]:
+        """Ý định USS khác chặn `volumes`: đang có hiệu lực, ưu tiên bằng hoặc cao hơn, giao 4 chiều. Khi sửa hoặc kích hoạt
+        ý định đã có (`old_volumes`), xung đột **cùng ưu tiên** đã có từ trước với vùng cũ không tính (chỉ không được tạo xung đột
+        mới); xung đột với ưu tiên **cao hơn** chặn (F3548 SCD0020, SCD0025), trừ khi đang bay sửa tiếp (`flying`, SCD0030)."""
+        mine = self.s.uss_priority if priority is None else priority
+        out = []
+        for o in others:
+            theirs = o["volumes"] + o["off_nominal_volumes"]
+            if o["state"] not in BLOCKING_STATES or o["priority"] < mine or not geom.any_intersect(volumes, theirs):
+                continue
+            if old_volumes and (o["priority"] == mine or flying) and geom.any_intersect(old_volumes, theirs):
+                continue
+            out.append(o)
+        return out
+
+    def survey(self, s: Session, own_id: str, extents: list[dict], need_details: bool) -> tuple[list[str], list[dict]]:
+        """Hỏi DSS các ý định khác trong vùng: trả (khoá OVN, chi tiết các ý định lấy được)."""
+        refs = [x for x in self.dss.query_oirs(self.bounding(extents)) if x["id"] != own_id]
         key, details = [], []
         for x in refs:
             visible = x.get("ovn") and x["ovn"] != OVN_HIDDEN
             if visible:
                 key.append(x["ovn"])
-            if check or not visible:
+            if need_details or not visible:
                 f = self._foreign(s, x)
-                if f is not None:
-                    details.append(f)
-                    if f["ovn"] and f["ovn"] not in key:
-                        key.append(f["ovn"])
+                if f is None and x.get("uss_availability") == "Down":
+                    # SCD0005: USS quản lý bị đánh dấu Down và không trả lời: ý định Accepted coi như ưu tiên thấp hơn mọi mức,
+                    # ý định đang bay coi như ưu tiên cao nhất, chiếm cả vùng đang xét. Không đưa OVN vào khoá.
+                    if visible:
+                        key.remove(x["ovn"])
+                    area = [self.bounding(extents)]
+                    accepted = x.get("state") == "Accepted"
+                    details.append({"id": x["id"], "manager": x.get("manager"), "uss_base_url": x.get("uss_base_url"), "ovn": None,
+                                    "version": int(x.get("version") or 0), "state": x.get("state"),
+                                    "priority": DOWN_LOW if accepted else DOWN_HIGH,
+                                    "volumes": area if x.get("state") in ("Accepted", "Activated") else [],
+                                    "off_nominal_volumes": area if x.get("state") in OFF_NOMINAL else []})
+                    continue
+                if f is None:
+                    raise UssUnverifiable(f"không lấy được chi tiết hợp lệ của ý định {x['id']} "
+                                          f"từ {x.get('uss_base_url')}: không kiểm được xung đột")
+                details.append(f)
+                if f["ovn"] and f["ovn"] not in key:
+                    key.append(f["ovn"])
+        return key, details
+
+    # ---------- gửi DSS ----------
+
+    def _put(self, s: Session, oi: OperationalIntent, state: str, volumes: list[dict], off_nominal: list[dict],
+             check: bool, old_volumes: list[dict] | None = None) -> dict:
+        extents = volumes + off_nominal
+        key, details = self.survey(s, str(oi.id), extents, check)
         if check and state not in OFF_NOMINAL:
-            hit = self.conflicts(volumes, details)
+            # Ý định đang bay (Activated) được sửa dù còn xung đột có từ trước với ưu tiên cao hơn (SCD0030), để giảm xung đột
+            hit = self.conflicts(volumes, details, oi.priority, old_volumes,
+                                 flying=oi.dss_state == "Activated" and state == "Activated")
             if hit:
                 raise UssConflict(hit)
+        # SCD0090: ý định được đi tiếp dù vẫn giao với ý định khác (ưu tiên thấp hơn, xung đột có từ trước): báo người dùng
+        allowed = [o for o in details if o["state"] in BLOCKING_STATES and geom.any_intersect(extents, o["volumes"] + o["off_nominal_volumes"])]
         params = {"extents": extents, "key": key, "state": state, "uss_base_url": self.s.uss_base_url}
         if oi.subscription_id:
             params["subscription_id"] = oi.subscription_id
         else:
             params["new_subscription"] = {"uss_base_url": self.s.uss_base_url, "notify_for_constraints": False}
-        res = self.dss.put_oir(str(oi.id), params, oi.ovn)
+        res = self.dss.put_oir(str(oi.id), params, oi.ovn, cmsa=state in OFF_NOMINAL or oi.dss_state in OFF_NOMINAL)
         ref = res["operational_intent_reference"]
         oi.ovn, oi.version, oi.dss_state, oi.state = ref["ovn"], int(ref.get("version", 0)), ref["state"], state
         oi.volumes, oi.off_nominal_volumes = volumes, off_nominal
         oi.subscription_id = ref.get("subscription_id") or oi.subscription_id
+        oi.uss_availability = ref.get("uss_availability") or "Unknown"
+        if allowed:
+            self.notify_user(oi.flight_id, "conflict_by_self", len(allowed),
+                             f"ý định {oi.id} ({state}) giao với " + ", ".join(o["id"] for o in allowed))
         self._notify(oi, res.get("subscribers", []))
         return ref
 
@@ -248,7 +391,7 @@ class UssService:
     def details(self, oi: OperationalIntent) -> dict:
         """OperationalIntent (reference + details) theo utm.yaml, cho USS khác đọc hoặc nhận thông báo."""
         allv = (oi.volumes or []) + (oi.off_nominal_volumes or [])
-        return {"reference": {"id": str(oi.id), "manager": self.s.uss_client_id, "uss_availability": "Normal",
+        return {"reference": {"id": str(oi.id), "manager": self.s.uss_client_id, "uss_availability": oi.uss_availability or "Unknown",
                               "version": oi.version, "state": oi.dss_state or oi.state, "ovn": oi.ovn,
                               "time_start": min((v["time_start"] for v in allv), key=lambda t: t["value"]),
                               "time_end": max((v["time_end"] for v in allv), key=lambda t: t["value"]),
@@ -285,7 +428,8 @@ class UssService:
                    if f["starts_at"] and f["ends_at"] and f["block_ids"] and f["ends_at"] > now and f["starts_at"] < horizon}
         done = {"created": 0, "updated": 0, "ended": 0, "errors": 0, "conflicts": 0}
         with self.lock, self.sm() as s:
-            live = {o.flight_id: o for o in s.scalars(select(OperationalIntent).where(OperationalIntent.ended_at.is_(None)))}
+            live = {o.flight_id: o for o in s.scalars(select(OperationalIntent).where(OperationalIntent.ended_at.is_(None),
+                                                                                      OperationalIntent.kind == "b1"))}
             for fid, f in flights.items():
                 oi = live.get(fid)
                 try:
@@ -298,7 +442,7 @@ class UssService:
                         s.add(oi)
                     new = oi.ovn is None
                     if new or oi.dss_state != want or oi.volumes != vols or cur != offn:
-                        self._put(s, oi, want, vols, offn, check=new or oi.volumes != vols)
+                        self._put(s, oi, want, vols, offn, check=True, old_volumes=None if new else oi.volumes)
                         done["created" if new else "updated"] += 1
                         self.audit.record(SYSTEM, "uss.operational_intent." + ("create" if new else "update"), target_type="flight",
                                           target_id=fid, detail={"id": str(oi.id), "state": oi.dss_state, "ovn": oi.ovn})

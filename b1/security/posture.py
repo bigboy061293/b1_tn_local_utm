@@ -108,6 +108,8 @@ def check(s: Settings) -> list[Finding]:
                           ("uss_jwks_url", s.uss_jwks_url)):
             if url and urllib.parse.urlparse(url).scheme != "https":
                 add(f"uss.{name}.tls", "critical", f"{name} không dùng HTTPS: {url}")
+    if s.uss_test_interface:
+        add("uss.test_interface", "critical", "giao diện kiểm thử InterUSS đang bật (B1_USS_TEST_INTERFACE): chỉ dùng trong môi trường thử")
     if os.environ.get("B1_ALLOW_TWIN_TOOLS") == "1":
         add("twin.tools", "critical", "B1_ALLOW_TWIN_TOOLS=1: công cụ bản sao số đang bật")
     return out

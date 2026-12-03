@@ -18,6 +18,7 @@ class OperationalIntent(Base):
     __table_args__ = {"schema": "uss"}
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     flight_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    kind: Mapped[str] = mapped_column(String(8), default="b1", server_default="b1")  # b1 | test (giao diện kiểm thử InterUSS)
     state: Mapped[str] = mapped_column(String(14))             # Accepted | Activated | Nonconforming | Contingent | Ended
     dss_state: Mapped[str | None] = mapped_column(String(14))
     ovn: Mapped[str | None] = mapped_column(String(200))
@@ -26,6 +27,7 @@ class OperationalIntent(Base):
     volumes: Mapped[list] = mapped_column(JSONB)                # Volume4D[] theo utm.yaml
     off_nominal_volumes: Mapped[list] = mapped_column(JSONB, default=list)  # khi Nonconforming, Contingent
     subscription_id: Mapped[str | None] = mapped_column(String(64))
+    uss_availability: Mapped[str | None] = mapped_column(String(12))   # theo DSS (Unknown | Normal | Down)
     flight_version: Mapped[int] = mapped_column(Integer, default=0)   # phiên bản chuyến đã dùng để dựng volumes
     last_error: Mapped[str | None] = mapped_column(Text)
     attempts: Mapped[int] = mapped_column(Integer, default=0)

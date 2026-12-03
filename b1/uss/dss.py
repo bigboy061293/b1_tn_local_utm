@@ -17,6 +17,7 @@ import urllib.parse
 import httpx
 
 SCOPE_SC = "utm.strategic_coordination"
+SCOPE_CMSA = "utm.conformance_monitoring_sa"
 
 
 class DssError(Exception):
@@ -64,8 +65,8 @@ class DssClient:
         self.c = client or httpx.Client(timeout=10)
         self.tokens = TokenProvider(settings, self.c)
 
-    def _req(self, method: str, path: str, json: dict | None = None) -> dict:
-        tok = self.tokens.token(SCOPE_SC, self.s.dss_audience or audience_of(self.base))
+    def _req(self, method: str, path: str, json: dict | None = None, scope: str = SCOPE_SC) -> dict:
+        tok = self.tokens.token(scope, self.s.dss_audience or audience_of(self.base))
         r = self.c.request(method, self.base + path, json=json, headers={"Authorization": f"Bearer {tok}"})
         try:
             body = r.json()
@@ -77,9 +78,10 @@ class DssClient:
 
     # ---- ý định bay ----
 
-    def put_oir(self, entity_id: str, params: dict, ovn: str | None = None) -> dict:
+    def put_oir(self, entity_id: str, params: dict, ovn: str | None = None, cmsa: bool = False) -> dict:
+        """`cmsa`: chuyển sang hoặc ra khỏi Nonconforming/Contingent cần thêm phạm vi giám sát tuân thủ (F3548 SCD0100)."""
         path = f"/dss/v1/operational_intent_references/{entity_id}" + (f"/{ovn}" if ovn else "")
-        return self._req("PUT", path, params)
+        return self._req("PUT", path, params, f"{SCOPE_SC} {SCOPE_CMSA}" if cmsa else SCOPE_SC)
 
     def delete_oir(self, entity_id: str, ovn: str) -> dict:
         return self._req("DELETE", f"/dss/v1/operational_intent_references/{entity_id}/{ovn}")

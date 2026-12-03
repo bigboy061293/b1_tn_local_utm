@@ -161,5 +161,6 @@ class Settings(BaseSettings):
     uss_public_key_file: str | None = None
     uss_token_issuer: str | None = None    # None: không kiểm iss
     uss_audiences: list[str] | None = None  # mặc định: tên máy trong uss_base_url
+    uss_test_interface: bool = False       # giao diện kiểm thử InterUSS flight_planning/v1 (chỉ môi trường thử)
     # Chạy vòng kiểm định kỳ trong tiến trình API (tắt khi chạy tiến trình giám sát riêng).
     monitor_background: bool = True

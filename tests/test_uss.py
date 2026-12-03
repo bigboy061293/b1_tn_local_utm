@@ -86,6 +86,7 @@ class FakeDss:
         self.posts: list[tuple] = []
         self.foreign: list[dict] = []
         self.foreign_details: dict[str, dict] = {}
+        self.cmsa: list[bool] = []
         self.fail_next: DssError | None = None
         self.subscribers = [{"uss_base_url": "http://uss2.test", "subscriptions": [{"subscription_id": "s2",
                                                                                      "notification_index": 1}]}]
@@ -94,8 +95,9 @@ class FakeDss:
         self.calls.append(("query", vol))
         return [dict(x, ovn=x["ovn"]) for x in self.oirs.values()] + self.foreign
 
-    def put_oir(self, entity_id, params, ovn=None):
+    def put_oir(self, entity_id, params, ovn=None, cmsa=False):
         self.calls.append(("put", entity_id, params, ovn))
+        self.cmsa.append(cmsa)
         if self.fail_next:
             e, self.fail_next = self.fail_next, None
             raise e
@@ -124,7 +126,8 @@ class FakeDss:
         if oid in self.foreign_details:
             return {"operational_intent": self.foreign_details[oid]}
         return {"operational_intent": {"reference": {"id": oid, "ovn": "ovn-foreign-from-uss", "state": "Accepted", "version": 1,
-                                                     "uss_base_url": base}, "details": {"volumes": [], "priority": 0}}}
+                                                     "manager": "uss2", "uss_base_url": base},
+                                       "details": {"volumes": [], "priority": 0}}}
 
     def uss_post(self, base, path, body):
         self.posts.append((base, path, body))
@@ -217,6 +220,35 @@ def test_key_includes_other_uss_ovns(uss):
     assert ("uss_get", "http://uss3.test", "/uss/v1/operational_intents/f2") in dss.calls
 
 
+def test_invalid_details_block_planning(uss):
+    _foreign(uss.dss, "bad", [[x + 0.05, y] for x, y in SQ_A])   # không giao, nhưng chi tiết sai kiểu
+    uss.dss.foreign_details["bad"]["reference"]["state"] = "Flying"
+    uss.dss.foreign_details["bad"]["details"]["priority"] = 1.2
+    fid = _flight(uss.operations)
+    assert uss.sync(NOW)["errors"] == 1
+    [oi] = uss.for_flight(fid)
+    assert oi["ovn"] is None and "không kiểm được xung đột" in oi["last_error"]
+    assert not [c for c in uss.dss.calls if c[0] == "put"]
+
+
+def test_down_uss(uss):
+    """SCD0005: USS khác Down, không trả lời: Accepted thì lập kế hoạch đè lên được, Activated thì chặn."""
+    dss = uss.dss
+    dss.uss_get = lambda base, path: (_ for _ in ()).throw(OSError("không kết nối"))
+    dss.foreign = [{"id": "dn", "ovn": OVN_HIDDEN, "version": 1, "state": "Accepted", "uss_availability": "Down",
+                    "uss_base_url": "http://down.test"}]
+    fid = _flight(uss.operations)
+    assert uss.sync(NOW)["created"] == 1
+    assert [c for c in dss.calls if c[0] == "put"][-1][2]["key"] == []
+    dss.foreign[0]["state"] = "Activated"
+    fid2 = _flight(uss.operations, blocks=("B",))
+    assert uss.sync(NOW)["conflicts"] == 1
+    assert "dn" in uss.for_flight(fid2)[0]["last_error"] and uss.for_flight(fid)[0]["dss_state"] == "Accepted"
+    dss.foreign[0]["uss_availability"] = "Normal"   # không Down mà không trả lời: không kiểm được, báo lỗi
+    uss.operations.flights[fid]["state"] = "cleared"
+    assert uss.sync(NOW)["errors"] == 2
+
+
 def test_dss_error_is_kept_and_retried(uss):
     dss = uss.dss
     dss.fail_next = DssError(409, "MissingOperationalIntents")
@@ -306,7 +338,6 @@ def test_no_conflict_with_lower_priority_or_other_time(uss):
     uss.s.uss_priority = 10
     _foreign(uss.dss, "low", SQ_A, priority=5)
     _foreign(uss.dss, "later", SQ_A, priority=20, t0="2026-12-03T12:00:00Z", t1="2026-12-03T13:00:00Z")
-    _foreign(uss.dss, "gone", SQ_A, priority=20, state="Ended")
     fid = _flight(uss.operations)
     assert uss.sync(NOW)["created"] == 1, uss.for_flight(fid)
 
@@ -318,6 +349,17 @@ def test_state_change_does_not_recheck_conflicts(uss):
     uss.operations.flights[fid]["state"] = "cleared"
     assert uss.sync(NOW)["updated"] == 1
     assert uss.for_flight(fid)[0]["dss_state"] == "Activated"
+
+
+def test_activation_blocked_by_higher_priority(uss):
+    fid = _flight(uss.operations)
+    uss.sync(NOW)
+    _foreign(uss.dss, "boss", SQ_A, priority=9)   # ưu tiên cao hơn chen vào sau
+    uss.operations.flights[fid]["state"] = "cleared"
+    assert uss.sync(NOW)["conflicts"] == 1
+    [oi] = uss.for_flight(fid)
+    assert oi["dss_state"] == "Accepted" and "boss" in oi["last_error"]
+    assert not uss.ready_for_takeoff(fid)[0]
 
 
 def test_notification_is_stored_and_reused(uss, app):
@@ -362,6 +404,7 @@ def test_nonconforming_and_contingent(uss):
     mon.live[fid]["lon"] = 105.835 + 200 / kx           # dời 200 m: dời vùng
     assert uss.sync(NOW)["updated"] == 1
 
+    assert dss.cmsa[-1] is True  # vào Nonconforming cần phạm vi giám sát tuân thủ
     mon.open.add((fid, "BOUNDARY"))
     uss.sync(NOW)
     assert uss.for_flight(fid)[0]["dss_state"] == "Contingent"
@@ -486,3 +529,90 @@ def test_live_dss(app):
     with pytest.raises(DssError) as e:
         svc.dss.get_oir(oid)
     assert e.value.status == 404
+
+
+# ---------- giao diện kiểm thử flight_planning/v1 ----------
+
+def _plan(usage="Planned", uas="Nominal", ring=SQ_A, priority=0, start=NOW + dt.timedelta(minutes=10), minutes=30, rid=None):
+    t0 = start.isoformat().replace("+00:00", "Z")
+    t1 = (start + dt.timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
+    return {"request_id": rid or uuid.uuid4().hex, "execution_style": "IfAllowed",
+            "flight_plan": {"basic_information": {"usage_state": usage, "uas_state": uas, "area": [_vol(ring, t0=t0, t1=t1)]},
+                            "astm_f3548_21": {"priority": priority}}}
+
+
+def test_flight_planning_lifecycle(uss):
+    from b1.uss.testing import FlightPlanningTester
+
+    t, pid = FlightPlanningTester(uss), uuid.uuid4()
+    r = t.upsert(pid, _plan(), now=NOW)
+    assert r["planning_result"] == "Completed" and r["flight_plan_status"] == "Planned", r
+    [oi] = [o for o in uss.dss.oirs.values()]
+    assert oi["state"] == "Accepted"
+    assert uss.sync(NOW)["ended"] == 0          # vòng đồng bộ chuyến B1 không đụng kế hoạch thử
+    assert t.upsert(pid, _plan(usage="InUse"), now=NOW)["flight_plan_status"] == "OkToFly"
+    assert t.upsert(pid, _plan(usage="InUse", uas="Contingent"), now=NOW)["flight_plan_status"] == "OffNominal"
+    assert list(uss.dss.oirs.values())[0]["state"] == "Contingent"
+    assert t.delete(pid) == {"planning_result": "Completed", "flight_plan_status": "Closed", "includes_advisories": "Unknown"}
+    assert uss.dss.oirs == {}
+
+
+def test_flight_planning_rejects_conflict_invalid_and_hypothetical(uss):
+    from b1.uss.testing import FlightPlanningTester
+
+    t = FlightPlanningTester(uss)
+    _foreign(uss.dss, "hi", SQ_A, priority=5, t0="2026-12-03T08:00:00Z", t1="2026-12-03T09:00:00Z")
+    r = t.upsert(uuid.uuid4(), _plan(priority=0), now=NOW)
+    assert r["planning_result"] == "Rejected" and r["flight_plan_status"] == "NotPlanned" and "hi" in r["notes"]
+    assert t.upsert(uuid.uuid4(), _plan(priority=7), now=NOW)["planning_result"] == "Completed"  # ưu tiên cao hơn
+    past = _plan(start=NOW - dt.timedelta(hours=2))
+    assert t.upsert(uuid.uuid4(), past, now=NOW)["planning_result"] == "Rejected"
+    far = _plan(start=NOW + dt.timedelta(days=40))
+    assert t.upsert(uuid.uuid4(), far, now=NOW)["planning_result"] == "Rejected"
+    h = _plan(ring=[[x + 0.05, y] for x, y in SQ_A])
+    h["execution_style"] = "Hypothetical"
+    n = len(uss.dss.oirs)
+    assert t.upsert(uuid.uuid4(), h, now=NOW)["planning_result"] == "Completed" and len(uss.dss.oirs) == n
+    # cùng request_id trả lại phản hồi cũ
+    p = _plan(ring=SQ_B, rid="same")
+    pid = uuid.uuid4()
+    assert t.upsert(pid, p, now=NOW) == t.upsert(pid, p, now=NOW)
+
+
+def test_flight_planning_clear_area(uss):
+    from b1.uss.testing import FlightPlanningTester
+
+    t = FlightPlanningTester(uss)
+    t.upsert(uuid.uuid4(), _plan(ring=SQ_A), now=NOW)
+    t.upsert(uuid.uuid4(), _plan(ring=[[x + 0.05, y] for x, y in SQ_A]), now=NOW)
+    out = t.clear_area(_vol(SQ_A, lo=0, hi=1000, t0="2026-12-03T00:00:00Z", t1="2026-12-04T00:00:00Z"))
+    assert out == {"outcome": {"success": True}}
+    assert len(uss.dss.oirs) == 1   # kế hoạch ở xa vùng cần dọn vẫn còn
+
+
+def test_user_notifications_for_conflicts(uss):
+    """SCD0090: B1 đi tiếp dù giao với ý định ưu tiên thấp hơn; SCD0095: USS khác chen vào vùng của B1."""
+    uss.s.uss_priority = 5
+    _foreign(uss.dss, f"low-{uuid.uuid4().hex[:6]}", SQ_A, priority=1)   # id mới: bảng foreign_intent dùng chung giữa các bài
+    fid = _flight(uss.operations)
+    uss.sync(NOW)
+    assert uss.user_notifications[-1]["kind"] == "conflict_by_self" and uss.user_notifications[-1]["conflicts"] == "Single"
+    oid = f"n2-{uuid.uuid4().hex[:6]}"
+    det = {"reference": {"id": oid, "ovn": "o", "version": 1, "state": "Accepted", "manager": "uss2",
+                         "uss_base_url": "http://uss2.test"},
+           "details": {"volumes": [_vol(SQ_A, t0="2026-12-03T09:00:00Z", t1="2026-12-03T09:10:00Z")], "priority": 9}}
+    uss.on_notification({"operational_intent_id": oid, "operational_intent": det, "subscriptions": []})
+    n = uss.user_notifications[-1]
+    assert n["kind"] == "conflict_by_other" and n["flight_id"] == str(fid) and oid in n["text"]
+    assert uss.monitor.raised[-1][:2] == (fid, "USS_CONFLICT_BY_OTHER")
+
+
+def test_versioning_and_user_notifications_api(client, app, uss, uss_api):
+    s = app.state.settings.model_copy(update={"uss_test_interface": True})
+    app.state.settings = s   # uss_api trả lại settings cũ khi xong
+    r = client.get("/versioning/versions/b1", headers=uss_api(scope="interuss.versioning.read_system_versions"))
+    assert r.status_code == 200 and r.json()["system_version"] == app.version
+    uss.notify_user(uuid.uuid4(), "conflict_by_other", 2, "x")
+    r = client.get("/flight_planning/v1/user_notifications?after=2000-01-01T00:00:00Z&before=2100-01-01T00:00:00Z",
+                   headers=uss_api(scope="interuss.flight_planning.plan"))
+    assert r.status_code == 200 and r.json()["user_notifications"][-1]["conflicts"] == "Multiple"

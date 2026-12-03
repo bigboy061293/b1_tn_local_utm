@@ -1,9 +1,7 @@
 -r requirements.txt
 shapely==2.2.0
 pyproj==3.8.0
-numpy
 openapi-spec-validator
 jsonschema
 pyyaml
 pytest
-httpx==0.29.0

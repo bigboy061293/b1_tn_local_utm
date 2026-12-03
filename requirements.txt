@@ -12,3 +12,5 @@ jsonschema==4.26.0
 pyarrow==26.0.1
 reportlab==5.0.1
 prometheus-client==0.23.1
+numpy==2.5.3
+httpx==0.29.0

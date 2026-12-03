@@ -2,6 +2,7 @@
 token hệ sinh thái; chưa bật thì mọi lời gọi bị từ chối 401."""
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
@@ -69,3 +70,72 @@ def make_report(request: Request, body: dict = Body(...), caller: UssCaller = De
     request.app.state.audit.record(caller.actor(_ip(request)), "uss.report.receive", target_type="uss_report", target_id=rid,
                                    detail={"exchange": body.get("exchange")})
     return {**body, "report_id": rid}
+
+
+# ---------- giao diện kiểm thử InterUSS flight_planning/v1 ----------
+
+FP_PLAN, FP_DIRECT = "interuss.flight_planning.plan", "interuss.flight_planning.direct_automated_test"
+fp_router = APIRouter(prefix="/flight_planning/v1", tags=["Kiểm thử InterUSS"])
+
+
+def _tester(request: Request):
+    t = getattr(request.app.state, "uss_tester", None)
+    if t is None or not request.app.state.settings.uss_test_interface:
+        raise HTTPException(404, "giao diện kiểm thử chưa bật")
+    return t
+
+
+@fp_router.get("/status")
+def fp_status(request: Request, caller: UssCaller = Depends(require_scope(FP_DIRECT))) -> dict:
+    from b1.uss.testing import API_NAME, API_VERSION
+    _tester(request)
+    return {"status": "Ready", "api_name": API_NAME, "api_version": API_VERSION}
+
+
+@fp_router.put("/flight_plans/{flight_plan_id}")
+def fp_upsert(flight_plan_id: uuid.UUID, request: Request, body: dict = Body(...),
+              caller: UssCaller = Depends(require_scope(FP_PLAN))) -> dict:
+    t = _tester(request)
+    if not isinstance(body.get("flight_plan"), dict) or "basic_information" not in body["flight_plan"]:
+        raise HTTPException(400, "thiếu flight_plan.basic_information")
+    return t.upsert(flight_plan_id, body)
+
+
+@fp_router.delete("/flight_plans/{flight_plan_id}")
+def fp_delete(flight_plan_id: uuid.UUID, request: Request, caller: UssCaller = Depends(require_scope(FP_PLAN))) -> dict:
+    return _tester(request).delete(flight_plan_id)
+
+
+@fp_router.post("/clear_area_requests")
+def fp_clear_area(request: Request, body: dict = Body(...), caller: UssCaller = Depends(require_scope(FP_DIRECT))) -> dict:
+    t = _tester(request)
+    if not isinstance(body.get("extent"), dict):
+        raise HTTPException(400, "thiếu extent")
+    return t.clear_area(body["extent"])
+
+
+@fp_router.get("/user_notifications")
+def fp_user_notifications(request: Request, after: str, before: str | None = None,
+                          caller: UssCaller = Depends(require_scope(FP_PLAN))) -> dict:
+    """Thông báo xung đột người dùng thấy trong khoảng [after, before] (SCD0090, SCD0095); thiếu `before` là tới hiện tại."""
+    _tester(request)
+    try:
+        t0 = dt.datetime.fromisoformat(after.replace("Z", "+00:00"))
+        t1 = dt.datetime.fromisoformat(before.replace("Z", "+00:00")) if before else dt.datetime.now(dt.timezone.utc)
+    except ValueError:
+        raise HTTPException(400, "after, before phải là thời điểm RFC3339")
+    out = [{"observed_at": {"value": n["observed_at"].isoformat().replace("+00:00", "Z"), "format": "RFC3339"},
+            "conflicts": n["conflicts"]} for n in list(request.app.state.uss.user_notifications) if t0 <= n["observed_at"] <= t1]
+    return {"user_notifications": out}
+
+
+# ---------- giao diện phiên bản InterUSS (versioning) ----------
+
+ver_router = APIRouter(prefix="/versioning", tags=["Kiểm thử InterUSS"])
+
+
+@ver_router.get("/versions/{system_identity}")
+def get_version(system_identity: str, request: Request,
+                caller: UssCaller = Depends(require_scope("interuss.versioning.read_system_versions"))) -> dict:
+    """Phiên bản B1 đang chạy (GEN0305: USS báo được phiên bản hệ thống trong môi trường thử)."""
+    return {"system_identity": system_identity, "system_version": request.app.version}

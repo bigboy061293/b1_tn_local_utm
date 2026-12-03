@@ -6698,6 +6698,280 @@
     }
    }
   },
+  "/flight_planning/v1/status": {
+   "get": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Fp Status",
+    "operationId": "fp_status_flight_planning_v1_status_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Fp Status Flight Planning V1 Status Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/flight_planning/v1/flight_plans/{flight_plan_id}": {
+   "put": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Fp Upsert",
+    "operationId": "fp_upsert_flight_planning_v1_flight_plans__flight_plan_id__put",
+    "parameters": [
+     {
+      "name": "flight_plan_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Plan Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Fp Upsert Flight Planning V1 Flight Plans  Flight Plan Id  Put"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Fp Delete",
+    "operationId": "fp_delete_flight_planning_v1_flight_plans__flight_plan_id__delete",
+    "parameters": [
+     {
+      "name": "flight_plan_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Plan Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Fp Delete Flight Planning V1 Flight Plans  Flight Plan Id  Delete"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/flight_planning/v1/clear_area_requests": {
+   "post": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Fp Clear Area",
+    "operationId": "fp_clear_area_flight_planning_v1_clear_area_requests_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "Body"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Fp Clear Area Flight Planning V1 Clear Area Requests Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/flight_planning/v1/user_notifications": {
+   "get": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Fp User Notifications",
+    "description": "Thông báo xung đột người dùng thấy trong khoảng [after, before] (SCD0090, SCD0095); thiếu `before` là tới hiện tại.",
+    "operationId": "fp_user_notifications_flight_planning_v1_user_notifications_get",
+    "parameters": [
+     {
+      "name": "after",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "After"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Fp User Notifications Flight Planning V1 User Notifications Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/versioning/versions/{system_identity}": {
+   "get": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Get Version",
+    "description": "Phiên bản B1 đang chạy (GEN0305: USS báo được phiên bản hệ thống trong môi trường thử).",
+    "operationId": "get_version_versioning_versions__system_identity__get",
+    "parameters": [
+     {
+      "name": "system_identity",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "System Identity"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Version Versioning Versions  System Identity  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/disclaimers": {
    "get": {
     "tags": [
