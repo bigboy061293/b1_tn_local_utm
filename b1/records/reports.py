@@ -213,3 +213,14 @@ class ReportService:
             if not self.monitor.is_open(r.flight_id, "TEST_REPORT_DUE") or sev == "critical":
                 self.monitor.raise_condition(Condition("TEST_REPORT_DUE", sev, msg, data={"report_id": str(r.id), "due_at": _iso(r.due_at)}),
                                              r.flight_id)
+
+    # ---------- số liệu theo kỳ (F-09) ----------
+
+    def period_stats(self, since: dt.datetime, until: dt.datetime) -> dict:
+        """Báo cáo kết quả bay thử lập nháp trong kỳ: đã ký, ký trễ hạn."""
+        with self.sm() as s:
+            rows = s.execute(select(TestReport.state, TestReport.signed_at, TestReport.due_at).where(
+                TestReport.draft_at >= since, TestReport.draft_at < until)).all()
+        signed = [r for r in rows if r.state == "signed"]
+        return {"test_reports": len(rows), "signed": len(signed), "signed_late": sum(1 for r in signed if r.signed_at > r.due_at),
+                "unsigned": len(rows) - len(signed)}

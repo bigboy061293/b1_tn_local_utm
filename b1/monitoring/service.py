@@ -360,6 +360,19 @@ class MonitorService:
             return [{**{k: v for k, v in st.items() if k != "received_mono"}, "age_s": round(now - st["received_mono"], 2)}
                     for st in self.live.values()]
 
+    # ---------- số liệu theo kỳ (F-09) ----------
+
+    def period_stats(self, since: dt.datetime, until: dt.datetime) -> dict:
+        """Cảnh báo phát trong kỳ theo loại, mức; thời gian tới khi xác nhận."""
+        from b1.periodstats import count_by, in_period, seconds_stats
+        with self.sm() as s:
+            w = in_period(Alert.raised_at, since, until)
+            by_kind = count_by(s, Alert.kind, w)
+            by_sev = count_by(s, Alert.severity, w)
+            acks = s.execute(select(Alert.raised_at, Alert.acked_at).where(w, Alert.acked_at.is_not(None))).all()
+        return {"alerts": sum(by_kind.values()), "alerts_by_kind": by_kind, "alerts_by_severity": by_sev,
+                "ack_time": seconds_stats([(b - a).total_seconds() for a, b in acks])}
+
 
 def _plain(x):
     return json.loads(json.dumps(x, default=str, ensure_ascii=False))

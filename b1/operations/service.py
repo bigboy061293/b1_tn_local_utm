@@ -128,3 +128,16 @@ class OperationsService:
                 done.append(fid)
             s.commit()
         return done
+
+    # ---------- số liệu theo kỳ (F-09) ----------
+
+    def period_stats(self, since: dt.datetime, until: dt.datetime) -> dict:
+        """Chuyến bay có giờ bắt đầu trong kỳ theo trạng thái; cho phép cất cánh ký trong kỳ, số bị rút."""
+        from sqlalchemy import func
+        from b1.periodstats import count_by, in_period
+        with self.sm() as s:
+            by_state = count_by(s, Flight.state, in_period(Flight.starts_at, since, until))
+            cl = s.execute(select(func.count(), func.count(Clearance.revoked_at)).where(
+                in_period(Clearance.signed_at, since, until))).one()
+        return {"flights": sum(by_state.values()), "flights_by_state": by_state, "takeoff_clearances": int(cl[0]),
+                "clearances_revoked": int(cl[1])}

@@ -1,6 +1,7 @@
 """F-10: gói hồ sơ chuyến bay (gói bằng chứng) niêm phong SHA-256."""
 from __future__ import annotations
 
+import datetime as dt
 import gzip
 import json
 import time
@@ -178,4 +179,86 @@ def report_pdf(report_id: uuid.UUID, request: Request, p: Principal = Depends(re
         raise _err(e)
     name = f"BCKQ-{r['request_ref'] or r['flight_id'][:8]}-v{r['version']}.pdf"
     return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"',
+                                                                  "X-Report-SHA256": r["pdf_sha256"]})
+
+
+# ---------- báo cáo tháng, báo cáo đột xuất (F-09) ----------
+
+class PeriodReportIn(BaseModel):
+    kind: Literal["monthly", "ad_hoc"]
+    month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="Báo cáo tháng: YYYY-MM (giờ Việt Nam)")
+    start: dt.datetime | None = Field(default=None, description="Báo cáo đột xuất: đầu kỳ (có múi giờ)")
+    end: dt.datetime | None = Field(default=None, description="Báo cáo đột xuất: cuối kỳ (không gồm)")
+    reason: str | None = Field(default=None, max_length=500, description="Báo cáo đột xuất: ai yêu cầu, vì sao (bắt buộc)")
+
+
+class PeriodReportEditIn(BaseModel):
+    summary: str | None = Field(default=None, max_length=10000, description="Tóm tắt, đánh giá chung của kỳ")
+    notes: dict[str, str] | None = Field(default=None, description="Ghi chú theo nhóm (khoá nhóm → văn bản; rỗng để xoá)")
+
+
+@router.post("/period-reports", status_code=201)
+def create_period_report(body: PeriodReportIn, request: Request, p: Principal = Depends(require(Perm.REPORT_EDIT))) -> dict:
+    """Lập báo cáo tháng hoặc đột xuất. Báo cáo tháng đã có bản nháp thì tính lại số liệu; đã ký thì 409."""
+    try:
+        return request.app.state.period_reports.create(p.actor(), kind=body.kind, month=body.month, start=body.start,
+                                                       end=body.end, reason=body.reason)
+    except RecordError as e:
+        raise _err(e)
+
+
+@router.get("/period-reports")
+def list_period_reports(request: Request, kind: Literal["monthly", "ad_hoc"] | None = None,
+                        state: Literal["draft", "signed"] | None = None, limit: int = Query(default=100, ge=1, le=500),
+                        p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> dict:
+    return {"items": request.app.state.period_reports.list(kind=kind, state=state, limit=limit)}
+
+
+@router.get("/period-reports/{report_id}")
+def get_period_report(report_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> dict:
+    r = request.app.state.period_reports.get(report_id)
+    if r is None:
+        raise HTTPException(404, "không có báo cáo")
+    return r
+
+
+@router.patch("/period-reports/{report_id}")
+def edit_period_report(report_id: uuid.UUID, body: PeriodReportEditIn, request: Request,
+                       p: Principal = Depends(require(Perm.REPORT_EDIT))) -> dict:
+    """Sửa tóm tắt, ghi chú của bản nháp. Số liệu do B1 tính, không sửa được."""
+    try:
+        return request.app.state.period_reports.edit(p.actor(), report_id, summary=body.summary, notes=body.notes)
+    except RecordError as e:
+        raise _err(e)
+
+
+@router.post("/period-reports/{report_id}/refresh")
+def refresh_period_report(report_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.REPORT_EDIT))) -> dict:
+    """Tính lại số liệu của bản nháp (ví dụ sau khi có báo cáo sự cố gửi muộn)."""
+    try:
+        return request.app.state.period_reports.refresh(p.actor(), report_id)
+    except RecordError as e:
+        raise _err(e)
+
+
+@router.post("/period-reports/{report_id}/sign")
+def sign_period_report(report_id: uuid.UUID, body: ReportSignIn, request: Request,
+                       p: Principal = Depends(require(Perm.REPORT_SIGN))) -> dict:
+    """Trưởng bộ phận ký (xác thực đa yếu tố). B1 tính lại số liệu, dựng PDF, lưu kho ghi một lần, ký JWS."""
+    if not body.confirm:
+        raise HTTPException(400, "cần xác nhận đã đọc báo cáo")
+    try:
+        return request.app.state.period_reports.sign(p.actor(), report_id)
+    except RecordError as e:
+        raise _err(e)
+
+
+@router.get("/period-reports/{report_id}/pdf", response_class=Response,
+            responses={200: {"content": {"application/pdf": {}}, "description": "PDF báo cáo đã ký"}})
+def period_report_pdf(report_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> Response:
+    try:
+        r, data = request.app.state.period_reports.pdf(report_id)
+    except RecordError as e:
+        raise _err(e)
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{r["ref"]}.pdf"',
                                                                   "X-Report-SHA256": r["pdf_sha256"]})

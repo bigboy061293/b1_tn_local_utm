@@ -443,3 +443,14 @@ class SchedulingService:
                             "scheduled_blocks": sorted(u["scheduled_blocks"]), "waiting_items": u["waiting"]})
             d += dt.timedelta(days=1)
         return out
+
+    # ---------- số liệu theo kỳ (F-09) ----------
+
+    def period_stats(self, since: dt.datetime, until: dt.datetime) -> dict:
+        """Yêu cầu bay nhận trong kỳ theo trạng thái hiện tại; lần chặn trong kỳ theo quy tắc (AT-01)."""
+        from b1.periodstats import count_by, in_period
+        with self.sm() as s:
+            by_status = count_by(s, FlightRequest.status, in_period(FlightRequest.created_at, since, until))
+            blocks = count_by(s, BlockReason.rule, in_period(BlockReason.at, since, until))
+        return {"requests_received": sum(by_status.values()), "requests_by_status": by_status,
+                "blocks": sum(blocks.values()), "blocks_by_rule": blocks}
