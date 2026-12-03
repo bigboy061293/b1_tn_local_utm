@@ -100,16 +100,32 @@ def test_tampered_store_is_detected(client, app, flying, dso, make_user):
     f = flying()
     fly_and_land(client, app, f, n=3)
     rec = client.post(f"/v1/flights/{f['fid']}/records", headers=dso, json={"reason": "thử sửa kho"}).json()
-    path = pathlib.Path(app.state.settings.records_dir)
-    p = next(path.rglob(f"*{rec['id']}.zip"))
-    os.chmod(p, 0o644)
-    p.write_bytes(p.read_bytes() + b"x")
+    key = tamper_store(app, rec["id"])
     _, aud = make_user(Role.AUDITOR)
     v = client.get(f"/v1/records/{rec['id']}/verify", headers=aud).json()
     assert v["ok"] is False and v["sha256_ok"] is False
     assert client.get(f"/v1/records/{rec['id']}/download?purpose=audit", headers=aud).status_code == 409
     with pytest.raises(FileExistsError):  # kho ghi một lần
-        app.state.records.store.put(str(p.relative_to(path)), b"y")
+        app.state.records.store.put(key, b"y")
+
+
+def tamper_store(app, record_id: str) -> str:
+    """Kẻ có quyền trên kho sửa gói hồ sơ, theo từng loại kho (B1_RECORDS_STORE). Trả về khoá của gói."""
+    store = app.state.records.store
+    with app.state.engine.connect() as c:
+        key = c.execute(text("SELECT storage_key FROM records.flight_record WHERE id = :i"), {"i": record_id}).scalar()
+    if store.name == "file":
+        p = pathlib.Path(app.state.settings.records_dir) / key
+        os.chmod(p, 0o644)
+        p.write_bytes(p.read_bytes() + b"x")
+    elif store.name == "pg":
+        with app.state.engine.begin() as c:
+            c.exec_driver_sql("ALTER TABLE records.object_blob DISABLE TRIGGER object_blob_append_only")
+            c.execute(text("UPDATE records.object_blob SET data = data || 'x'::bytea WHERE key = :k"), {"k": key})
+            c.exec_driver_sql("ALTER TABLE records.object_blob ENABLE TRIGGER object_blob_append_only")
+    else:
+        raise AssertionError(f"chưa có cách sửa kho {store.name}")
+    return key
 
 
 def test_auto_record_after_landing(client, app, flying, monkeypatch):
@@ -148,3 +164,25 @@ def test_replay_from_sealed_pack_at_10hz(client, app, flying, dso, make_user):
     assert client.get(f"/v1/flights/{f['fid']}/replay", headers=aud).json()["record_id"] == rec["id"]
     assert any(x["flight_id"] == str(f["fid"]) for x in client.get("/v1/records?limit=500", headers=aud).json()["items"])
     assert client.get(f"/v1/records/{rec['id']}/replay", headers=f["tel"]).status_code == 403
+
+
+@pytest.mark.parametrize("kind", ["file", "pg"])
+def test_record_store_contract(app, tmp_path, kind):
+    """Mọi kho gói hồ sơ cùng một hợp đồng (AT-13): ghi một lần, không ghi đè, khoá chưa có thì FileNotFoundError."""
+    from b1.records import storage
+
+    st = storage.make(kind, str(tmp_path / "kho"), app.state.engine)
+    key = f"at13/{uuid.uuid4()}.zip"
+    assert not st.exists(key)
+    with pytest.raises(FileNotFoundError):
+        st.get(key)
+    st.put(key, b"\x00goi\xff")
+    assert st.exists(key) and st.get(key) == b"\x00goi\xff"
+    with pytest.raises(FileExistsError):
+        st.put(key, b"khac")
+    assert st.get(key) == b"\x00goi\xff"
+    if kind == "pg":
+        for stmt in ("UPDATE records.object_blob SET data = 'x'", "DELETE FROM records.object_blob", "TRUNCATE records.object_blob"):
+            with pytest.raises(Exception, match="chỉ được ghi thêm"):
+                with app.state.engine.begin() as c:
+                    c.exec_driver_sql(stmt)

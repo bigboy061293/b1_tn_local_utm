@@ -1,0 +1,112 @@
+{
+ "run": {
+  "started": "2026-12-03T04:33:49+00:00",
+  "finished": "2026-12-03T04:35:09+00:00"
+ },
+ "guard": {
+  "base": "681958b",
+  "changed_b1": [
+   "b1/app.py",
+   "b1/config.py",
+   "b1/records/storage.py"
+  ],
+  "rule_layer_changed": [],
+  "adapters_changed": {
+   "b1/app.py": "chỗ lắp ghép",
+   "b1/config.py": "cấu hình",
+   "b1/records/storage.py": "mô-đun kho gói hồ sơ"
+  },
+  "ok": true
+ },
+ "runs": [
+  {
+   "part": "storage",
+   "component": "B1_RECORDS_STORE",
+   "value": "file",
+   "tests": [
+    "tests/test_records.py",
+    "tests/test_reports.py",
+    "tests/test_datagov.py"
+   ],
+   "k": null,
+   "exit": 0,
+   "summary": "13 passed in 9.16s",
+   "counts": {
+    "passed": 13
+   },
+   "seconds": 10.4,
+   "in_use": "kho file, I-02 I-02-mock",
+   "ok": true
+  },
+  {
+   "part": "storage",
+   "component": "B1_RECORDS_STORE",
+   "value": "pg",
+   "tests": [
+    "tests/test_records.py",
+    "tests/test_reports.py",
+    "tests/test_datagov.py"
+   ],
+   "k": null,
+   "exit": 0,
+   "summary": "13 passed in 8.51s",
+   "counts": {
+    "passed": 13
+   },
+   "seconds": 9.3,
+   "in_use": "kho pg, I-02 I-02-mock",
+   "ok": true
+  },
+  {
+   "part": "connector",
+   "component": "B1_I02_CONNECTOR",
+   "value": "mock",
+   "tests": [
+    "tests/test_registry.py",
+    "tests/test_scheduling.py",
+    "tests/test_at01_block_incomplete.py"
+   ],
+   "k": "not i02_mock",
+   "exit": 0,
+   "summary": "61 passed, 4 deselected in 28.26s",
+   "counts": {
+    "passed": 61,
+    "deselected": 4
+   },
+   "seconds": 29.2,
+   "in_use": "kho file, I-02 I-02-mock",
+   "ok": true
+  },
+  {
+   "part": "connector",
+   "component": "B1_I02_CONNECTOR",
+   "value": "manual",
+   "tests": [
+    "tests/test_registry.py",
+    "tests/test_scheduling.py",
+    "tests/test_at01_block_incomplete.py"
+   ],
+   "k": "not i02_mock",
+   "exit": 0,
+   "summary": "61 passed, 4 deselected in 29.76s",
+   "counts": {
+    "passed": 61,
+    "deselected": 4
+   },
+   "seconds": 30.8,
+   "in_use": "kho file, I-02 manual",
+   "ok": true
+  }
+ ],
+ "parts": {
+  "storage": {
+   "ok": true,
+   "same_count": true
+  },
+  "connector": {
+   "ok": true,
+   "same_count": true
+  }
+ },
+ "ok": true
+}

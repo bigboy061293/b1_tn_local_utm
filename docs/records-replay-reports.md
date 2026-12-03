@@ -16,8 +16,9 @@ thêm phiên bản.
 - **Đọc:** `GET /v1/flights/{id}/records`, `GET /v1/records/{rid}`, `GET /v1/records/{rid}/download?purpose=` (ZIP gốc, cần
   quyền đọc dữ liệu cá nhân và mục đích; B1 băm lại trước khi trả, kho bị sửa thì trả 409; mỗi lần tải ghi nhật ký kèm mục đích),
   `GET /v1/records/{rid}/export` (xem Quản lý dữ liệu), `GET /v1/records/{rid}/verify` (mã băm, chữ ký, từng tệp).
-- **Thay kho:** dịch vụ chỉ dùng `put`, `get`, `exists` của `RecordStore` (`b1/records/storage.py`), nên thay thư mục bằng kho
-  đối tượng có khoá WORM không phải sửa lớp xử lý (AT-13).
+- **Thay kho:** dịch vụ chỉ dùng `put`, `get`, `exists` của `RecordStore` (`b1/records/storage.py`). Có hai kho, chọn bằng
+  `B1_RECORDS_STORE`: `file` (thư mục ghi một lần) và `pg` (bảng `records.object_blob` chỉ ghi thêm, đi cùng sao lưu
+  PostgreSQL). Kho đối tượng có khoá WORM sẽ là kho thứ ba khi chốt D2. Đã chạy AT-13: `docs/acceptance/step8-at13.md`.
 
 | Tệp | Nội dung | Nhóm dữ liệu |
 |---|---|---|
