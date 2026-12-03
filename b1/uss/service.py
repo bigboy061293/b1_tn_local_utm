@@ -355,6 +355,18 @@ class UssService:
         with self.sm() as s:
             return s.get(OperationalIntent, entity_id)
 
+    def ready_for_takeoff(self, flight_id: uuid.UUID) -> tuple[bool, str]:
+        """Điều kiện cho phép cất cánh khi bật USS: DSS đã nhận ý định bay của chuyến (F3548 không cho kích hoạt khi chưa có)."""
+        with self.sm() as s:
+            oi = s.scalar(select(OperationalIntent).where(OperationalIntent.flight_id == flight_id, OperationalIntent.ended_at.is_(None))
+                          .order_by(OperationalIntent.created_at.desc()).limit(1))
+            if oi is None or not oi.ovn:
+                why = oi.last_error if oi is not None and oi.last_error else "chưa gửi được lên DSS"
+                return False, f"ý định bay chưa được DSS nhận: {why}"[:500]
+            if (oi.last_error or "").startswith(CONFLICT_PREFIX):
+                return False, oi.last_error[:500]
+            return True, f"ý định bay {oi.id} đã có ở DSS ({oi.dss_state})"
+
     def published(self, entity_id: uuid.UUID) -> dict | None:
         """Chi tiết ý định B1 đang có ở DSS (cho USS khác hỏi); None nếu không có hoặc đã kết thúc."""
         with self.sm() as s:

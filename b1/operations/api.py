@@ -86,6 +86,9 @@ def preconditions(request: Request, p: Principal, f: Flight, body: ClearanceIn, 
         out.append({"code": "NOT_STOPPED", "ok": not stops,
                     "detail": "không có lệnh dừng khối, dừng hành lang đang hiệu lực" if not stops
                     else "đang có lệnh dừng: " + ", ".join(f"{x['ref']} (cấp {x['level']})" for x in stops)})
+    if st.settings.uss_enabled:
+        ok, why = st.uss.ready_for_takeoff(f.id)
+        out.append({"code": "USS_INTENT", "ok": ok, "detail": why})
     holders = [r for r in (Role.DUTY_SAFETY_OFFICER, Role.CORRIDOR_HEAD) if r in p.roles]
     need = st.settings.duty_required_roles
     duty_ok = any(r.value not in need or st.operations.on_duty(p.user_id, r.value, now) for r in holders)

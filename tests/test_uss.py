@@ -440,6 +440,18 @@ def test_uss_api_off_by_default(client, make_token):
     assert r.status_code == 401 and "chưa bật" in r.json()["detail"]
 
 
+def test_ready_for_takeoff(uss):
+    fid = _flight(uss.operations)
+    assert uss.ready_for_takeoff(fid) == (False, "ý định bay chưa được DSS nhận: chưa gửi được lên DSS")
+    _foreign(uss.dss, "blk", SQ_A)
+    uss.sync(NOW)
+    ok, why = uss.ready_for_takeoff(fid)
+    assert not ok and why.startswith("ý định bay chưa được DSS nhận: xung đột chiến lược")
+    uss.dss.foreign.clear()
+    uss.sync(NOW)
+    assert uss.ready_for_takeoff(fid)[0]
+
+
 def test_posture_flags_uss_dummy_auth():
     from b1.config import Settings
     from b1.security.posture import check
