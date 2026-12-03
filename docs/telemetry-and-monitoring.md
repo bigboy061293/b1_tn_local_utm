@@ -114,6 +114,35 @@ của mẫu gây ra nó, nên độ trễ đo được ở mọi khâu.
 Mục tiêu ≤ 2,0 giây ở phân vị 95 (Mục 4.5, AT-06). Cảnh báo phát ngay trong lượt nhận mẫu; luồng bản đồ đọc hộp thư đi mỗi
 0,1 giây (`B1_ALERT_POLL_S`). Kết quả trên bản sao số ở biên bản bước 4.
 
+## Rủi ro thời tiết (Mục 4.5, F-02, F-04)
+
+Mã `b1/monitoring/weather.py`. Kết quả cho một chuyến hoặc một khung giờ và các khối là **được bay**, **thận trọng** hoặc
+**không bay**, kèm từng tham số quyết định.
+
+- **Số liệu:** bản ghi `weather` của trạm RIS (I-06), nhãn `measured`, `interpolated`, `extrapolated`, `forecast`. Với dự
+  báo, `time.tSource` là giờ dự báo có hiệu lực. Nhãn được giữ trong kết quả (`kind_label`) để màn hình phân biệt bằng màu.
+- **Đoạn tuyến:** mỗi khối dùng các trạm có Km trong đoạn Km của khối, nới 3 km mỗi đầu. Không có trạm nào thì dùng trạm
+  gần nhất. Trong đoạn, mỗi tham số lấy giá trị bất lợi nhất.
+- **Lớp độ cao:** trạm có nhiều độ cao đo thì chọn bản ghi gần giữa tầng khai thác của khối nhất (20–150 m: 85 m).
+- **Khi nào dùng gì:** từ 30 phút trước giờ bắt đầu đến hết khung giờ thì dùng số đo mới nhất (trong 2 giờ). Còn xa hơn thì
+  dùng dự báo cho khung giờ, nới 1 giờ mỗi đầu.
+- **Quy tắc:**
+  - vượt giới hạn: không bay, dù là số đo hay dự báo;
+  - còn dưới 20% tới giới hạn: thận trọng;
+  - trong giới hạn nhưng không phải số đo, hoặc số đo cũ hơn 15 phút, hoặc không có số liệu: thận trọng;
+  - kết quả chung là mức xấu nhất.
+- **Giới hạn:** `weather_limits` của phương tiện, gồm các khoá `maxWindMs`, `maxGustMs`, `maxRainMmH`, `minTempC`, `maxTempC`,
+  `minVisibilityM`, `minCloudBaseM`, `minLightningKm`. Khoá nào thiếu thì dùng mặc định của hành lang [đề xuất]: gió 10 m/s,
+  giật 15 m/s, mưa 2,5 mm/h, nhiệt độ −10…45 °C, tầm nhìn 1.500 m, chân mây 200 m, sét cách ≥10 km. Kết quả ghi rõ khoá
+  nào lấy mặc định.
+- **Cho phép cất cánh (F-04):** thêm điều kiện B1 tự kiểm `WEATHER`. Không bay thì chặn ký. Thận trọng thì không chặn: cán bộ
+  vẫn tự kiểm mục "thời tiết" trong danh mục và ghi chú. Kết quả nằm trong bản ghi đã ký.
+- **Xếp lịch (F-02):** `GET /v1/weather/assess?block=…&start=…&end=…&uas_id=…` xét dự báo cho khung giờ đề nghị. Chưa tự chặn
+  xếp lịch theo dự báo (chờ Vu chốt).
+- **API:**
+  - `GET /v1/flights/{id}/weather`;
+  - `GET /v1/weather/assess` (người có quyền xem mọi chuyến, hoặc quyền xếp lịch).
+
 ## Bản đồ trực tiếp `/ops/live`
 
 Đăng nhập như trang vận hành. SVG vẽ từ hình học khối: tim tuyến, vùng bình thường ±500 m, vùng dự phòng ±750 m, 5 trạm tô

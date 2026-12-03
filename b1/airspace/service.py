@@ -82,6 +82,12 @@ class AirspaceService:
     def blocks(self, s: Session) -> list[Block]:
         return list(s.scalars(select(Block).order_by(Block.id)))
 
+    def block_layers(self) -> list[dict]:
+        """Khối với đoạn Km và tầng khai thác (cho dịch vụ khác, ví dụ rủi ro thời tiết theo đoạn tuyến và lớp độ cao)."""
+        with self.sm() as s:
+            return [{"id": b.id, "name": b.name, "km_start": b.km_start, "km_end": b.km_end, "floor_m": b.floor_m,
+                     "floor_ref": b.floor_ref, "ceiling_m": b.ceiling_m, "ceiling_ref": b.ceiling_ref} for b in self.blocks(s)]
+
     def constraints(self, s: Session) -> list[Constraint]:
         return list(s.scalars(select(Constraint).order_by(Constraint.kind, Constraint.id)))
 

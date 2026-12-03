@@ -375,6 +375,47 @@ class SurveillanceService:
                         "weather": x.weather if x else None, "weather_t_station": _iso(x.weather_t_station) if x else None})
         return out
 
+    def weather_records(self, station_ids: list[str], *, layer_agl_m: float, start: dt.datetime, end: dt.datetime,
+                        now: dt.datetime, observed: bool) -> list[dict]:
+        """Bản ghi thời tiết để xét rủi ro (b1/monitoring/weather.py), mỗi trạm một bản ghi gần lớp độ cao nhất.
+
+        - `observed=True`: bản ghi số đo, nội suy, ngoại suy mới nhất trong 2 giờ qua (theo giờ trạm).
+        - `observed=False`: bản ghi dự báo có giờ hiệu lực (`tSource`) trong khung giờ bay nới 1 giờ mỗi đầu; mỗi trạm lấy
+          giá trị của mọi giờ dự báo trong khung (giữ bản ghi phát hành sau cùng cho mỗi giờ hiệu lực).
+        """
+        out: list[dict] = []
+        with self.sm() as s:
+            for sid in station_ids:
+                q = select(StationRecord).where(StationRecord.station_id == sid, StationRecord.stream == "weather")
+                if observed:
+                    rows = s.scalars(q.where(StationRecord.t_station >= now - dt.timedelta(hours=2),
+                                             StationRecord.t_station <= now + dt.timedelta(seconds=5),
+                                             StationRecord.data["kind"].astext != "forecast")
+                                     .order_by(StationRecord.t_station.desc()).limit(200)).all()
+                    best: dict = {}
+                    for r in rows:  # mới nhất trước: mỗi độ cao giữ bản ghi mới nhất
+                        h = r.data.get("heightAglM")
+                        best.setdefault(h, r)
+                    if best:
+                        r = min(best.values(), key=lambda x: abs((x.data.get("heightAglM") or 0) - layer_agl_m))
+                        out.append({"station_id": sid, "kind": r.data.get("kind", "measured"), "t": r.t_station, "data": r.data})
+                else:
+                    rows = s.scalars(q.where(StationRecord.data["kind"].astext == "forecast",
+                                             StationRecord.t_source >= start - dt.timedelta(hours=1),
+                                             StationRecord.t_source <= end + dt.timedelta(hours=1))
+                                     .order_by(StationRecord.t_station.desc()).limit(500)).all()
+                    seen: dict = {}
+                    for r in rows:  # phát hành sau cùng trước
+                        k = (r.t_source, r.data.get("heightAglM"))
+                        seen.setdefault(k, r)
+                    by_time: dict = {}
+                    for (t, _h), r in seen.items():
+                        cur = by_time.get(t)
+                        if cur is None or abs((r.data.get("heightAglM") or 0) - layer_agl_m) < abs((cur.data.get("heightAglM") or 0) - layer_agl_m):
+                            by_time[t] = r
+                    out += [{"station_id": sid, "kind": "forecast", "t": r.t_source, "data": r.data} for r in by_time.values()]
+        return out
+
     def quality(self, station_id: str, since: dt.datetime, until: dt.datetime) -> dict:
         """Chất lượng dữ liệu của một trạm trong khoảng thời gian (thử thực địa, chẩn đoán): độ trễ trạm → B1 và nguồn → trạm
         theo luồng (chỉ tính bản ghi gửi ngay, không tính gửi bù), khoảng trống lớn nhất, tần suất Remote ID từng UAS ID

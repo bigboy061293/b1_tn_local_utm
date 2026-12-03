@@ -33,7 +33,8 @@ def test_success_produces_signed_record(client, app, make_user, ready_flight):
     rec = c["record"]
     assert rec["signer"]["user_id"] == str(uid) and "otp" in rec["signer"]["amr"]
     assert rec["checklist"]["weather"]["note"] == "gió 5 m/s" and all(rec["checklist"][k]["ok"] for k in ITEMS)
-    assert {p["code"] for p in rec["preconditions"]} == {"WINDOW", "BLOCKS_ACTIVE", "NOT_STOPPED", "ON_DUTY", "CHECKLIST", "SIGNER_REAUTH"}
+    assert {p["code"] for p in rec["preconditions"]} == {"WINDOW", "BLOCKS_ACTIVE", "NOT_STOPPED", "ON_DUTY", "WEATHER", "CHECKLIST",
+                                                       "SIGNER_REAUTH"}
     # bên ngoài kiểm được chữ ký bằng khoá công khai công bố
     jwks = client.get("/v1/signing-keys").json()
     key = jwt.PyJWK(jwks["keys"][0])

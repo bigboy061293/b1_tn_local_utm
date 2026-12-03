@@ -7,7 +7,7 @@ import json
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,6 +19,7 @@ from b1.operations.models import Clearance, DutyShift, Flight
 
 router = APIRouter(prefix="/v1/flights", tags=["Chuyến bay"])
 duty_router = APIRouter(prefix="/v1/duty", tags=["Lịch trực"])
+weather_router = APIRouter(prefix="/v1/weather", tags=["Rủi ro thời tiết"])
 
 # F-04: danh mục kiểm tra trước khi cho phép cất cánh.
 CHECKLIST = {
@@ -91,6 +92,16 @@ def preconditions(request: Request, p: Principal, f: Flight, body: ClearanceIn, 
     duty_ok = any(r.value not in need or st.operations.on_duty(p.user_id, r.value, now) for r in holders)
     out.append({"code": "ON_DUTY", "ok": duty_ok, "detail": "đang trong ca trực" if duty_ok else
                 f"vai trò {', '.join(r.value for r in holders)} phải có ca trực đang hiệu lực"})
+    wx = getattr(st, "weather", None)
+    if wx is not None and f.starts_at and f.ends_at and f.block_ids:
+        try:
+            w = wx.assess(f.block_ids, f.starts_at, f.ends_at, uas_id=f.uas_id, now=now)
+            out.append({"code": "WEATHER", "ok": w["decision"] != "no_go",
+                        "detail": f"thời tiết: {w['label']}" + (f" ({'; '.join(w['deciding'][:3])})" if w["deciding"] else ""),
+                        "decision": w["decision"]})
+        except Exception as e:  # noqa: BLE001  lỗi xét thời tiết không chặn; cán bộ tự kiểm mục thời tiết
+            out.append({"code": "WEATHER", "ok": True, "detail": f"không xét được thời tiết ({type(e).__name__}); cán bộ tự kiểm",
+                        "decision": "caution"})
     bad = [k for k in CHECKLIST if not getattr(body, k).ok]
     out.append({"code": "CHECKLIST", "ok": not bad, "detail": "đủ 5 mục" if not bad else f"mục chưa đạt: {', '.join(bad)}"})
     auth_time = p.claims.get("auth_time")
@@ -215,3 +226,26 @@ def cancel_shift(shift_id: uuid.UUID, request: Request, p: Principal = Depends(r
     s.commit()
     request.app.state.audit.record(p.actor(), "duty.shift.cancel", target_type="duty_shift", target_id=x.id, after=_shift(x))
     return _shift(x)
+
+
+@router.get("/{flight_id}/weather")
+def flight_weather(flight_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL)),
+                   s: Session = Depends(get_session)) -> dict:
+    """Rủi ro thời tiết của chuyến (Mục 4.5): được bay, thận trọng, không bay, theo khối, kèm tham số quyết định. Trong khung
+    giờ bay xét số đo mới nhất; trước đó xét dự báo cho khung giờ."""
+    f = s.get(Flight, flight_id)
+    if not f:
+        raise HTTPException(404, "không có chuyến bay")
+    if not (f.starts_at and f.ends_at and f.block_ids):
+        raise HTTPException(409, "chuyến chưa có khung giờ và khối")
+    return request.app.state.weather.assess(f.block_ids, f.starts_at, f.ends_at, uas_id=f.uas_id)
+
+
+@weather_router.get("/assess")
+def assess_weather(request: Request, block: list[str] = Query(description="Khối, lặp lại cho nhiều khối"),
+                   start: dt.datetime = Query(), end: dt.datetime = Query(), uas_id: str | None = None,
+                   p: Principal = Depends(require(Perm.FLIGHT_READ_ALL, Perm.SCHEDULE_MANAGE))) -> dict:
+    """Xét rủi ro thời tiết cho khung giờ và khối bất kỳ (xếp lịch F-02: dùng dự báo; trước khi cho phép cất cánh: số đo)."""
+    if end <= start:
+        raise HTTPException(400, "end phải sau start")
+    return request.app.state.weather.assess(block, start, end, uas_id=uas_id)

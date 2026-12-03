@@ -2090,6 +2090,52 @@
     }
    }
   },
+  "/v1/flights/{flight_id}/weather": {
+   "get": {
+    "tags": [
+     "Chuyến bay"
+    ],
+    "summary": "Flight Weather",
+    "description": "Rủi ro thời tiết của chuyến (Mục 4.5): được bay, thận trọng, không bay, theo khối, kèm tham số quyết định. Trong khung\ngiờ bay xét số đo mới nhất; trước đó xét dự báo cho khung giờ.",
+    "operationId": "flight_weather_v1_flights__flight_id__weather_get",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Flight Weather V1 Flights  Flight Id  Weather Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/duty/shifts": {
    "post": {
     "tags": [
@@ -2211,6 +2257,92 @@
          "type": "object",
          "additionalProperties": true,
          "title": "Response Cancel Shift V1 Duty Shifts  Shift Id  Cancel Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/weather/assess": {
+   "get": {
+    "tags": [
+     "Rủi ro thời tiết"
+    ],
+    "summary": "Assess Weather",
+    "description": "Xét rủi ro thời tiết cho khung giờ và khối bất kỳ (xếp lịch F-02: dùng dự báo; trước khi cho phép cất cánh: số đo).",
+    "operationId": "assess_weather_v1_weather_assess_get",
+    "parameters": [
+     {
+      "name": "block",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "Khối, lặp lại cho nhiều khối",
+       "title": "Block"
+      },
+      "description": "Khối, lặp lại cho nhiều khối"
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time",
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time",
+       "title": "End"
+      }
+     },
+     {
+      "name": "uas_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Uas Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Assess Weather V1 Weather Assess Get"
         }
        }
       }

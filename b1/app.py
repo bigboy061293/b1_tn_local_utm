@@ -35,7 +35,7 @@ from b1.netrid.api import router as netrid_router
 from b1.netrid.service import NetridService
 from b1.notify.api import router as notify_router
 from b1.notify.service import NotifyService
-from b1.operations.api import duty_router
+from b1.operations.api import duty_router, weather_router
 from b1.operations.api import router as operations_router
 from b1.operations.service import OperationsService
 from b1.portal.routes import STATIC as PORTAL_STATIC
@@ -124,6 +124,9 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.monitor.periodic += [app.state.commands.tick, app.state.control.tick, app.state.incidents.tick,
                                app.state.records.tick, app.state.reports.tick, app.state.datagov.tick]
     app.state.scheduling.mission_conflict = app.state.control.mission_conflict
+    from b1.monitoring.weather import WeatherService
+    app.state.weather = WeatherService(settings.corridor_dir, airspace=app.state.airspace, surveillance=app.state.surveillance,
+                                       registry=app.state.registry)
     app.state.degradation = DegradationService(settings, surveillance=app.state.surveillance, airspace=app.state.airspace,
                                                monitor=app.state.monitor)
     app.state.scheduling.segment_lock = app.state.degradation.segment_lock
@@ -146,6 +149,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.mount("/portal/static", StaticFiles(directory=PORTAL_STATIC), name="portal-static")
     app.include_router(operations_router)
     app.include_router(duty_router)
+    app.include_router(weather_router)
     app.include_router(airspace_router)
     app.include_router(telemetry_router)
     app.include_router(telemetry_ops_router)
