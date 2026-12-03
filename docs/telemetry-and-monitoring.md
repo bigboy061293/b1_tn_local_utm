@@ -137,8 +137,8 @@ Mã `b1/monitoring/weather.py`. Kết quả cho một chuyến hoặc một khun
   nào lấy mặc định.
 - **Cho phép cất cánh (F-04):** thêm điều kiện B1 tự kiểm `WEATHER`. Không bay thì chặn ký. Thận trọng thì không chặn: cán bộ
   vẫn tự kiểm mục "thời tiết" trong danh mục và ghi chú. Kết quả nằm trong bản ghi đã ký.
-- **Xếp lịch (F-02):** `GET /v1/weather/assess?block=…&start=…&end=…&uas_id=…` xét dự báo cho khung giờ đề nghị. Chưa tự chặn
-  xếp lịch theo dự báo (chờ Vu chốt).
+- **Xếp lịch (F-02):** `GET /v1/weather/assess?block=…&start=…&end=…&uas_id=…` xét dự báo cho khung giờ đề nghị. Dự báo "không bay" chỉ cảnh
+  báo, không chặn xếp lịch (Vu chốt 2026-12-03): khách hàng nhận thông báo `weather_warning`, kết quả kỳ xếp lịch ghi `weather`; trước giờ bay điều kiện WEATHER vẫn chặn cho phép cất cánh.
 - **API:**
   - `GET /v1/flights/{id}/weather`;
   - `GET /v1/weather/assess` (người có quyền xem mọi chuyến, hoặc quyền xếp lịch).

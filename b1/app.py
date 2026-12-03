@@ -127,6 +127,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     from b1.monitoring.weather import WeatherService
     app.state.weather = WeatherService(settings.corridor_dir, airspace=app.state.airspace, surveillance=app.state.surveillance,
                                        registry=app.state.registry)
+    app.state.scheduling.weather = app.state.weather
     app.state.degradation = DegradationService(settings, surveillance=app.state.surveillance, airspace=app.state.airspace,
                                                monitor=app.state.monitor)
     app.state.scheduling.segment_lock = app.state.degradation.segment_lock

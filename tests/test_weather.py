@@ -124,3 +124,29 @@ def test_aircraft_limits_override_default(app, limits, expected):
     finally:
         w.registry.weather_limits_for_uas = orig
     assert (r["decision"] != "no_go") if expected == "go_or_caution" else r["decision"] == "no_go"
+
+
+def test_scheduling_only_warns_on_no_go_forecast():
+    """Vu chốt 2026-12-03: dự báo "không bay" khi xếp lịch chỉ cảnh báo, không chặn."""
+    import datetime as dt
+    import types
+    import uuid
+
+    from b1.scheduling.service import SchedulingService
+
+    told = []
+    svc = SchedulingService.__new__(SchedulingService)
+    svc._tell = lambda r, kind, title, body, dedup=None: told.append((kind, title, body))
+    r = types.SimpleNamespace(block_ids=["B01"], uas_id="UAS-1", queue_no="Q-1")
+    t0 = dt.datetime(2026, 12, 5, 1, tzinfo=dt.timezone.utc)
+    i = types.SimpleNamespace(id=uuid.uuid4(), day=t0.date(), slot=0, starts_at=t0, ends_at=t0 + dt.timedelta(hours=1))
+    svc.weather = None
+    assert svc._weather_warning(r, i) is None
+    svc.weather = types.SimpleNamespace(assess=lambda *a, **k: {"decision": "no_go", "deciding": ["B01: gió 14 m/s"]})
+    w = svc._weather_warning(r, i)
+    assert w == {"decision": "no_go", "deciding": ["B01: gió 14 m/s"]}
+    assert told[0][0] == "weather_warning" and "gió 14 m/s" in told[0][2] and "Lịch vẫn giữ" in told[0][2]
+    svc.weather = types.SimpleNamespace(assess=lambda *a, **k: {"decision": "caution", "deciding": []})
+    assert svc._weather_warning(r, i) is None
+    svc.weather = types.SimpleNamespace(assess=lambda *a, **k: 1 / 0)
+    assert svc._weather_warning(r, i) is None
