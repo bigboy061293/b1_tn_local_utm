@@ -5,10 +5,11 @@ chứng chỉ thiết bị kiểm ở cổng vào (mTLS).
 """
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from b1.auth import Principal, require
@@ -63,6 +64,23 @@ def tracks(request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL
 def stations(request: Request, p: Principal = Depends(require(Perm.AIRSPACE_READ))) -> dict:
     """Trạng thái 5 trạm và mức suy giảm (L0, L1 4G/5G, L2 mất trạm, L4 bộ lưu điện), thời tiết đo gần nhất."""
     return {"items": svc(request).stations()}
+
+
+@ops_router.get("/stations/{station_id}/quality")
+def station_quality(station_id: Literal[STATIONS], request: Request,  # type: ignore[valid-type]
+                    since: dt.datetime | None = Query(default=None, description="Mặc định 10 phút trước"),
+                    until: dt.datetime | None = Query(default=None, description="Mặc định bây giờ"),
+                    p: Principal = Depends(require(Perm.AIRSPACE_READ))) -> dict:
+    """Chất lượng dữ liệu một trạm: độ trễ trạm → B1 và nguồn → trạm theo luồng (p50, p95, p99, lớn nhất), khoảng trống lớn
+    nhất, tần suất Remote ID từng UAS ID, trạng thái đồng hồ PTP. Dùng khi thử thực địa và chẩn đoán trạm. Tối đa 24 giờ."""
+    now = dt.datetime.now(dt.timezone.utc)
+    until = until or now
+    since = since or until - dt.timedelta(minutes=10)
+    if since.tzinfo is None or until.tzinfo is None:
+        raise HTTPException(422, "since, until phải có múi giờ")
+    if not dt.timedelta(0) < until - since <= dt.timedelta(hours=24):
+        raise HTTPException(422, "khoảng thời gian phải dương và không quá 24 giờ")
+    return svc(request).quality(station_id, since, until)
 
 
 @ops_router.get("/centerline")

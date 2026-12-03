@@ -227,3 +227,34 @@ def test_rid_reconciliation_first_reports_from_many_stations_concurrently(app):
             x = s.get(RidReconciliation, fid)
             assert x.total == 5 and len(x.by_station) == 5
     assert not errs, errs[:1]
+
+
+def test_station_quality_for_field_test(client, app, make_user):
+    """Thử thực địa: độ trễ theo luồng, gửi bù tách riêng, tần suất Remote ID, khoảng trống, trạng thái đồng hồ."""
+    from b1.identity.roles import Role as R
+
+    h = station(make_user, "RIS-3")
+    t0 = now() - dt.timedelta(seconds=30)
+    recs = [rid(t0 + dt.timedelta(seconds=i), "SIM-QUALITY-1", 106.3, 11.3) for i in range(10) if i != 6]  # thiếu giây thứ 6
+    recs.append(adsb(t0, icao="7C0B0B"))
+    st = status(now())  # mới nhất, để trạng thái trạm là bản này dù bài trước đã gửi trạng thái RIS-3
+    st.update(ptpOffsetNs=120.0)
+    recs.append(st)
+    assert post(client, h, "RIS-3", recs).status_code == 202
+    old = rid(t0 - dt.timedelta(seconds=5), "SIM-QUALITY-1", 106.3, 11.3)
+    assert post(client, h, "RIS-3", [old], backfill=True).status_code == 202
+    _, ops = make_user(R.CORRIDOR_HEAD)
+    since = (t0 - dt.timedelta(seconds=10)).isoformat()
+    r = client.get("/v1/surveillance/stations/RIS-3/quality", headers=ops, params={"since": since})
+    assert r.status_code == 200, r.text
+    q = r.json()
+    s = q["streams"]["rid"]
+    assert s["n"] == 10 and s["n_backfill"] == 1 and s["n_live"] == 9
+    # bản ghi gửi ngay: nhận cách giờ trạm khoảng 30 s (giờ trạm do bài thử đặt lùi), nguồn → trạm 50 ms
+    assert 25 < s["station_to_b1_s"]["p50"] < 40 and abs(s["source_to_station_s"]["p95"] - 0.05) < 0.002
+    rid1 = q["rid"][0]
+    assert rid1["uas_id"] == "SIM-QUALITY-1" and rid1["max_gap_s"] == 5.0 and rid1["missed_gaps"] == 2
+    assert q["streams"]["adsb"]["n"] >= 1 and q["clock"] == {**q["clock"], "ptp_locked": True, "ptp_offset_ns": 120.0}
+    assert client.get("/v1/surveillance/stations/RIS-3/quality", headers=ops,
+                      params={"since": since, "until": (t0 + dt.timedelta(days=2)).isoformat()}).status_code == 422
+    assert client.get("/v1/surveillance/stations/RIS-3/quality", headers=h).status_code == 403

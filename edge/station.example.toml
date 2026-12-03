@@ -1,0 +1,40 @@
+# Cấu hình phần mềm tại trạm RIS (python -m edge run --config …). Bỏ mục nào thì thiết bị đó không được nối.
+
+[station]
+id = "RIS-1"
+db = "/var/lib/b1-edge/records.sqlite"   # lưu tại trạm 72 giờ; nên là ổ riêng của trạm
+retention_h = 72
+ui = "0.0.0.0:8088"                      # màn hình vận hành tối thiểu (L3), chỉ mở trong mạng trạm
+
+[central]
+url = "https://b1.hanhlang.local:9443"    # cổng 9443 của cổng vào: TLS 1.3, chứng chỉ trạm
+ca = "/etc/b1-edge/ca.pem"                 # CA của chứng chỉ máy chủ cổng vào
+cert = "/etc/b1-edge/station.pem"         # chứng chỉ trạm do CA trạm của hành lang cấp
+key = "/etc/b1-edge/station.key"
+ip = "10.20.0.10"                          # địa chỉ cổng vào, để biết đang đi đường truyền nào
+
+[token]                                    # tài khoản máy của trạm ở bên cấp danh tính (claim station_id)
+url = "https://idp.hanhlang.local/realms/b1/protocol/openid-connect/token"
+client_id = "ris-1"
+secret_file = "/etc/b1-edge/client-secret"
+# static_file = "/etc/b1-edge/token"       # chỉ khi thử, token đặt sẵn
+
+[adsb]
+source = "http://127.0.0.1:8080/data/aircraft.json"   # readsb hoặc dump1090-fa; có thể là tệp /run/readsb/aircraft.json
+
+[bridge]                                   # cầu nối của nhà cung cấp gửi bản ghi I-06 qua UDP cục bộ
+port = 47006
+[bridge.expect]                            # quá chừng này giây không có bản tin thì báo cảm biến down
+rid = 60
+weather = 120
+
+[ups]
+name = "ups@localhost"                    # tên thiết bị trong NUT
+
+[clock]
+kind = "chrony"                            # hoặc "ptp4l"
+max_offset_ms = 1.0
+
+[link]                                     # giao diện mạng → loại đường truyền
+eth0 = "fiber"
+wwan0 = "cellular"

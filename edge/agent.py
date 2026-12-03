@@ -96,10 +96,12 @@ class LocalStore:
 
 class StationAgent:
     def __init__(self, station_id: str, base_url: str, token, db_path: str, *, verify=True, policy_every_s: float = 5.0,
-                 status_every_s: float = 1.0, retention_h: float = 72.0, batch: int = 500):
+                 status_every_s: float = 1.0, retention_h: float = 72.0, batch: int = 500, status_extra=None):
         self.sid, self.base, self.token = station_id, base_url.rstrip("/"), token  # token: hàm trả chuỗi token hiện hành
         self.store = LocalStore(db_path)
-        self.c = httpx.Client(base_url=self.base, timeout=5.0, verify=verify)
+        self.c = httpx.Client(base_url=self.base, timeout=5.0, verify=verify)  # verify: bool hoặc ssl.SSLContext (mTLS)
+        # Thiết bị thật bổ sung vào bản ghi trạng thái: ptpLocked, ptpOffsetNs, storageFreeGb, sensors (edge/sources.py)
+        self.status_extra = status_extra
         self.policy_every_s, self.status_every_s, self.retention_s, self.batch = policy_every_s, status_every_s, retention_h * 3600, batch
         self.backhaul, self.power, self.ups_minutes = "fiber", "grid", None
         self.powered = True
@@ -160,6 +162,11 @@ class StationAgent:
                "centralReachable": bool(self.central_ok)}
         if self.ups_minutes is not None:
             rec["upsMinutesLeft"] = self.ups_minutes
+        if self.status_extra:
+            try:
+                rec.update(self.status_extra())
+            except Exception:  # noqa: BLE001  (một cảm biến lỗi không được làm mất bản ghi trạng thái)
+                log.exception("không đọc được trạng thái thiết bị")
         return rec
 
     # ---------- vòng chạy ----------

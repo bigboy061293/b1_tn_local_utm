@@ -1,0 +1,1069 @@
+{
+ "ft1": [
+  {
+   "check": "Đồng hồ đồng bộ (PTP/NTP)",
+   "ok": true,
+   "detail": "lệch 180.0 ns"
+  },
+  {
+   "check": "Lấy token của trạm",
+   "ok": true,
+   "detail": "646 ký tự"
+  },
+  {
+   "check": "Nối trung tâm qua TLS, đọc chính sách",
+   "ok": true,
+   "detail": "HTTP 200, 77 ms, mức unknown"
+  },
+  {
+   "check": "Đường truyền",
+   "ok": true,
+   "detail": "giao diện eth0, fiber"
+  },
+  {
+   "check": "Bộ lưu điện (NUT)",
+   "ok": true,
+   "detail": "grid, pin 100.0%, còn 150.0 phút"
+  },
+  {
+   "check": "Bộ thu ADS-B (readsb)",
+   "ok": true,
+   "detail": "1 tàu bay đang thấy"
+  },
+  {
+   "check": "Cổng nhận cầu nối Remote ID, thời tiết",
+   "ok": true,
+   "detail": "UDP 47106"
+  },
+  {
+   "check": "Ổ lưu tại trạm còn trống",
+   "ok": true,
+   "detail": "48.0 GB (72 giờ dữ liệu an toàn cần khoảng 1 GB)"
+  }
+ ],
+ "FT-2": {
+  "test": "FT-2",
+  "name": "Độ trễ và tính liên tục khi bình thường",
+  "from": "2026-12-03T03:42:26+00:00",
+  "to": "2026-12-03T03:44:26+00:00",
+  "criteria": [
+   {
+    "criterion": "Đồng hồ trạm đồng bộ",
+    "pass": true,
+    "measured": {
+     "ptp_locked": true,
+     "ptp_offset_ns": 180.0,
+     "status_t_station": "2026-12-03T03:44:26.340Z"
+    },
+    "limit": "ptpLocked"
+   },
+   {
+    "criterion": "Có dữ liệu ADS-B",
+    "pass": true,
+    "measured": 235,
+    "limit": "> 0 bản ghi"
+   },
+   {
+    "criterion": "Độ trễ dữ liệu giám sát p95 (nguồn → B1)",
+    "pass": true,
+    "measured": {
+     "adsb": 0.801,
+     "rid": 0.153,
+     "status": 0.106,
+     "weather": 0.091
+    },
+    "limit": "≤ 3.0 s"
+   },
+   {
+    "criterion": "Trạm không mất liên lạc",
+    "pass": true,
+    "measured": 1.01,
+    "limit": "khoảng trống trạng thái ≤ 5.0 s"
+   }
+  ],
+  "quality": {
+   "station_id": "RIS-1",
+   "from": "2026-12-03T03:42:26.810Z",
+   "to": "2026-12-03T03:44:26.810Z",
+   "streams": {
+    "adsb": {
+     "n": 235,
+     "n_live": 235,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.058,
+      "p95": 0.101,
+      "p99": 0.105,
+      "max": 0.111
+     },
+     "source_to_station_s": {
+      "p50": 0.653,
+      "p95": 0.7,
+      "p99": 0.701,
+      "max": 0.702
+     },
+     "max_gap_s": 1.002
+    },
+    "rid": {
+     "n": 120,
+     "n_live": 120,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.055,
+      "p95": 0.102,
+      "p99": 0.107,
+      "max": 0.111
+     },
+     "source_to_station_s": {
+      "p50": 0.051,
+      "p95": 0.051,
+      "p99": 0.052,
+      "max": 0.064
+     },
+     "max_gap_s": 1.02
+    },
+    "status": {
+     "n": 120,
+     "n_live": 120,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.061,
+      "p95": 0.106,
+      "p99": 0.11,
+      "max": 0.113
+     },
+     "source_to_station_s": null,
+     "max_gap_s": 1.01
+    },
+    "weather": {
+     "n": 12,
+     "n_live": 12,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.053,
+      "p95": 0.091,
+      "p99": 0.098,
+      "max": 0.1
+     },
+     "source_to_station_s": null,
+     "max_gap_s": 10.036
+    }
+   },
+   "rid": [
+    {
+     "uas_id": "SIM-FT6-B18399",
+     "n": 120,
+     "span_s": 119.2,
+     "rate_hz": 1.0,
+     "max_gap_s": 1.02,
+     "missed_gaps": 0
+    }
+   ],
+   "clock": {
+    "ptp_locked": true,
+    "ptp_offset_ns": 180.0,
+    "status_t_station": "2026-12-03T03:44:26.340Z"
+   },
+   "status": {
+    "time": {
+     "tStation": "2026-12-03T03:44:26.340Z"
+    },
+    "power": "grid",
+    "stream": "status",
+    "sensors": {
+     "rid": "ok",
+     "ups": "ok",
+     "adsb": "ok",
+     "weather": "ok"
+    },
+    "backhaul": "fiber",
+    "cameraOn": true,
+    "ptpLocked": true,
+    "videoKbps": 25000.0,
+    "videoMode": "4k",
+    "safetyKbps": 10.87,
+    "spectrumOn": true,
+    "ptpOffsetNs": 180.0,
+    "policyVersion": "a9876593fa11",
+    "storageFreeGb": 48.0,
+    "bufferedRecords": 0,
+    "centralReachable": true
+   }
+  }
+ },
+ "FT-3": {
+  "test": "FT-3",
+  "name": "L1: mất cáp quang, chạy 4G/5G",
+  "from": "2026-12-03T03:44:47+00:00",
+  "to": "2026-12-03T03:45:15+00:00",
+  "restore_at": "2026-12-03T03:45:13+00:00",
+  "criteria": [
+   {
+    "criterion": "B1 thấy L1",
+    "pass": true,
+    "measured": 1.55,
+    "limit": "có, tính bằng giây"
+   },
+   {
+    "criterion": "Trạm áp chính sách L1",
+    "pass": true,
+    "measured": 6.66,
+    "limit": "≤ 30.0 s"
+   },
+   {
+    "criterion": "Video hạ xuống 1080p",
+    "pass": true,
+    "measured": "1080p",
+    "limit": "1080p"
+   },
+   {
+    "criterion": "Dữ liệu an toàn vẫn gửi",
+    "pass": true,
+    "measured": {
+     "safety_kbps": 10.91,
+     "status_max_gap_s": 1.006
+    },
+    "limit": "> 0, khoảng trống ≤ 5.0 s"
+   },
+   {
+    "criterion": "Dữ liệu an toàn trong 0,15 Mbit/s",
+    "pass": true,
+    "measured": 10.91,
+    "limit": "≤ 150 kbit/s"
+   },
+   {
+    "criterion": "Trở lại L0 khi có cáp",
+    "pass": true,
+    "measured": 1.03,
+    "limit": "có"
+   }
+  ],
+  "degradation_during": {
+   "station_id": "RIS-1",
+   "level": "L1",
+   "level_text": "4G/5G",
+   "since": "2026-12-03T03:44:48+00:00",
+   "last_seen_s": 0.4,
+   "segment": [
+    "block-1"
+   ],
+   "policy": {
+    "video": {
+     "mode": "1080p",
+     "maxKbps": 2000.0
+    },
+    "camera": true,
+    "spectrum": true,
+    "reason": "L1: đường truyền 4G/5G, hạ video 4K xuống 1080p 2 Mbit/s, giữ dữ liệu an toàn 0,15 Mbit/s",
+    "level": "L1",
+    "safety": {
+     "minKbps": 150.0,
+     "cut": false
+    },
+    "order": [
+     "video",
+     "auxiliary",
+     "safety"
+    ],
+    "version": "2f1447e26e58"
+   },
+   "applied_version": "2f1447e26e58",
+   "policy_applied": true,
+   "ups_minutes_left": null,
+   "safety_kbps": 10.91,
+   "video_mode": "1080p",
+   "camera_on": true,
+   "spectrum_on": true,
+   "buffered_records": 0,
+   "locked_blocks": {}
+  },
+  "quality": {
+   "station_id": "RIS-1",
+   "from": "2026-12-03T03:44:47.279Z",
+   "to": "2026-12-03T03:45:15.007Z",
+   "streams": {
+    "adsb": {
+     "n": 55,
+     "n_live": 55,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.057,
+      "p95": 0.103,
+      "p99": 0.106,
+      "max": 0.107
+     },
+     "source_to_station_s": {
+      "p50": 0.202,
+      "p95": 0.203,
+      "p99": 0.203,
+      "max": 0.203
+     },
+     "max_gap_s": 0.502
+    },
+    "rid": {
+     "n": 28,
+     "n_live": 28,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.054,
+      "p95": 0.095,
+      "p99": 0.103,
+      "max": 0.105
+     },
+     "source_to_station_s": {
+      "p50": 0.051,
+      "p95": 0.051,
+      "p99": 0.052,
+      "max": 0.052
+     },
+     "max_gap_s": 1.003
+    },
+    "status": {
+     "n": 28,
+     "n_live": 28,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.067,
+      "p95": 0.107,
+      "p99": 0.109,
+      "max": 0.11
+     },
+     "source_to_station_s": null,
+     "max_gap_s": 1.006
+    },
+    "weather": {
+     "n": 3,
+     "n_live": 3,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.078,
+      "p95": 0.086,
+      "p99": 0.086,
+      "max": 0.087
+     },
+     "source_to_station_s": null,
+     "max_gap_s": 10.02
+    }
+   },
+   "rid": [
+    {
+     "uas_id": "SIM-FT6-B18399",
+     "n": 28,
+     "span_s": 27.1,
+     "rate_hz": 1.0,
+     "max_gap_s": 1.003,
+     "missed_gaps": 0
+    }
+   ],
+   "clock": {
+    "ptp_locked": true,
+    "ptp_offset_ns": 180.0,
+    "status_t_station": "2026-12-03T03:45:14.556Z"
+   },
+   "status": {
+    "time": {
+     "tStation": "2026-12-03T03:45:14.556Z"
+    },
+    "power": "grid",
+    "stream": "status",
+    "sensors": {
+     "rid": "ok",
+     "ups": "ok",
+     "adsb": "ok",
+     "weather": "ok"
+    },
+    "backhaul": "fiber",
+    "cameraOn": true,
+    "ptpLocked": true,
+    "videoKbps": 2000.0,
+    "videoMode": "1080p",
+    "safetyKbps": 10.91,
+    "spectrumOn": true,
+    "ptpOffsetNs": 180.0,
+    "policyVersion": "2f1447e26e58",
+    "storageFreeGb": 48.0,
+    "bufferedRecords": 0,
+    "centralReachable": true
+   }
+  }
+ },
+ "FT-4": {
+  "test": "FT-4",
+  "name": "L4: mất điện lưới, chạy lưu điện",
+  "from": "2026-12-03T03:45:25+00:00",
+  "to": "2026-12-03T03:48:29+00:00",
+  "criteria": [
+   {
+    "criterion": "B1 thấy L4",
+    "pass": true,
+    "measured": 3.58,
+    "limit": "có"
+   },
+   {
+    "criterion": "Tắt camera và giám sát phổ",
+    "pass": true,
+    "measured": "xem nhật ký",
+    "limit": "tắt suốt thời gian chạy lưu điện"
+   },
+   {
+    "criterion": "Đường dữ liệu an toàn không mất",
+    "pass": true,
+    "measured": {
+     "lan_L2": 0,
+     "status_max_gap_s": 1.043
+    },
+    "limit": "không lần nào mất trạm"
+   },
+   {
+    "criterion": "Lưu điện ≥ 2 giờ (ước tính từ phút còn lại)",
+    "pass": true,
+    "measured": {
+     "da_chay_phut": 3.1,
+     "con_lai_phut": 144.2,
+     "uoc_tinh_tong_phut": 147.3
+    },
+    "limit": "≥ 120 phút"
+   }
+  ],
+  "ups_log": [
+   {
+    "t": "2026-12-03T03:45:28+00:00",
+    "level": "L4",
+    "ups_minutes_left": 149.9,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 10.87,
+    "last_seen_s": 0.2
+   },
+   {
+    "t": "2026-12-03T03:45:38+00:00",
+    "level": "L4",
+    "ups_minutes_left": 149.6,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.02,
+    "last_seen_s": 0.1
+   },
+   {
+    "t": "2026-12-03T03:45:48+00:00",
+    "level": "L4",
+    "ups_minutes_left": 149.2,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.1
+   },
+   {
+    "t": "2026-12-03T03:45:58+00:00",
+    "level": "L4",
+    "ups_minutes_left": 148.9,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.0
+   },
+   {
+    "t": "2026-12-03T03:46:08+00:00",
+    "level": "L4",
+    "ups_minutes_left": 148.6,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.9
+   },
+   {
+    "t": "2026-12-03T03:46:18+00:00",
+    "level": "L4",
+    "ups_minutes_left": 148.2,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.9
+   },
+   {
+    "t": "2026-12-03T03:46:28+00:00",
+    "level": "L4",
+    "ups_minutes_left": 147.9,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.9
+   },
+   {
+    "t": "2026-12-03T03:46:38+00:00",
+    "level": "L4",
+    "ups_minutes_left": 147.6,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.8
+   },
+   {
+    "t": "2026-12-03T03:46:48+00:00",
+    "level": "L4",
+    "ups_minutes_left": 147.2,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.9
+   },
+   {
+    "t": "2026-12-03T03:46:58+00:00",
+    "level": "L4",
+    "ups_minutes_left": 146.9,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.9
+   },
+   {
+    "t": "2026-12-03T03:47:08+00:00",
+    "level": "L4",
+    "ups_minutes_left": 146.7,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.7
+   },
+   {
+    "t": "2026-12-03T03:47:18+00:00",
+    "level": "L4",
+    "ups_minutes_left": 146.4,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.7
+   },
+   {
+    "t": "2026-12-03T03:47:28+00:00",
+    "level": "L4",
+    "ups_minutes_left": 146.1,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.7
+   },
+   {
+    "t": "2026-12-03T03:47:38+00:00",
+    "level": "L4",
+    "ups_minutes_left": 145.7,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.7
+   },
+   {
+    "t": "2026-12-03T03:47:49+00:00",
+    "level": "L4",
+    "ups_minutes_left": 145.4,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.6
+   },
+   {
+    "t": "2026-12-03T03:47:59+00:00",
+    "level": "L4",
+    "ups_minutes_left": 145.1,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.6
+   },
+   {
+    "t": "2026-12-03T03:48:09+00:00",
+    "level": "L4",
+    "ups_minutes_left": 144.6,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.6
+   },
+   {
+    "t": "2026-12-03T03:48:19+00:00",
+    "level": "L4",
+    "ups_minutes_left": 144.2,
+    "camera_on": false,
+    "spectrum_on": false,
+    "safety_kbps": 11.04,
+    "last_seen_s": 0.6
+   }
+  ],
+  "quality": {
+   "station_id": "RIS-1",
+   "from": "2026-12-03T03:45:25.250Z",
+   "to": "2026-12-03T03:48:29.091Z",
+   "streams": {
+    "adsb": {
+     "n": 367,
+     "n_live": 367,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.053,
+      "p95": 0.103,
+      "p99": 0.107,
+      "max": 0.113
+     },
+     "source_to_station_s": {
+      "p50": 0.263,
+      "p95": 0.269,
+      "p99": 0.269,
+      "max": 0.27
+     },
+     "max_gap_s": 0.507
+    },
+    "rid": {
+     "n": 183,
+     "n_live": 183,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.052,
+      "p95": 0.106,
+      "p99": 0.108,
+      "max": 0.114
+     },
+     "source_to_station_s": {
+      "p50": 0.051,
+      "p95": 0.051,
+      "p99": 0.052,
+      "max": 0.053
+     },
+     "max_gap_s": 1.006
+    },
+    "status": {
+     "n": 183,
+     "n_live": 183,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.062,
+      "p95": 0.108,
+      "p99": 0.111,
+      "max": 0.119
+     },
+     "source_to_station_s": null,
+     "max_gap_s": 1.043
+    },
+    "weather": {
+     "n": 18,
+     "n_live": 18,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.055,
+      "p95": 0.099,
+      "p99": 0.102,
+      "max": 0.102
+     },
+     "source_to_station_s": null,
+     "max_gap_s": 10.024
+    }
+   },
+   "rid": [
+    {
+     "uas_id": "SIM-FT6-B18399",
+     "n": 183,
+     "span_s": 182.4,
+     "rate_hz": 1.0,
+     "max_gap_s": 1.006,
+     "missed_gaps": 0
+    }
+   ],
+   "clock": {
+    "ptp_locked": true,
+    "ptp_offset_ns": 180.0,
+    "status_t_station": "2026-12-03T03:48:28.478Z"
+   },
+   "status": {
+    "time": {
+     "tStation": "2026-12-03T03:48:28.478Z"
+    },
+    "power": "ups",
+    "stream": "status",
+    "sensors": {
+     "rid": "ok",
+     "ups": "ok",
+     "adsb": "ok",
+     "weather": "ok"
+    },
+    "backhaul": "fiber",
+    "cameraOn": false,
+    "ptpLocked": true,
+    "videoKbps": 0.0,
+    "videoMode": "off",
+    "safetyKbps": 11.04,
+    "spectrumOn": false,
+    "ptpOffsetNs": 180.0,
+    "policyVersion": "5e5f9ac624c9",
+    "storageFreeGb": 48.0,
+    "upsMinutesLeft": 143.9,
+    "bufferedRecords": 0,
+    "centralReachable": true
+   }
+  }
+ },
+ "FT-5": {
+  "test": "FT-5",
+  "name": "L3: trạm mất liên lạc trung tâm, gửi bù",
+  "from": "2026-12-03T03:48:39+00:00",
+  "to": "2026-12-03T03:49:39+00:00",
+  "criteria": [
+   {
+    "criterion": "Màn hình tối thiểu thấy mất trung tâm, vẫn có dữ liệu",
+    "pass": true,
+    "measured": {
+     "central_reachable": false,
+     "buffered_records": 246,
+     "records_last_60s": 246
+    },
+    "limit": "mất trung tâm, có bản ghi 60 s gần nhất"
+   },
+   {
+    "criterion": "Gửi bù xong",
+    "pass": true,
+    "measured": 1.01,
+    "limit": "hết bản ghi chờ"
+   },
+   {
+    "criterion": "B1 nhận bản ghi gửi bù",
+    "pass": true,
+    "measured": 248,
+    "limit": "> 0"
+   },
+   {
+    "criterion": "Không thủng dữ liệu (theo giờ trạm)",
+    "pass": true,
+    "measured": 1.008,
+    "limit": "khoảng trống trạng thái ≤ 5.0 s"
+   }
+  ],
+  "edge_during": {
+   "station_id": "RIS-1",
+   "at": "2026-12-03T03:49:39.455Z",
+   "central_reachable": false,
+   "central_error": "ConnectError",
+   "buffered_records": 246,
+   "backhaul": "fiber",
+   "power": "grid",
+   "ups_minutes_left": null,
+   "policy": {
+    "version": "local-L0",
+    "level": "L0",
+    "video": {
+     "mode": "4k",
+     "maxKbps": 25000.0
+    },
+    "camera": true,
+    "spectrum": true
+   },
+   "policy_source": "local",
+   "safety_kbps": 11.21,
+   "dropped": {},
+   "adsb": [
+    {
+     "stream": "adsb",
+     "time": {
+      "tSource": "2026-12-03T03:49:39.006Z",
+      "tStation": "2026-12-03T03:49:39.275Z"
+     },
+     "icao24": "888ABC",
+     "position": {
+      "lat": 11.280567487478256,
+      "lon": 106.07314417084058
+     },
+     "altitude": {
+      "value": 2788.9,
+      "reference": "WGS84_ELLIPSOID"
+     },
+     "signalDbm": -15.0,
+     "callsign": "VJC9FT",
+     "groundSpeed": 128.61,
+     "track": 160.0
+    }
+   ],
+   "rid": [
+    {
+     "stream": "rid",
+     "time": {
+      "tSource": "2026-12-03T03:49:39.155Z",
+      "tStation": "2026-12-03T03:49:39.206Z"
+     },
+     "transport": "bt5_long_range",
+     "uasId": "SIM-FT6-B18399",
+     "signalDbm": -72.0,
+     "position": {
+      "lat": 11.300807438369638,
+      "lon": 106.3
+     },
+     "altitude": {
+      "value": 80.0,
+      "reference": "AGL"
+     }
+    }
+   ],
+   "weather": {
+    "stream": "weather",
+    "kind": "measured",
+    "windSpeedMs": 3.4,
+    "temperatureC": 29.0,
+    "time": {
+     "tStation": "2026-12-03T03:49:31.191Z"
+    }
+   },
+   "records_last_60s": 246
+  },
+  "quality": {
+   "station_id": "RIS-1",
+   "from": "2026-12-03T03:48:09.451Z",
+   "to": "2026-12-03T03:49:43.573Z",
+   "streams": {
+    "adsb": {
+     "n": 188,
+     "n_live": 67,
+     "n_backfill": 121,
+     "station_to_b1_s": {
+      "p50": 0.049,
+      "p95": 0.103,
+      "p99": 0.106,
+      "max": 0.106
+     },
+     "source_to_station_s": {
+      "p50": 0.265,
+      "p95": 0.269,
+      "p99": 0.269,
+      "max": 0.269
+     },
+     "max_gap_s": 0.506
+    },
+    "rid": {
+     "n": 94,
+     "n_live": 34,
+     "n_backfill": 60,
+     "station_to_b1_s": {
+      "p50": 0.062,
+      "p95": 0.103,
+      "p99": 0.108,
+      "max": 0.108
+     },
+     "source_to_station_s": {
+      "p50": 0.051,
+      "p95": 0.051,
+      "p99": 0.052,
+      "max": 0.053
+     },
+     "max_gap_s": 1.007
+    },
+    "status": {
+     "n": 93,
+     "n_live": 32,
+     "n_backfill": 61,
+     "station_to_b1_s": {
+      "p50": 0.061,
+      "p95": 0.103,
+      "p99": 0.109,
+      "max": 0.109
+     },
+     "source_to_station_s": null,
+     "max_gap_s": 1.008
+    },
+    "weather": {
+     "n": 10,
+     "n_live": 4,
+     "n_backfill": 6,
+     "station_to_b1_s": {
+      "p50": 0.034,
+      "p95": 0.057,
+      "p99": 0.058,
+      "max": 0.058
+     },
+     "source_to_station_s": null,
+     "max_gap_s": 10.023
+    }
+   },
+   "rid": [
+    {
+     "uas_id": "SIM-FT6-B18399",
+     "n": 94,
+     "span_s": 93.2,
+     "rate_hz": 1.0,
+     "max_gap_s": 1.007,
+     "missed_gaps": 0
+    }
+   ],
+   "clock": {
+    "ptp_locked": true,
+    "ptp_offset_ns": 180.0,
+    "status_t_station": "2026-12-03T03:49:42.807Z"
+   },
+   "status": {
+    "time": {
+     "tStation": "2026-12-03T03:49:42.807Z"
+    },
+    "power": "grid",
+    "stream": "status",
+    "sensors": {
+     "rid": "ok",
+     "ups": "ok",
+     "adsb": "ok",
+     "weather": "ok"
+    },
+    "backhaul": "fiber",
+    "cameraOn": true,
+    "ptpLocked": true,
+    "videoKbps": 25000.0,
+    "videoMode": "4k",
+    "safetyKbps": 10.86,
+    "spectrumOn": true,
+    "ptpOffsetNs": 180.0,
+    "policyVersion": "local-L0",
+    "storageFreeGb": 48.0,
+    "bufferedRecords": 1,
+    "centralReachable": true
+   }
+  }
+ },
+ "FT-6": {
+  "test": "FT-6",
+  "name": "Bay thử: Remote ID qua trạm",
+  "from": "2026-12-03T03:42:26+00:00",
+  "to": "2026-12-03T03:44:37+00:00",
+  "uas_id": "SIM-FT6-B18399",
+  "criteria": [
+   {
+    "criterion": "Trạm nhận Remote ID của phương tiện",
+    "pass": true,
+    "measured": 131,
+    "limit": "> 0"
+   },
+   {
+    "criterion": "Tần suất Remote ID ≥ 1 Hz",
+    "pass": true,
+    "measured": 1.0,
+    "limit": "≥ 1 Hz"
+   },
+   {
+    "criterion": "Mất bản tin Remote ID (khoảng > 1,5 s)",
+    "pass": null,
+    "measured": {
+     "max_gap_s": 1.02,
+     "missed_gaps": 0
+    },
+    "limit": "ghi nhận để đánh giá vùng phủ",
+    "info": true
+   },
+   {
+    "criterion": "Độ trễ Remote ID p95 (nguồn → B1)",
+    "pass": true,
+    "measured": 0.152,
+    "limit": "≤ 3.0 s"
+   }
+  ],
+  "quality": {
+   "station_id": "RIS-1",
+   "from": "2026-12-03T03:42:26.000Z",
+   "to": "2026-12-03T03:44:37.032Z",
+   "streams": {
+    "adsb": {
+     "n": 256,
+     "n_live": 256,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.058,
+      "p95": 0.101,
+      "p99": 0.106,
+      "max": 0.111
+     },
+     "source_to_station_s": {
+      "p50": 0.203,
+      "p95": 0.7,
+      "p99": 0.701,
+      "max": 0.702
+     },
+     "max_gap_s": 1.002
+    },
+    "rid": {
+     "n": 131,
+     "n_live": 131,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.055,
+      "p95": 0.101,
+      "p99": 0.107,
+      "max": 0.111
+     },
+     "source_to_station_s": {
+      "p50": 0.051,
+      "p95": 0.051,
+      "p99": 0.052,
+      "max": 0.064
+     },
+     "max_gap_s": 1.02
+    },
+    "status": {
+     "n": 130,
+     "n_live": 130,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.061,
+      "p95": 0.106,
+      "p99": 0.11,
+      "max": 0.113
+     },
+     "source_to_station_s": null,
+     "max_gap_s": 1.01
+    },
+    "weather": {
+     "n": 13,
+     "n_live": 13,
+     "n_backfill": 0,
+     "station_to_b1_s": {
+      "p50": 0.053,
+      "p95": 0.091,
+      "p99": 0.098,
+      "max": 0.1
+     },
+     "source_to_station_s": null,
+     "max_gap_s": 10.036
+    }
+   },
+   "rid": [
+    {
+     "uas_id": "SIM-FT6-B18399",
+     "n": 131,
+     "span_s": 130.3,
+     "rate_hz": 1.0,
+     "max_gap_s": 1.02,
+     "missed_gaps": 0
+    }
+   ],
+   "clock": {
+    "ptp_locked": true,
+    "ptp_offset_ns": 180.0,
+    "status_t_station": "2026-12-03T03:44:36.387Z"
+   },
+   "status": {
+    "time": {
+     "tStation": "2026-12-03T03:44:36.387Z"
+    },
+    "power": "grid",
+    "stream": "status",
+    "sensors": {
+     "rid": "ok",
+     "ups": "ok",
+     "adsb": "ok",
+     "weather": "ok"
+    },
+    "backhaul": "fiber",
+    "cameraOn": true,
+    "ptpLocked": true,
+    "videoKbps": 25000.0,
+    "videoMode": "4k",
+    "safetyKbps": 10.87,
+    "spectrumOn": true,
+    "ptpOffsetNs": 180.0,
+    "policyVersion": "a9876593fa11",
+    "storageFreeGb": 48.0,
+    "bufferedRecords": 0,
+    "centralReachable": true
+   }
+  }
+ }
+}
