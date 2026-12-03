@@ -50,7 +50,8 @@ Bảng dưới đối chiếu trạng thái trên `main` ngày 2026-12-03. "Bả
 - **USS hành lang:** B1 **chưa nối DSS**. Chưa có ý định bay F3548 và Network Remote ID F3411. Hai việc này được hoãn ở bước 3
   (`airspace-and-clearance.md` mục 5) và bước 4 (`telemetry-and-monitoring.md` mục 4), chờ chốt D1.
 
-Đây là phần việc lớn nhất còn lại của phiên bản đầu tiên. Cách làm phụ thuộc D1: B1 tự làm USS hay dùng Flight Blender.
+Đây là phần việc lớn nhất còn lại của phiên bản đầu tiên. **D1 đã chốt (Vu, 2026-12-03):** B1 tự làm USS hành lang
+(API USS F3548, Network Remote ID F3411) và dùng InterUSS DSS trên YugabyteDB; không dùng Flight Blender.
 
 ## 4. Thứ tự đề xuất
 
