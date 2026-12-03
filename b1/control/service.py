@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from b1 import geo
 from b1.audit.service import Actor
 from b1.control.commands import KIND_TEXT, KINDS, CommandService, iso
-from b1.control.models import Counter, Mission, StopOrder
+from b1.control.models import Command, Counter, Mission, StopOrder
 
 log = logging.getLogger("b1.control")
 LEVEL_TEXT = {1: "dừng thiết bị", 2: "dừng khối", 3: "dừng toàn hành lang"}
@@ -361,3 +361,20 @@ class ControlService:
             with self.sm() as s:
                 m = s.get(Mission, mid)
             self._mission_stops(Actor(m.activated_by, "system:b1 (nhiệm vụ tới giờ)", (), None), mid)
+
+    # ---------- số liệu theo kỳ (F-09) ----------
+
+    def period_stats(self, since: dt.datetime, until: dt.datetime) -> dict:
+        """Lệnh dừng theo cấp, lệnh tới phương tiện theo loại và trạng thái, nhiệm vụ an ninh – quốc phòng trong kỳ."""
+        from b1.periodstats import count_by, in_period, seconds_stats
+        with self.sm() as s:
+            stops = count_by(s, StopOrder.level, in_period(StopOrder.issued_at, since, until))
+            cw = in_period(Command.issued_at, since, until)
+            cmd_kind = count_by(s, Command.kind, cw)
+            cmd_state = count_by(s, Command.state, cw)
+            acks = s.execute(select(Command.issued_at, Command.acked_at).where(cw, Command.acked_at.is_not(None))).all()
+            missions = count_by(s, Mission.state, in_period(Mission.activated_at, since, until))
+        return {"stop_orders": sum(stops.values()), "stop_orders_by_level": {f"cấp {k}": v for k, v in stops.items()},
+                "commands": sum(cmd_kind.values()), "commands_by_kind": cmd_kind, "commands_by_state": cmd_state,
+                "command_ack_time": seconds_stats([(b - a).total_seconds() for a, b in acks]),
+                "missions": sum(missions.values())}

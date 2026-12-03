@@ -129,3 +129,12 @@ class AuditService:
             q = q.where(AuditLog.target_id == target_id)
         with self.sm() as s:
             return list(s.scalars(q.order_by(AuditLog.seq).limit(min(limit, 1000))).all())
+
+    def period_stats(self, since: dt.datetime, until: dt.datetime) -> dict:
+        """Số bản ghi, số lần bị từ chối trong kỳ; trạng thái chuỗi và mã băm đầu chuỗi lúc lập (mốc công bố ra ngoài)."""
+        with self.sm() as s:
+            w = (AuditLog.at >= since) & (AuditLog.at < until)
+            n, denied = s.execute(select(func.count(), func.count().filter(AuditLog.outcome == "denied")).where(w)).one()
+        v = self.verify_chain()
+        return {"events": int(n), "denied": int(denied), "chain_ok": v["ok"], "chain_records": v["records"],
+                "chain_head": v.get("head"), "first_bad_seq": v.get("first_bad_seq")}

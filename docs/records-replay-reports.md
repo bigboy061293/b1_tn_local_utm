@@ -78,6 +78,42 @@ Bảng `records.test_report`; mỗi báo cáo dựa trên đúng một phiên b�
 
 Giả định chờ duyệt: danh sách 11 nhóm; kỹ thuật viên bay thử và Trưởng bộ phận viết, Trưởng bộ phận ký; PDF chưa đạt PDF/A-3.
 
+## Báo cáo tháng, báo cáo đột xuất (F-09)
+
+Mã `b1/records/period.py`. Báo cáo sự cố 5–10 phút đã có ở bước 5 (`docs/stop-ladder-and-incidents.md`).
+
+- **Báo cáo tháng** `BCT-YYYY-MM`: kỳ là một tháng theo giờ Việt Nam. Ngày đầu tháng, vòng kiểm định kỳ tự lập nháp cho tháng
+  trước. Lập lại cùng tháng khi còn nháp thì chỉ tính lại số liệu; đã ký thì không lập lại.
+- **Báo cáo đột xuất** `BCDX-YYYYMMDD-xxxx`: kỳ tuỳ chọn, tối đa 366 ngày; bắt buộc ghi ai yêu cầu và vì sao.
+- **Số liệu:** mỗi dịch vụ tự tính trên bảng của mình qua `period_stats(since, until)`; dịch vụ báo cáo không đọc thẳng bảng
+  của dịch vụ khác (AT-13). Có 8 nhóm:
+  1. chuyến bay và cho phép cất cánh;
+  2. yêu cầu bay, lần chặn theo quy tắc;
+  3. kích hoạt khối;
+  4. cảnh báo theo loại, mức và thời gian tới khi xác nhận;
+  5. lệnh dừng theo cấp, lệnh tới phương tiện, nhiệm vụ an ninh – quốc phòng;
+  6. sự cố, số báo cáo gửi đúng hạn;
+  7. báo cáo kết quả bay thử;
+  8. nhật ký truy vết: số bản ghi, lần bị từ chối, chuỗi mã băm và mã băm đầu chuỗi.
+
+  Một nhóm lỗi thì ghi lỗi trong nhóm đó, các nhóm khác vẫn có.
+- **Viết, ký:** Kỹ thuật viên bay thử hoặc Trưởng bộ phận viết tóm tắt và ghi chú từng nhóm (`REPORT_EDIT`). Trưởng bộ phận ký
+  (`REPORT_SIGN`, xác thực đa yếu tố). Khi ký, B1 tính lại số liệu, dựng PDF, lưu kho ghi một lần, ký JWS gồm mã băm PDF, mã băm
+  nội dung và mã băm đầu chuỗi nhật ký. Đã ký thì trigger chặn sửa, xoá.
+- **Mốc nhật ký:** PDF in số bản ghi và mã băm đầu chuỗi lúc ký. Gửi báo cáo tháng ra ngoài B1 tức là công bố mốc. Ai giữ bản
+  PDF đều kiểm được nhật ký sau này chưa bị ghi lại (xem `docs/acceptance/step8-at10.md` khi PR AT-10 vào).
+- **API:**
+  - `POST /v1/period-reports` `{kind: monthly, month}` hoặc `{kind: ad_hoc, start, end, reason}`;
+  - `GET /v1/period-reports`, `GET /v1/period-reports/{id}`;
+  - `PATCH /v1/period-reports/{id}` `{summary, notes}`;
+  - `POST /v1/period-reports/{id}/refresh`;
+  - `POST /v1/period-reports/{id}/sign` `{confirm: true}`;
+  - `GET /v1/period-reports/{id}/pdf`.
+
+  Tài khoản chỉ đọc (cơ quan quản lý, kiểm toán) xem và tải PDF được.
+- **Chưa có:** chỉ tiêu Mục 10.6 của Đề án Hành lang (F-13, phiên bản 2); mẫu trình bày theo văn bản hành chính khi có mẫu của
+  tỉnh; thời hạn lưu báo cáo theo kỳ trong danh mục dữ liệu (F-11).
+
 ## Quản lý dữ liệu (F-11, Mục 7.2)
 
 Dịch vụ `b1/datagov`. Không có bảng riêng: đọc và xoá qua API Python của từng dịch vụ sở hữu kho (AT-13).

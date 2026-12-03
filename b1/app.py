@@ -116,6 +116,12 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
                                       surveillance=app.state.surveillance)
     app.state.reports = ReportService(app.state.sessionmaker, settings, app.state.records, app.state.monitor, app.state.signer,
                                       app.state.audit)
+    from b1.records.period import PeriodReportService
+    app.state.period_reports = PeriodReportService(
+        app.state.sessionmaker, app.state.records, app.state.signer, app.state.audit,
+        sources={"flights": app.state.operations, "scheduling": app.state.scheduling, "airspace": app.state.airspace,
+                 "alerts": app.state.monitor, "control": app.state.control, "incidents": app.state.incidents,
+                 "test_reports": app.state.reports, "audit": app.state.audit})
     app.state.netrid = NetridService(app.state.sessionmaker, app.state.signer, app.state.commands, app.state.audit)
     app.state.datagov = DataGovService(settings, records=app.state.records, reports=app.state.reports, telemetry=app.state.telemetry,
                                        surveillance=app.state.surveillance, monitor=app.state.monitor, audit=app.state.audit,
@@ -123,7 +129,8 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.oversight = OversightService(monitor=app.state.monitor, airspace=app.state.airspace, operations=app.state.operations)
     app.state.monitor.control, app.state.monitor.commands = app.state.control, app.state.commands
     app.state.monitor.periodic += [app.state.commands.tick, app.state.control.tick, app.state.incidents.tick,
-                               app.state.records.tick, app.state.reports.tick, app.state.datagov.tick]
+                               app.state.records.tick, app.state.reports.tick, app.state.datagov.tick,
+                               app.state.period_reports.tick]
     app.state.scheduling.mission_conflict = app.state.control.mission_conflict
     app.state.degradation = DegradationService(settings, surveillance=app.state.surveillance, airspace=app.state.airspace,
                                                monitor=app.state.monitor)

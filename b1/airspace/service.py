@@ -322,3 +322,14 @@ class AirspaceService:
                                 "value": p["ceiling"]["value"], "reference": p["ceiling"]["reference"],
                                 "inclusive": p["ceiling"].get("inclusive", True)})
             return sorted(out, key=lambda e: e["km_start"])
+
+    # ---------- số liệu theo kỳ (F-09) ----------
+
+    def period_stats(self, since: dt.datetime, until: dt.datetime) -> dict:
+        """Gói kích hoạt có khung giờ bắt đầu trong kỳ theo trạng thái; số lần kích hoạt thật, theo khối."""
+        from b1.periodstats import count_by, in_period
+        with self.sm() as s:
+            by_state = count_by(s, Activation.state, in_period(Activation.starts_at, since, until))
+            per_block = count_by(s, Activation.block_id, in_period(Activation.activated_at, since, until))
+        return {"activations": sum(by_state.values()), "activations_by_state": by_state, "activated": sum(per_block.values()),
+                "activated_by_block": per_block}

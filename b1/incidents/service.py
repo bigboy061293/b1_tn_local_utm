@@ -255,3 +255,19 @@ class IncidentService:
             if x is None:
                 raise IncidentError(404, "không có sự cố")
         return self.refresh(incident_id) if x.state == "draft" else incident_out(x)
+
+    # ---------- số liệu theo kỳ (F-09) ----------
+
+    def period_stats(self, since: dt.datetime, until: dt.datetime) -> dict:
+        """Sự cố trong kỳ theo loại; số báo cáo đã gửi và gửi đúng hạn 10 phút."""
+        from b1.periodstats import count_by, in_period
+        with self.sm() as s:
+            w = in_period(Incident.started_at, since, until)
+            by_kind = count_by(s, Incident.kind, w)
+            rows = s.execute(select(Incident.ref, Incident.kind, Incident.severity, Incident.title, Incident.started_at,
+                                    Incident.state, Incident.signed_at, Incident.due_at).where(w).order_by(Incident.started_at)).all()
+        submitted = [r for r in rows if r.state == "submitted"]
+        return {"incidents": len(rows), "incidents_by_kind": by_kind, "submitted": len(submitted),
+                "submitted_on_time": sum(1 for r in submitted if r.signed_at and r.signed_at <= r.due_at),
+                "items": [{"ref": r.ref, "kind": r.kind, "severity": r.severity, "title": r.title,
+                           "started_at": r.started_at.isoformat(timespec="seconds"), "state": r.state} for r in rows]}
