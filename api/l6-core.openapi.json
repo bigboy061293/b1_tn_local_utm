@@ -2045,6 +2045,55 @@
     }
    }
   },
+  "/v1/flights/{flight_id}/operational-intents": {
+   "get": {
+    "tags": [
+     "Chuyến bay"
+    ],
+    "summary": "Get Operational Intents",
+    "description": "Ý định bay F3548 B1 đã gửi lên DSS cho chuyến (mới nhất ở cuối), kể cả lỗi gửi gần nhất.",
+    "operationId": "get_operational_intents_v1_flights__flight_id__operational_intents_get",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true
+         },
+         "title": "Response Get Operational Intents V1 Flights  Flight Id  Operational Intents Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/flights/{flight_id}/clearance": {
    "get": {
     "tags": [

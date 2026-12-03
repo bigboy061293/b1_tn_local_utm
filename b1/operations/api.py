@@ -148,6 +148,13 @@ def clear_takeoff(flight_id: uuid.UUID, body: ClearanceIn, request: Request,
     return {**_out(f), "clearance": {"id": str(c.id), "sha256": digest, "signature": jws}}
 
 
+@router.get("/{flight_id}/operational-intents")
+def get_operational_intents(flight_id: uuid.UUID, request: Request,
+                            p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> list[dict]:
+    """Ý định bay F3548 B1 đã gửi lên DSS cho chuyến (mới nhất ở cuối), kể cả lỗi gửi gần nhất."""
+    return request.app.state.uss.for_flight(flight_id)
+
+
 @router.get("/{flight_id}/clearance")
 def get_clearance(flight_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL)),
                   s: Session = Depends(get_session)) -> dict:

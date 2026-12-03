@@ -142,5 +142,18 @@ class Settings(BaseSettings):
     retention_days_security: int | None = None
     retention_auto: bool = False
     retention_interval_s: float = 3600.0
+    # USS hành lang (ASTM F3548-21): gửi ý định bay của chuyến B1 lên DSS InterUSS. Tắt mặc định.
+    uss_enabled: bool = False
+    dss_url: str = "http://localhost:8001"
+    dss_audience: str | None = None        # mặc định: tên máy trong dss_url
+    uss_base_url: str = "http://localhost:8000"  # địa chỉ USS của B1 mà USS khác gọi tới
+    uss_auth_kind: Literal["oauth2", "dummy"] = "oauth2"
+    uss_token_url: str = "http://localhost:8085/token"
+    uss_client_id: str = "b1"
+    uss_client_secret_file: str | None = None
+    uss_inset_m: float = 50.0              # co đa giác khối vào trong để hai khối liền nhau không chồng nhau
+    uss_priority: int = 0
+    uss_sync_s: float = 5.0
+    uss_horizon_h: float = 72.0            # chỉ gửi chuyến bắt đầu trong khoảng này
     # Chạy vòng kiểm định kỳ trong tiến trình API (tắt khi chạy tiến trình giám sát riêng).
     monitor_background: bool = True
