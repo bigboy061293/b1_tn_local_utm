@@ -1,0 +1,63 @@
+# promtool test rules deploy/monitoring/b1-slo.test.yml
+rule_files: [rules/b1-slo.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="b1",instance="b1-api:8000"}'
+        values: '1 1 1 0 0 0 0 0 0 0'
+      - series: 'b1_ready{job="b1",instance="b1-api:8000"}'
+        values: '1 1 1 stale'
+      - series: 'b1_operating{job="b1",instance="b1-api:8000"}'
+        values: '1 1 1 stale'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: B1Down
+        exp_alerts:
+          - exp_labels: {severity: critical, job: b1, instance: "b1-api:8000"}
+            exp_annotations:
+              summary: "B1 không trả lời"
+              description: "Prometheus không đọc được chỉ số của b1-api:8000 trong 1 phút. Xem docs/ops-monitoring.md."
+    promql_expr_test:
+      - expr: b1:available
+        eval_time: 1m
+        exp_samples:
+          - labels: 'b1:available{job="b1",instance="b1-api:8000"}'
+            value: 0
+      - expr: b1:operating
+        eval_time: 2m
+        exp_samples:
+          - labels: 'b1:operating{job="b1",instance="b1-api:8000"}'
+            value: 1
+  - interval: 1m
+    input_series:
+      # Cảnh báo mất 3 s mỗi lần, 10 lần mỗi phút: p95 quá 2 s
+      - series: 'b1_alert_latency_seconds_bucket{job="b1",kind="CEILING",severity="warning",le="2.0"}'
+        values: '0+0x20'
+      - series: 'b1_alert_latency_seconds_bucket{job="b1",kind="CEILING",severity="warning",le="3.0"}'
+        values: '0+10x20'
+      - series: 'b1_alert_latency_seconds_bucket{job="b1",kind="CEILING",severity="warning",le="+Inf"}'
+        values: '0+10x20'
+      - series: 'b1_operating{job="b1"}'
+        values: '1+0x20'
+      # Một khoảng mất theo dõi 45 s
+      - series: 'b1_live_tracking_gap_seconds_bucket{job="b1",le="30.0"}'
+        values: '0+120x20'
+      - series: 'b1_live_tracking_gap_seconds_count{job="b1"}'
+        values: '0+120x10 1321+120x10'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: B1AlertLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, slo: alert_latency}
+            exp_annotations:
+              summary: "Độ trễ cảnh báo p95 2.95 s, quá 2,0 s (Mục 8.1)"
+      - eval_time: 12m
+        alertname: B1LiveTrackingGap
+        exp_alerts:
+          - exp_labels: {severity: warning, slo: live_tracking_gap}
+            exp_annotations:
+              summary: "Có chuyến đang bay mất theo dõi trực tiếp quá 30 giây (Mục 8.1)"
+      - eval_time: 3m
+        alertname: B1LiveTrackingGap
+        exp_alerts: []

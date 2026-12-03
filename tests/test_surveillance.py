@@ -202,3 +202,28 @@ def test_rid_goes_to_flight_not_ct_session_of_same_uas(client, app, flying, make
     post(client, station(make_user, "RIS-1"), "RIS-1", [rid(t, f["uas"], lon, lat)])
     _, aud = make_user(Role.AUDITOR)
     assert client.get(f"/v1/surveillance/flights/{f['fid']}/rid-reconciliation", headers=aud).json()["matched"] == 1
+
+
+def test_rid_reconciliation_first_reports_from_many_stations_concurrently(app):
+    """Năm trạm cùng báo bản tin Remote ID đầu tiên của một chuyến: không trùng khoá chính (lỗi 500 thấy ở bản sao số bước 7)."""
+    import threading
+
+    from b1.surveillance.models import RidReconciliation
+    errs = []
+    for _ in range(20):
+        fid = uuid.uuid4()
+        start = threading.Barrier(5)
+
+        def go(sid, fid=fid, start=start):
+            start.wait()
+            try:
+                app.state.surveillance._count(fid, "UAS-RACE", sid, 12.0, True)
+            except Exception as e:  # noqa: BLE001
+                errs.append(e)
+        ths = [threading.Thread(target=go, args=(f"RIS-{i}",)) for i in range(1, 6)]
+        [t.start() for t in ths]
+        [t.join() for t in ths]
+        with app.state.sessionmaker() as s:
+            x = s.get(RidReconciliation, fid)
+            assert x.total == 5 and len(x.by_station) == 5
+    assert not errs, errs[:1]

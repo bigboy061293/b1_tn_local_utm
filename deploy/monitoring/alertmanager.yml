@@ -1,0 +1,25 @@
+# Alertmanager cho B1: gửi cảnh báo vận hành hệ thống tới kỹ sư công nghệ thông tin trực.
+# Cảnh báo an toàn bay (lệch tuyến, mất telemetry...) KHÔNG đi đường này: chúng hiện trên màn hình vận hành của B1.
+# Điền máy chủ thư, người nhận (hoặc webhook nhắn tin) khi chốt hạ tầng; mật khẩu đặt ở tệp riêng.
+route:
+  receiver: it-oncall
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 2h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: it-oncall
+      repeat_interval: 30m
+receivers:
+  - name: it-oncall
+    email_configs:
+      - to: it-oncall@example.invalid
+        from: b1-alerts@example.invalid
+        smarthost: smtp.example.invalid:587
+        auth_username: b1-alerts@example.invalid
+        auth_password_file: /etc/alertmanager/smtp.pass
+        send_resolved: true
+inhibit_rules:
+  - source_matchers: [alertname="B1Down"]
+    target_matchers: [alertname=~"B1NotReady|B1.*Latency.*|B1TelemetryIngestSlow"]

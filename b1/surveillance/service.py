@@ -262,8 +262,11 @@ class SurveillanceService:
 
     def _count(self, fid: uuid.UUID, uas: str, sid: str, dist: float | None, matched: bool) -> None:
         with self.sm() as s:
-            x = s.get(RidReconciliation, fid, with_for_update=True) or RidReconciliation(
+            # Nhiều trạm cùng báo bản tin đầu của một chuyến: tạo dòng bằng ON CONFLICT rồi khoá dòng (tránh trùng khoá chính).
+            s.execute(insert(RidReconciliation).values(
                 flight_id=fid, uas_id=uas, total=0, matched=0, mismatched=0, no_telemetry=0, max_distance_m=0.0, by_station={})
+                .on_conflict_do_nothing(index_elements=["flight_id"]))
+            x = s.get(RidReconciliation, fid, with_for_update=True)
             x.total += 1
             if dist is None:
                 x.no_telemetry += 1
