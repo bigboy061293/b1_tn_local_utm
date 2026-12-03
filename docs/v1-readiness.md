@@ -24,7 +24,7 @@ Bảng dưới đối chiếu trạng thái trên `main` ngày 2026-12-03. "Bả
 | F-09 | Báo cáo | Chạy một phần | Báo cáo sự cố (`b1/incidents`), báo cáo kết quả bay thử (`b1/records/reports.py`) | **Chưa có báo cáo tháng và báo cáo đột xuất** (bảng `report` đã có loại `monthly`, `ad hoc`) |
 | F-10 | Bằng chứng, phát lại | Chạy | AT-11 | — |
 | F-11 | Quản lý dữ liệu | Chạy | `b1/datagov`; AT-11 | Thời hạn lưu từng nhóm chờ UBND tỉnh chốt |
-| F-12 | Quản trị người dùng | Chạy | `b1/identity`, `b1/auth.py` (MFA theo `amr`), `b1/audit` (chuỗi mã băm, giữ ≥5 năm) | Chưa có lần chạy nghiệm thu AT-10 |
+| F-12 | Quản trị người dùng | Chạy | `b1/identity`, `b1/auth.py` (MFA theo `amr`), `b1/audit` (chuỗi mã băm, giữ ≥5 năm); AT-10 | — |
 
 ## 2. Bài nghiệm thu AT-01 đến AT-13
 
@@ -39,7 +39,7 @@ Bảng dưới đối chiếu trạng thái trên `main` ngày 2026-12-03. "Bả
 | AT-07 | Qua trên bản sao số | `acceptance/step5.md` | — |
 | AT-08 | Qua trên bản sao số | `acceptance/step5.md` | — |
 | AT-09 | Qua trên bản sao số | `acceptance/step7.md`, diễn tập thực địa | Số đo thật tại trạm RIS |
-| AT-10 | **Chưa chạy** | MFA, chuỗi mã băm, `security-check`, `security-assessment.md` đã có | Lần chạy nghiệm thu trên bản sao số; biên bản của đơn vị đánh giá |
+| AT-10 | Qua trên bản sao số, trừ biên bản | `acceptance/step8-at10.md`: MFA 52/52 lần gọi đặc quyền, 12/12 vai trò khi bắt buộc MFA; tài khoản ứng dụng không sửa được nhật ký; mốc đầu chuỗi phát hiện ghi lại toàn chuỗi | Biên bản của đơn vị đánh giá độc lập |
 | AT-11 | Qua trên bản sao số | `acceptance/step6.md` | — |
 | AT-12 | Qua trên bản sao số | `acceptance/step6.md` | — |
 | AT-13 | **Chưa chạy** | Thiết kế theo nguyên tắc AT-13 (`data-model.md`, kho đối tượng có thể thay, mô-đun I-02 chọn bằng cấu hình) | Lần chạy chứng minh: thay một thành phần lưu trữ và một mô-đun kết nối, bộ kiểm thử lớp quy tắc không đổi vẫn qua |
@@ -58,7 +58,7 @@ Bảng dưới đối chiếu trạng thái trên `main` ngày 2026-12-03. "Bả
 | Việc | Nội dung | Phụ thuộc |
 |---|---|---|
 | 8a | Bảng này; sửa luồng trực tiếp ≥5 Hz | — |
-| 8b | Nghiệm thu AT-10 và AT-13 trên bản sao số | — |
+| 8b | Nghiệm thu AT-10 (xong) và AT-13 trên bản sao số | — |
 | 8c | Báo cáo tháng, báo cáo đột xuất (F-09); đánh giá thời tiết "được bay / thận trọng / không bay" cho xếp lịch và cho phép cất cánh (F-02, F-04) | — |
 | 8d | USS hành lang F3548: ý định bay qua DSS, API USS cho USS khác; chạy `uss_qualifier` | D1 |
 | 8e | Network Remote ID F3411 qua USS của B1; chạy lại AT-05 toàn tuyến | D1, 8d |

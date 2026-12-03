@@ -407,7 +407,76 @@
      "Nhật ký truy vết"
     ],
     "summary": "Verify",
+    "description": "Kiểm chuỗi mã băm; kèm `anchor_seq`, `anchor_hash` đã công bố thì kiểm thêm mốc đó còn nguyên.",
     "operationId": "verify_v1_audit_verify_get",
+    "parameters": [
+     {
+      "name": "anchor_seq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Anchor Seq"
+      }
+     },
+     {
+      "name": "anchor_hash",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Anchor Hash"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Verify V1 Audit Verify Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/audit/anchor": {
+   "get": {
+    "tags": [
+     "Nhật ký truy vết"
+    ],
+    "summary": "Anchor",
+    "description": "Mã băm đầu chuỗi để công bố ra ngoài B1 (báo cáo tháng, gửi cơ quan quản lý).",
+    "operationId": "anchor_v1_audit_anchor_get",
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -416,7 +485,7 @@
         "schema": {
          "additionalProperties": true,
          "type": "object",
-         "title": "Response Verify V1 Audit Verify Get"
+         "title": "Response Anchor V1 Audit Anchor Get"
         }
        }
       }

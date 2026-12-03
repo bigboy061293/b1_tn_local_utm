@@ -76,11 +76,12 @@ DISCLAIMERS = [
 
 def create_app(settings: Settings | None = None, *, create_schema: bool = True) -> FastAPI:
     settings = settings or Settings()
-    findings = security_enforce(settings)  # vận hành thật mà cấu hình chưa an toàn thì dừng ở đây
-    app = FastAPI(title="B1 Tây Ninh Local UTM", version="0.2.0-dev", lifespan=_lifespan)
+    findings = security_enforce(settings)  # vận hành thật mà cấu hình chưa an toàn thì dừng ở đây, trước khi chạm CSDL
     engine = make_engine(settings.database_url)
-    if create_schema:
+    if create_schema and settings.db_manage_schema:
         init_db(engine)
+    findings += security_enforce(settings, engine)  # quyền CSDL của ứng dụng trên nhật ký truy vết (AT-10)
+    app = FastAPI(title="B1 Tây Ninh Local UTM", version="0.2.0-dev", lifespan=_lifespan)
     app.state.settings = settings
     app.state.security_findings = findings
     app.state.engine = engine

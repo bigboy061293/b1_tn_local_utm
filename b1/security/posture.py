@@ -104,9 +104,22 @@ def check(s: Settings) -> list[Finding]:
     return out
 
 
-def enforce(s: Settings) -> list[Finding]:
-    """Gọi khi khởi động. Vận hành thật mà còn mục nghiêm trọng thì dừng; môi trường phát triển chỉ trả danh sách."""
-    found = check(s)
+def check_db(engine) -> list[Finding]:
+    """Quyền của tài khoản CSDL ứng dụng trên nhật ký truy vết (AT-10: nhật ký không sửa được)."""
+    from b1.db import app_privilege_findings
+
+    try:
+        found = app_privilege_findings(engine)
+    except Exception as e:  # noqa: BLE001
+        return [Finding("db.privileges.unknown", "warn", f"không kiểm được quyền CSDL của ứng dụng: {type(e).__name__}")]
+    hint = " Chủ sở hữu chạy `python -m b1.admin db-setup --app-role <tài khoản ứng dụng>`, ứng dụng đặt B1_DB_MANAGE_SCHEMA=false."
+    return [Finding(i, "critical", m + "." + hint) for i, m in found]
+
+
+def enforce(s: Settings, engine=None) -> list[Finding]:
+    """Gọi khi khởi động. Vận hành thật mà còn mục nghiêm trọng thì dừng; môi trường phát triển chỉ trả danh sách.
+    Không có `engine`: chỉ kiểm cấu hình, chưa chạm CSDL. Có `engine`: chỉ kiểm quyền CSDL (gọi sau khi đã kiểm cấu hình)."""
+    found = check(s) if engine is None else check_db(engine)
     if s.deployment == "production":
         crit = [f for f in found if f.level == "critical"]
         if crit:

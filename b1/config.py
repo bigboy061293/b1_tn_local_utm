@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     mfa_amr_values: list[str] = ["mfa", "otp", "hwk", "swk"]
     # Mọi truy cập từ xa phải có MFA (Đặc tả Mục 1.1). Bật khi B1 mở ra ngoài mạng vận hành.
     require_mfa_all: bool = False
+    # Ứng dụng tự tạo lược đồ khi khởi động (phát triển). Vận hành: đặt false, chủ sở hữu chạy `python -m b1.admin db-setup`.
+    db_manage_schema: bool = True
 
     area_scope: str = "corridor-tn"
 

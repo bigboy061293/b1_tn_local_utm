@@ -55,8 +55,9 @@ Nguồn: `b1/identity/roles.py`. AT-04 kiểm dòng `flight.clear_takeoff` với
 1. **"Khi trực"** (đã làm ở bước 3): Trưởng bộ phận chỉ cho phép cất cánh khi có ca trực đang hiệu lực
    (`/v1/duty/shifts`, thông số `B1_DUTY_REQUIRED_ROLES`). Cán bộ an toàn bay trực ban chưa bị đòi ca, vì vai trò đã là trực
    ban; thêm `duty_safety_officer` vào thông số nếu cần siết. Xem `docs/airspace-and-clearance.md`.
-2. **Vận hành:** tài khoản CSDL của ứng dụng chỉ được `INSERT, SELECT` trên `audit.audit_log`; chủ sở hữu bảng là tài
-   khoản khác. Định kỳ công bố mã băm đầu chuỗi ra ngoài hệ thống (ví dụ in vào báo cáo tháng) để phát hiện cả trường
-   hợp ghi lại toàn bộ chuỗi.
+2. **Vận hành** (đã làm ở việc 8b): `python -m b1.admin db-setup --app-role <tài khoản>` chạy bằng chủ sở hữu, cấp cho
+   tài khoản ứng dụng chỉ `INSERT, SELECT` trên `audit.audit_log`; ứng dụng đặt `B1_DB_MANAGE_SCHEMA=false`. B1 kiểm quyền
+   này khi khởi động (`check_db`). Mốc đầu chuỗi: `GET /v1/audit/anchor` hoặc `python -m b1.admin audit-anchor`, kiểm lại
+   bằng `GET /v1/audit/verify?anchor_seq=…&anchor_hash=…`; còn phải in vào báo cáo tháng (việc 8c).
 3. **Lưu 5 năm:** phân vùng theo năm, chuyển phân vùng cũ sang kho lưu trữ; làm ở bước 6 cùng thời hạn lưu (F-11).
 4. **Migration:** lược đồ đang tạo bằng `create_all`; chuyển sang Alembic khi lược đồ bước 2 ổn định.

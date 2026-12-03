@@ -83,7 +83,7 @@ giữ bằng chứng → báo cáo.
 |---|---|---|---|
 | A1 | Truy cập từ xa có MFA (Mục 1.1) | B1 | `B1_REQUIRE_MFA_ALL=true`. Khi vận hành, B1 không khởi động nếu chưa bật. Thao tác đặc quyền luôn đòi MFA (`docs/identity-and-audit.md`) |
 | A2 | Quyền tối thiểu theo vai trò | B1 | Ma trận quyền; 52 thao tác ghi bị chặn với tài khoản chỉ đọc (AT-12) |
-| A3 | Nhật ký kiểm toán không sửa được | B1 | Nối chuỗi SHA-256, `python -m b1.admin verify-audit` |
+| A3 | Nhật ký kiểm toán không sửa được | B1 | Nối chuỗi SHA-256, `python -m b1.admin verify-audit`. Ứng dụng chạy bằng tài khoản CSDL riêng, chỉ INSERT, SELECT trên nhật ký (`python -m b1.admin db-setup --app-role <tài khoản>`, `B1_DB_MANAGE_SCHEMA=false`); khi vận hành, B1 không khởi động nếu tài khoản của nó là chủ sở hữu hoặc sửa được nhật ký. Mốc đầu chuỗi (`python -m b1.admin audit-anchor`) công bố hằng tháng ra ngoài B1, kiểm bằng `verify-audit --anchor SEQ:HASH`. Chạy nghiệm thu: `docs/acceptance/step8-at10.md` |
 | A4 | Ký điện tử khi cho phép cất cánh, ký lệnh | B1 | ES256 có xác thực lại (`auth_time`), lệnh ký JWS |
 | A5 | Token telemetry đúng phạm vi | B1 | `telemetry:write`; B1 không khởi động khi tắt kiểm này ở chế độ vận hành |
 | A6 | Giới hạn tải | B1 + Mẫu | Gửi bù có hạn mức theo chuyến (429); cổng vào giới hạn 50 yêu cầu/giây mỗi địa chỉ ở cổng 443 |
