@@ -374,7 +374,7 @@ def test_nonconforming_and_contingent(uss):
 
 
 @pytest.fixture
-def uss_api(app, uss, monkeypatch, tmp_path):
+def uss_api(app, uss, tmp_path):
     """Bật API USS trên app dùng chung, với khoá công khai thử cho token hệ sinh thái."""
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
@@ -386,9 +386,9 @@ def uss_api(app, uss, monkeypatch, tmp_path):
     pem.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
     s = app.state.settings.model_copy(update={"uss_enabled": True, "uss_public_key_file": str(pem),
                                               "uss_base_url": "http://b1.test"})
-    monkeypatch.setattr(app.state, "settings", s)
-    monkeypatch.setattr(app.state, "uss_verifier", EcosystemVerifier(s))
-    monkeypatch.setattr(app.state, "uss", uss)
+    # starlette State giữ thuộc tính trong _state: đổi và trả lại tay (monkeypatch không trả lại đúng trên mọi phiên bản)
+    saved = {k: getattr(app.state, k) for k in ("settings", "uss_verifier", "uss")}
+    app.state.settings, app.state.uss_verifier, app.state.uss = s, EcosystemVerifier(s), uss
 
     def tok(scope="utm.strategic_coordination", aud="b1.test", sub="uss2"):
         import time
@@ -397,7 +397,9 @@ def uss_api(app, uss, monkeypatch, tmp_path):
         now = int(time.time())
         return {"Authorization": "Bearer " + jwt.encode({"sub": sub, "aud": aud, "scope": scope, "iss": "eco", "iat": now,
                                                          "exp": now + 300}, key, algorithm="RS256")}
-    return tok
+    yield tok
+    for k, v in saved.items():
+        setattr(app.state, k, v)
 
 
 def test_uss_api_auth_and_details(client, uss, uss_api):
