@@ -96,7 +96,8 @@ def fill_path(path: str) -> str:
 
 def start_b1(app_url: str, port: int, mfa_all: bool, log: pathlib.Path) -> subprocess.Popen:
     env = {**os.environ, "B1_DATABASE_URL": app_url, "B1_DB_MANAGE_SCHEMA": "false", "B1_JWKS_FILE": str(DEV / "jwks.json"),
-           "B1_OIDC_ISSUER": ISSUER, "B1_OIDC_AUDIENCE": AUDIENCE, "B1_REQUIRE_MFA_ALL": "true" if mfa_all else "false"}
+           "B1_OIDC_ISSUER": ISSUER, "B1_OIDC_AUDIENCE": AUDIENCE, "B1_REQUIRE_MFA_ALL": "true" if mfa_all else "false",
+           "B1_MAVLINK_UDP_PORT": str(port)}  # hai bản B1 cùng máy: mỗi bản một cổng MAVLink
     p = subprocess.Popen([sys.executable, "-m", "uvicorn", "--factory", "b1.app:create_app", "--port", str(port),
                           "--log-level", "warning"], cwd=ROOT, env=env, stdout=log.open("w"), stderr=subprocess.STDOUT)
     for _ in range(100):
@@ -144,7 +145,12 @@ def main() -> int:
 
     logdir = pathlib.Path(a.logdir)
     port_a, port_b = free_port(), free_port()
-    procs = [start_b1(app_url, port_a, False, logdir / "at10-b1-a.log"), start_b1(app_url, port_b, True, logdir / "at10-b1-b.log")]
+    procs = [start_b1(app_url, port_a, False, logdir / "at10-b1-a.log")]
+    try:
+        procs.append(start_b1(app_url, port_b, True, logdir / "at10-b1-b.log"))
+    except RuntimeError:
+        procs[0].kill()  # không để bản B1 thứ nhất chạy mồ côi giữ cổng
+        raise
     result: dict = {"run": {"started": started.isoformat(timespec="seconds"), "db_role": ROLE, "grants": len(grants)}}
     try:
         # ---- 1. MFA từng thao tác đặc quyền ----
@@ -275,7 +281,7 @@ def render(r: dict) -> str:
     lines = [
         "# AT-10 Bảo mật: chạy trên bản sao số",
         "",
-        f"Chạy {r['run']['started']} → {r['run']['finished']} (UTC) bằng `tools/at10_twin.py`. Số liệu đầy đủ ở `step8-at10.json`.",
+        f"Chạy {r['run']['started']} → {r['run']['finished']} (UTC) bằng `tools/at10_twin.py`. Số liệu đầy đủ ở tệp .json cùng tên.",
         "",
         "## Kết quả",
         "",

@@ -1,0 +1,703 @@
+{
+ "run": {
+  "started": "2026-12-03T15:57:24+00:00",
+  "db_role": "b1_app_at10",
+  "grants": 53,
+  "finished": "2026-12-03T15:57:36+00:00"
+ },
+ "mfa_privileged": {
+  "routes": 46,
+  "calls": 53,
+  "passed": 53,
+  "audit_denied": 53,
+  "failures": [],
+  "items": [
+   {
+    "method": "POST",
+    "path": "/v1/organizations",
+    "perm": "user.manage",
+    "role": "it_engineer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/users",
+    "perm": "user.manage",
+    "role": "it_engineer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "GET",
+    "path": "/v1/users/{user_id}",
+    "perm": "user.manage",
+    "role": "it_engineer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/users/{user_id}/roles",
+    "perm": "user.manage",
+    "role": "it_engineer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "DELETE",
+    "path": "/v1/users/{user_id}/roles/{assignment_id}",
+    "perm": "user.manage",
+    "role": "it_engineer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/users/{user_id}/disable",
+    "perm": "user.manage",
+    "role": "it_engineer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/registry/customers",
+    "perm": "customer.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "PATCH",
+    "path": "/v1/registry/customers/{customer_id}",
+    "perm": "customer.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/registry/documents/{document_id}/verify",
+    "perm": "registry.verify",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/registry/aircraft/{aircraft_id}/verify-device",
+    "perm": "registry.verify",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/registry/aircraft/{aircraft_id}/verify-registration",
+    "perm": "registry.verify",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/registry/aircraft/{aircraft_id}/conformance",
+    "perm": "conformance.record",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/registry/aircraft/{aircraft_id}/conformance",
+    "perm": "conformance.record",
+    "role": "flight_test_technician",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/scheduling/requests/{request_id}/cancel",
+    "perm": "schedule.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/scheduling/runs",
+    "perm": "schedule.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 201,
+    "ok": true
+   },
+   {
+    "method": "PUT",
+    "path": "/v1/scheduling/params/{key}",
+    "perm": "schedule.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/flights/{flight_id}/takeoff-clearance",
+    "perm": "flight.clear_takeoff",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/flights/{flight_id}/takeoff-clearance",
+    "perm": "flight.clear_takeoff",
+    "role": "duty_safety_officer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/duty/shifts",
+    "perm": "duty.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/duty/shifts/{shift_id}/cancel",
+    "perm": "duty.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "PATCH",
+    "path": "/v1/airspace/blocks/{block_id}/vertical",
+    "perm": "airspace.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/airspace/activations",
+    "perm": "airspace.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/airspace/activations/plan",
+    "perm": "airspace.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/airspace/activations/{activation_id}/coordination",
+    "perm": "airspace.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/airspace/activations/{activation_id}/activate",
+    "perm": "airspace.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/airspace/activations/{activation_id}/close",
+    "perm": "airspace.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/airspace/activations/{activation_id}/cancel",
+    "perm": "airspace.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/ct-sessions",
+    "perm": "conformance.record",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/ct-sessions",
+    "perm": "conformance.record",
+    "role": "flight_test_technician",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/ct-sessions/{session_id}/marks",
+    "perm": "conformance.record",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/ct-sessions/{session_id}/marks",
+    "perm": "conformance.record",
+    "role": "flight_test_technician",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/ct-sessions/{session_id}/evaluate",
+    "perm": "conformance.record",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/ct-sessions/{session_id}/evaluate",
+    "perm": "conformance.record",
+    "role": "flight_test_technician",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/alerts/{alert_id}/acknowledge",
+    "perm": "alert.ack",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/alerts/{alert_id}/acknowledge",
+    "perm": "alert.ack",
+    "role": "duty_safety_officer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 404,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/stops",
+    "perm": "stop.issue",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/stops",
+    "perm": "stop.issue",
+    "role": "duty_safety_officer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/stops/{stop_id}/lift",
+    "perm": "stop.issue",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/stops/{stop_id}/lift",
+    "perm": "stop.issue",
+    "role": "duty_safety_officer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/missions",
+    "perm": "mission.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/missions/{mission_id}/end",
+    "perm": "mission.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/incidents",
+    "perm": "stop.issue",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/incidents",
+    "perm": "stop.issue",
+    "role": "duty_safety_officer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/incidents/{incident_id}/sign",
+    "perm": "stop.issue",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/incidents/{incident_id}/sign",
+    "perm": "stop.issue",
+    "role": "duty_safety_officer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/reports/{report_id}/sign",
+    "perm": "report.sign",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/period-reports/{report_id}/sign",
+    "perm": "report.sign",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/netrid/devices",
+    "perm": "registry.verify",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/netrid/devices/{device_id}/revoke",
+    "perm": "registry.verify",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 422,
+    "ok": true
+   },
+   {
+    "method": "GET",
+    "path": "/v1/data/retention",
+    "perm": "data.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "method": "GET",
+    "path": "/v1/data/backup",
+    "perm": "data.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/data/retention/run",
+    "perm": "data.manage",
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "method": "POST",
+    "path": "/v1/data/retention/run",
+    "perm": "data.manage",
+    "role": "it_engineer",
+    "no_mfa": 403,
+    "no_mfa_reason": "thao tác đặc quyền phải xác thực đa yếu tố",
+    "mfa": 200,
+    "ok": true
+   }
+  ],
+  "ok": true
+ },
+ "mfa_all": {
+  "items": [
+   {
+    "role": "corridor_head",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "role": "duty_safety_officer",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "role": "radio_network_engineer",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "role": "it_engineer",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "role": "flight_test_technician",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "role": "customer_operator",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "role": "customer_training",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "role": "regulator",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "role": "low_altitude_coordination",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "role": "auditor",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "role": "province_portal",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   },
+   {
+    "role": "ris_station",
+    "no_mfa": 403,
+    "mfa": 200,
+    "ok": true
+   }
+  ],
+  "ok": true
+ },
+ "audit": {
+  "app_role_attempts": [
+   {
+    "op": "UPDATE",
+    "rejected": true,
+    "error": "permission denied for table audit_log"
+   },
+   {
+    "op": "DELETE",
+    "rejected": true,
+    "error": "permission denied for table audit_log"
+   },
+   {
+    "op": "TRUNCATE",
+    "rejected": true,
+    "error": "permission denied for table audit_log"
+   },
+   {
+    "op": "DISABLE TRIGGER",
+    "rejected": true,
+    "error": "must be owner of table audit_log"
+   },
+   {
+    "op": "DROP TRIGGER",
+    "rejected": true,
+    "error": "must be owner of relation audit_log"
+   },
+   {
+    "op": "OWNER TO",
+    "rejected": true,
+    "error": "must be owner of table audit_log"
+   },
+   {
+    "op": "DROP TABLE",
+    "rejected": true,
+    "error": "must be owner of table audit_log"
+   }
+  ],
+  "app_role_findings": [],
+  "chain_before": {
+   "ok": true,
+   "records": 69,
+   "head": "185a39133b051bca49588e29ea49a61116d703abbe11b443699ee6923e00e1b3"
+  },
+  "anchor": {
+   "seq": 69,
+   "hash": "185a39133b051bca49588e29ea49a61116d703abbe11b443699ee6923e00e1b3",
+   "at": "2026-12-03T15:57:35.554Z"
+  },
+  "tamper_one": {
+   "seq": 34,
+   "verify": {
+    "ok": false,
+    "records": 33,
+    "first_bad_seq": 34
+   }
+  },
+  "rewrite_all": {
+   "verify": {
+    "ok": true,
+    "records": 69,
+    "head": "9823692fe245427a2e161ff33ab2861f6a23f75aee0cf6c057c5da9f81c2cbc5"
+   },
+   "verify_with_anchor": {
+    "ok": false,
+    "records": 69,
+    "head": "9823692fe245427a2e161ff33ab2861f6a23f75aee0cf6c057c5da9f81c2cbc5",
+    "anchor": {
+     "seq": 69,
+     "hash": "185a39133b051bca49588e29ea49a61116d703abbe11b443699ee6923e00e1b3",
+     "found": "9823692fe245427a2e161ff33ab2861f6a23f75aee0cf6c057c5da9f81c2cbc5",
+     "match": false
+    }
+   }
+  },
+  "ok": true
+ },
+ "ok": true
+}

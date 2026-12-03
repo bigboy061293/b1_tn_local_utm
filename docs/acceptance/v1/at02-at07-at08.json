@@ -1,0 +1,587 @@
+{
+  "run": {
+    "started_at": "2026-12-03T15:59:18.287192+00:00",
+    "finished_at": "2026-12-03T16:04:32.795349+00:00",
+    "base": "http://localhost:8011"
+  },
+  "at08": {
+    "flights": {
+      "A": "fe11511d-117d-4ab6-8b14-62b7bc135390",
+      "B": "e2f12140-58ac-4310-b2d0-83773f874061",
+      "C": "d15475b9-9e14-4f70-a872-cd88f8945de8",
+      "D": "396a5dad-752c-477a-8034-1f7b47ccf47d",
+      "E (đã cho phép, chưa bay)": "e7d8ddb4-c00b-4b47-9a60-f3f867e7869f"
+    },
+    "levels": [
+      {
+        "level": 1,
+        "ref": "LD-20261203-001",
+        "action": "RTL",
+        "scope": "fe11511d-117d-4ab6-8b14-62b7bc135390",
+        "expected_vehicles": [
+          "A"
+        ],
+        "commands": [
+          {
+            "command_id": "098f315d-2bf1-4f47-ada7-70cfc3f139c4",
+            "flight_id": "fe11511d-117d-4ab6-8b14-62b7bc135390",
+            "vehicle": "A khối 1 HTTPS",
+            "kind": "RTL",
+            "source": "stop_order",
+            "state": "executing",
+            "ack_channel": "https",
+            "to_vehicle_s": 0.073,
+            "ack_s": 0.091,
+            "executing_s": 0.396,
+            "completed_s": null,
+            "sends": [
+              "https"
+            ]
+          }
+        ],
+        "wrong_flights": [],
+        "missing": [],
+        "vehicle_side_received": {
+          "A": [
+            "RTL"
+          ],
+          "B": [],
+          "C": [],
+          "D": []
+        },
+        "vehicle_wrong": [],
+        "suspended": [],
+        "expected_suspended": [],
+        "stop_audit": [
+          "control.stop.issue"
+        ],
+        "command_audit": {
+          "098f315d-2bf1-4f47-ada7-70cfc3f139c4": [
+            "control.command.issue",
+            "control.command.ack"
+          ]
+        },
+        "pass": true
+      },
+      {
+        "level": 2,
+        "ref": "LD-20261203-002",
+        "action": "HOLD",
+        "scope": "block-2",
+        "expected_vehicles": [
+          "B"
+        ],
+        "commands": [
+          {
+            "command_id": "6f172500-7fc5-4a93-bd4f-c676a6667bc1",
+            "flight_id": "e2f12140-58ac-4310-b2d0-83773f874061",
+            "vehicle": "B khối 2 MQTT",
+            "kind": "HOLD",
+            "source": "stop_order",
+            "state": "completed",
+            "ack_channel": "mqtt",
+            "to_vehicle_s": 0.008,
+            "ack_s": 0.055,
+            "executing_s": 0.309,
+            "completed_s": 0.309,
+            "sends": [
+              "mqtt"
+            ]
+          }
+        ],
+        "wrong_flights": [],
+        "missing": [],
+        "vehicle_side_received": {
+          "A": [],
+          "B": [
+            "HOLD"
+          ],
+          "C": [],
+          "D": []
+        },
+        "vehicle_wrong": [],
+        "suspended": [
+          "e7d8ddb4-c00b-4b47-9a60-f3f867e7869f"
+        ],
+        "expected_suspended": [
+          "e7d8ddb4-c00b-4b47-9a60-f3f867e7869f"
+        ],
+        "stop_audit": [
+          "control.stop.issue"
+        ],
+        "command_audit": {
+          "6f172500-7fc5-4a93-bd4f-c676a6667bc1": [
+            "control.command.issue",
+            "control.command.ack",
+            "control.command.completed"
+          ]
+        },
+        "pass": true
+      },
+      {
+        "level": 3,
+        "ref": "LD-20261203-003",
+        "action": "LAND",
+        "scope": "hành lang",
+        "expected_vehicles": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "commands": [
+          {
+            "command_id": "8085e732-d969-49c7-8a2a-92f81f55a883",
+            "flight_id": "fe11511d-117d-4ab6-8b14-62b7bc135390",
+            "vehicle": "A khối 1 HTTPS",
+            "kind": "LAND",
+            "source": "stop_order",
+            "state": "executing",
+            "ack_channel": "https",
+            "to_vehicle_s": 0.041,
+            "ack_s": 0.059,
+            "executing_s": 0.371,
+            "completed_s": null,
+            "sends": [
+              "https"
+            ]
+          },
+          {
+            "command_id": "3a249478-1f74-4da0-b3cd-a02cf9499d78",
+            "flight_id": "e2f12140-58ac-4310-b2d0-83773f874061",
+            "vehicle": "B khối 2 MQTT",
+            "kind": "LAND",
+            "source": "stop_order",
+            "state": "executing",
+            "ack_channel": "mqtt",
+            "to_vehicle_s": 0.012,
+            "ack_s": 0.058,
+            "executing_s": 0.334,
+            "completed_s": null,
+            "sends": [
+              "mqtt"
+            ]
+          },
+          {
+            "command_id": "4838be55-a249-4e40-8846-ee0c1e671cd0",
+            "flight_id": "d15475b9-9e14-4f70-a872-cd88f8945de8",
+            "vehicle": "C khối 3 MAVLink",
+            "kind": "LAND",
+            "source": "stop_order",
+            "state": "executing",
+            "ack_channel": "mavlink",
+            "to_vehicle_s": 0.014,
+            "ack_s": 0.013,
+            "executing_s": 0.411,
+            "completed_s": null,
+            "sends": [
+              "mavlink"
+            ]
+          },
+          {
+            "command_id": "4760f241-1a9b-4f5d-8562-35bb5660bbb1",
+            "flight_id": "396a5dad-752c-477a-8034-1f7b47ccf47d",
+            "vehicle": "D khối 4 HTTPS",
+            "kind": "LAND",
+            "source": "stop_order",
+            "state": "executing",
+            "ack_channel": "https",
+            "to_vehicle_s": 0.059,
+            "ack_s": 0.078,
+            "executing_s": 0.368,
+            "completed_s": null,
+            "sends": [
+              "https"
+            ]
+          }
+        ],
+        "wrong_flights": [],
+        "missing": [],
+        "vehicle_side_received": {
+          "A": [
+            "LAND"
+          ],
+          "B": [
+            "LAND"
+          ],
+          "C": [
+            "LAND"
+          ],
+          "D": [
+            "LAND"
+          ]
+        },
+        "vehicle_wrong": [],
+        "suspended": [],
+        "expected_suspended": [],
+        "stop_audit": [
+          "control.stop.issue"
+        ],
+        "command_audit": {
+          "8085e732-d969-49c7-8a2a-92f81f55a883": [
+            "control.command.issue",
+            "control.command.ack"
+          ],
+          "3a249478-1f74-4da0-b3cd-a02cf9499d78": [
+            "control.command.issue",
+            "control.command.ack"
+          ],
+          "4838be55-a249-4e40-8846-ee0c1e671cd0": [
+            "control.command.issue",
+            "control.command.ack"
+          ],
+          "4760f241-1a9b-4f5d-8562-35bb5660bbb1": [
+            "control.command.issue",
+            "control.command.ack"
+          ]
+        },
+        "pass": true
+      }
+    ],
+    "all_landed": true,
+    "flight_states_end": {
+      "A": "landed",
+      "B": "landed",
+      "C": "landed",
+      "D": "landed"
+    },
+    "command_states_end": {
+      "A": [
+        "completed",
+        "superseded"
+      ],
+      "B": [
+        "completed",
+        "completed"
+      ],
+      "C": [
+        "completed"
+      ],
+      "D": [
+        "completed"
+      ]
+    },
+    "E_state_after_stops": "suspended",
+    "lift_http": {
+      "LD-20261203-002": 200,
+      "LD-20261203-003": 200
+    },
+    "E_state_after_lift": "scheduled",
+    "level1_stop_state": "done",
+    "pass": true
+  },
+  "at07": {
+    "cases": [
+      {
+        "case": "ngang phải, HTTPS, 15 m/s",
+        "channel": "https",
+        "block": "block-1",
+        "speed_ms": 15.0,
+        "counted": true,
+        "flight_id": "9f221a3d-8411-4375-8cb5-2cfa425a4f3e",
+        "warned_before_breach": true,
+        "warn_lead_s": 13.4,
+        "geofence_commands": 1,
+        "command": "LAND",
+        "breach_to_vehicle_s": 0.096,
+        "breach_true_to_vehicle_s": 0.096,
+        "command_ack_s": 0.076,
+        "command_executing_s": 0.343,
+        "max_outside_true_m": 32.4,
+        "max_outside_stored_m": 32.4,
+        "boundary_alert_outside_m": 1.3,
+        "landed": true,
+        "state_end": "landed",
+        "pass": true
+      },
+      {
+        "case": "dọc sang khối 2, MQTT, 15 m/s",
+        "channel": "mqtt",
+        "block": "block-1",
+        "speed_ms": 15.0,
+        "counted": true,
+        "flight_id": "822bf022-f91e-4d6d-8f3b-95704bc099d5",
+        "warned_before_breach": true,
+        "warn_lead_s": 13.5,
+        "geofence_commands": 1,
+        "command": "LAND",
+        "breach_to_vehicle_s": 0.096,
+        "breach_true_to_vehicle_s": 0.096,
+        "command_ack_s": 0.05,
+        "command_executing_s": 0.354,
+        "max_outside_true_m": 31.7,
+        "max_outside_stored_m": 31.7,
+        "boundary_alert_outside_m": 0.4,
+        "landed": true,
+        "state_end": "landed",
+        "pass": true
+      },
+      {
+        "case": "ngang trái, MAVLink, 15 m/s",
+        "channel": "mavlink",
+        "block": "block-3",
+        "speed_ms": 15.0,
+        "counted": true,
+        "flight_id": "caef0209-64a5-4d43-a4ed-7f1110ac7562",
+        "warned_before_breach": true,
+        "warn_lead_s": 13.3,
+        "geofence_commands": 1,
+        "command": "LAND",
+        "breach_to_vehicle_s": 0.049,
+        "breach_true_to_vehicle_s": 0.049,
+        "command_ack_s": 0.049,
+        "command_executing_s": 0.357,
+        "max_outside_true_m": 32.4,
+        "max_outside_stored_m": 32.4,
+        "boundary_alert_outside_m": 0.1,
+        "landed": true,
+        "state_end": "landed",
+        "pass": true
+      },
+      {
+        "case": "ngang phải, HTTPS, 25 m/s (tham khảo)",
+        "channel": "https",
+        "block": "block-4",
+        "speed_ms": 25.0,
+        "counted": false,
+        "flight_id": "a8269ff5-d3a9-48e2-ae94-27196bc27e2c",
+        "warned_before_breach": true,
+        "warn_lead_s": 8.0,
+        "geofence_commands": 1,
+        "command": "LAND",
+        "breach_to_vehicle_s": 0.07,
+        "breach_true_to_vehicle_s": -0.03,
+        "command_ack_s": 0.036,
+        "command_executing_s": 0.352,
+        "max_outside_true_m": 84.4,
+        "max_outside_stored_m": 84.4,
+        "boundary_alert_outside_m": 0.4,
+        "landed": true,
+        "state_end": "landed",
+        "pass": false
+      }
+    ],
+    "limit_m": 50.0,
+    "vehicle_model": {
+      "brake_ms2": 4.0,
+      "descent_ms": 1.5,
+      "react_s": 0.3
+    },
+    "pass": true
+  },
+  "at02": {
+    "mission": {
+      "ref": "NV-20261203-001",
+      "api_ms": 431.4,
+      "blocks": [
+        "block-1",
+        "block-2"
+      ],
+      "stop_orders": 2
+    },
+    "cancelled_flights": [
+      {
+        "queue_no": "TWIN-20261203-4555",
+        "flight_id": "2dce2535-2c02-4e1e-8fcb-4e4e98603a5f",
+        "starts_at": "2026-12-03T16:05:04.000Z",
+        "state_before": "cleared"
+      },
+      {
+        "queue_no": "TWIN-20261203-7750",
+        "flight_id": "29e82484-902c-479c-b614-7c219dbcdc3c",
+        "starts_at": "2026-12-03T17:33:05.000Z",
+        "state_before": "scheduled"
+      },
+      {
+        "queue_no": "TWIN-20261203-8351",
+        "flight_id": "e7d8ddb4-c00b-4b47-9a60-f3f867e7869f",
+        "starts_at": "2026-12-03T16:01:27.000Z",
+        "state_before": "scheduled"
+      },
+      {
+        "queue_no": "HL-20261203-0001",
+        "flight_id": "f3c3b5d0-2af1-4a44-aaf6-0b1f35260993",
+        "starts_at": "2026-12-04T01:30:00.000Z",
+        "state_before": "scheduled"
+      }
+    ],
+    "expected_cancelled": [
+      "29e82484-902c-479c-b614-7c219dbcdc3c",
+      "2dce2535-2c02-4e1e-8fcb-4e4e98603a5f",
+      "f3c3b5d0-2af1-4a44-aaf6-0b1f35260993"
+    ],
+    "flight_states": {
+      "I (đã cho phép)": "cancelled",
+      "J (đã xếp, chiều nay)": "cancelled",
+      "K (khối 3)": "scheduled",
+      "lịch ngày mai (kỳ xếp lịch)": "cancelled"
+    },
+    "commands": [
+      {
+        "command_id": "79b2e801-d192-4522-be46-208dbf413663",
+        "flight_id": "e2474297-7dd6-46a5-9192-5bd3e3b85935",
+        "vehicle": "F khối 1 HTTPS",
+        "kind": "LAND",
+        "source": "mission",
+        "state": "completed",
+        "ack_channel": "https",
+        "to_vehicle_s": 0.035,
+        "ack_s": 0.069,
+        "executing_s": 0.347,
+        "completed_s": 66.647,
+        "sends": [
+          "https"
+        ]
+      },
+      {
+        "command_id": "07f9c22c-7461-4fd5-9bc2-49ce5b797463",
+        "flight_id": "12dff365-7275-4537-b760-8a5fa92e918a",
+        "vehicle": "G khối 1 MQTT",
+        "kind": "LAND",
+        "source": "mission",
+        "state": "completed",
+        "ack_channel": "mqtt",
+        "to_vehicle_s": 0.014,
+        "ack_s": 0.056,
+        "executing_s": 0.32,
+        "completed_s": 66.62,
+        "sends": [
+          "mqtt"
+        ]
+      },
+      {
+        "command_id": "665eae85-bbc9-4ff2-98cf-57006012eca7",
+        "flight_id": "0d468baf-abb7-4234-a12a-67c29ea568e4",
+        "vehicle": "H khối 2 MAVLink",
+        "kind": "LAND",
+        "source": "mission",
+        "state": "completed",
+        "ack_channel": "mavlink",
+        "to_vehicle_s": 0.005,
+        "ack_s": 0.005,
+        "executing_s": 0.332,
+        "completed_s": 66.632,
+        "sends": [
+          "mavlink"
+        ]
+      }
+    ],
+    "all_landed": true,
+    "request_after_mission": {
+      "status": "cancelled",
+      "reason": "MISSION",
+      "rebook_right_until": "2026-12-12T16:03:09.758217Z"
+    },
+    "customer_notified": true,
+    "new_request_during_mission": {
+      "status": "not_scheduled",
+      "reason": "MISSION_MODE"
+    },
+    "clearance_outside_mission_block3": {
+      "http": 200
+    },
+    "incident": "SC-20261203-008",
+    "lift_mission_stop_directly_http": 409,
+    "end_mission_http": 200,
+    "stops_after_end": [
+      "lifted",
+      "lifted"
+    ],
+    "mission_audit": [
+      "control.mission.activate",
+      "control.mission.end"
+    ],
+    "pass": true
+  },
+  "links": {
+    "A khối 1 HTTPS": {
+      "channel": "https",
+      "sent": 953,
+      "commands": 2,
+      "acks": 2,
+      "rejected": 0,
+      "errors": 9
+    },
+    "B khối 2 MQTT": {
+      "channel": "mqtt",
+      "sent": 951,
+      "commands": 2,
+      "acks": 2,
+      "rejected": 0,
+      "errors": 0
+    },
+    "C khối 3 MAVLink": {
+      "channel": "mavlink",
+      "sent": 940,
+      "commands": 1,
+      "acks": 1,
+      "rejected": 0,
+      "errors": 0
+    },
+    "D khối 4 HTTPS": {
+      "channel": "https",
+      "sent": 921,
+      "commands": 1,
+      "acks": 1,
+      "rejected": 0,
+      "errors": 9
+    },
+    "ngang phải, HTTPS, 15 m/s": {
+      "channel": "https",
+      "sent": 937,
+      "commands": 1,
+      "acks": 1,
+      "rejected": 0,
+      "errors": 9
+    },
+    "dọc sang khối 2, MQTT, 15 m/s": {
+      "channel": "mqtt",
+      "sent": 1123,
+      "commands": 1,
+      "acks": 1,
+      "rejected": 0,
+      "errors": 0
+    },
+    "ngang trái, MAVLink, 15 m/s": {
+      "channel": "mavlink",
+      "sent": 946,
+      "commands": 1,
+      "acks": 1,
+      "rejected": 0,
+      "errors": 0
+    },
+    "ngang phải, HTTPS, 25 m/s (tham khảo)": {
+      "channel": "https",
+      "sent": 910,
+      "commands": 1,
+      "acks": 1,
+      "rejected": 0,
+      "errors": 9
+    },
+    "F khối 1 HTTPS": {
+      "channel": "https",
+      "sent": 860,
+      "commands": 1,
+      "acks": 1,
+      "rejected": 0,
+      "errors": 9
+    },
+    "G khối 1 MQTT": {
+      "channel": "mqtt",
+      "sent": 858,
+      "commands": 1,
+      "acks": 1,
+      "rejected": 0,
+      "errors": 0
+    },
+    "H khối 2 MAVLink": {
+      "channel": "mavlink",
+      "sent": 847,
+      "commands": 1,
+      "acks": 1,
+      "rejected": 0,
+      "errors": 0
+    }
+  },
+  "audit_chain": "{\"ok\": true, \"records\": 163, \"head\": \"6dc4db73daec3f690c680b642272abe9a722224435db1974a2172288dd83f309\"}"
+}

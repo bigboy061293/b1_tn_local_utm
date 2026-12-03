@@ -82,14 +82,16 @@ print(f"kho {store.name}, I-02 {i02.make(s.i02_connector, s.i02_mock_file).name}
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="origin/main")
+    ap.add_argument("--head", default=None, help="so nhánh gốc với commit này thay vì cây làm việc (chạy lại trên mã mới hơn: "
+                                                   "--base 6606639~1 --head 6606639, commit thêm kho thứ hai)")
     ap.add_argument("--out", default="docs/acceptance/step8-at13")
     a = ap.parse_args()
     started = dt.datetime.now(dt.timezone.utc)
     base = git("rev-parse", "--short", a.base).strip()
-    changed = [x for x in git("diff", "--name-only", a.base, "--", "b1").split() if x]
+    changed = [x for x in git("diff", "--name-only", a.base, *([a.head] if a.head else []), "--", "b1").split() if x]
     rule_changed = [x for x in changed if any(x == r or x.startswith(r.rstrip("/") + "/") for r in RULE_LAYER)]
     other = [x for x in changed if x not in rule_changed]
-    guard = {"base": base, "changed_b1": changed, "rule_layer_changed": rule_changed,
+    guard = {"base": base, "head": git("rev-parse", "--short", a.head).strip() if a.head else "cây làm việc", "changed_b1": changed, "rule_layer_changed": rule_changed,
              "adapters_changed": {x: ADAPTERS.get(x, "khác") for x in other},
              "ok": not rule_changed and all(x in ADAPTERS for x in other)}
     runs = [run_tests(r) for r in RUNS]
@@ -115,13 +117,13 @@ def render(r: dict) -> str:
     lines = [
         "# AT-13 Thay nhà cung cấp: chạy trên bản sao số",
         "",
-        f"Chạy {r['run']['started']} → {r['run']['finished']} (UTC) bằng `tools/at13_twin.py`. Số liệu đầy đủ ở `step8-at13.json`.",
+        f"Chạy {r['run']['started']} → {r['run']['finished']} (UTC) bằng `tools/at13_twin.py`. Số liệu đầy đủ ở tệp .json cùng tên.",
         "",
         "## Kết quả",
         "",
         "| Phép thử | Số đo | Kết quả |",
         "|---|---|---|",
-        f"| Lớp quy tắc không đổi | So với `{g['base']}`: {len(g['rule_layer_changed'])} tệp lớp quy tắc đổi; tệp khác đổi: "
+        f"| Lớp quy tắc không đổi | So `{g['base']}` với `{g.get('head', 'cây làm việc')}`: {len(g['rule_layer_changed'])} tệp lớp quy tắc đổi; tệp khác đổi: "
         f"{', '.join(f'`{k}` ({v})' for k, v in g['adapters_changed'].items()) or 'không'} | {yes(g['ok'])} |",
     ]
     for part, label in (("storage", "Thay thành phần lưu trữ"), ("connector", "Thay mô-đun kết nối")):

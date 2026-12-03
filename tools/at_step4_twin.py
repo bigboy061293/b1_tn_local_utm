@@ -402,7 +402,8 @@ def main() -> int:
     out.with_suffix(".json").write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     print(json.dumps({"latency": latency, "ct": {k: v["passed"] for k, v in ev["results"].items()}, "unexpected": len(unexpected)},
                      ensure_ascii=False))
-    return 0
+    # AT-06 là độ trễ cảnh báo; phiên CT chạy kèm được ghi riêng trong biên bản.
+    return 0 if latency["pass"] and not unexpected else 1
 
 
 if __name__ == "__main__":

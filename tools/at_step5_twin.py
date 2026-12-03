@@ -394,7 +394,7 @@ class Run:
 def markdown(r: dict) -> str:
     L = [f"# Nghiệm thu bước 5 trên bản sao số: AT-08, AT-07, AT-02", "",
          f"Chạy {r['run']['started_at'][:19]} → {r['run']['finished_at'][:19]} (UTC) trên `{r['run']['base']}`, CSDL mới. "
-         "Sinh bởi `tools/at_step5_twin.py`; số liệu đầy đủ trong `step5.json`.", "",
+         "Sinh bởi `tools/at_step5_twin.py`; số liệu đầy đủ trong tệp .json cùng tên.", "",
          "| Hạng mục | Tiêu chí | Kết quả |", "|---|---|---|",
          f"| AT-08 thang dừng 3 cấp | Lệnh mỗi cấp tới đúng phương tiện, có nhật ký | {'Đạt' if r['at08']['pass'] else 'Không đạt'} |",
          f"| AT-07 vượt rào địa lý | Cảnh báo rồi hạ cánh; vượt ranh ≤{OVERSHOOT_LIMIT_M:.0f} m | {'Đạt' if r['at07']['pass'] else 'Không đạt'} |",
@@ -464,7 +464,7 @@ def main() -> int:
     if set(res) == {"at08", "at07", "at02"}:
         out.with_suffix(".md").write_text(markdown(result), encoding="utf-8")
     print(json.dumps({k: v["pass"] for k, v in res.items()}, ensure_ascii=False))
-    return 0
+    return 0 if all(v["pass"] for v in res.values()) else 1
 
 
 if __name__ == "__main__":

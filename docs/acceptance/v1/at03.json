@@ -1,0 +1,309 @@
+{
+ "run_at": "2026-12-03T14:40:50+00:00",
+ "base": "http://localhost:8011",
+ "run_tag": "6eeee4",
+ "at03": {
+  "package": {
+   "activation_id": "d4acd7eb-2ecf-4c4a-85b4-bbf1e531ecd1",
+   "flights": 1,
+   "sha256": "d9dc0a90754d7860e91754a4e91ec0898b07d33225bd089e45570765baf1e891",
+   "checks": [
+    {
+     "check": "ba dạng cùng mã băm",
+     "ok": true,
+     "detail": "d9dc0a90754d7860e91754a4e91ec0898b07d33225bd089e45570765baf1e891"
+    },
+    {
+     "check": "văn bản có chuyến HL-20261203-0001",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "văn bản có mã khối, tầng, khung giờ, mã băm",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "văn bản có đủ toạ độ đỉnh WGS84",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "GeoJSON: vòng đóng",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "GeoJSON: vòng ngoài ngược chiều kim đồng hồ (RFC 7946)",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "GeoJSON: khớp hình học khối",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "GeoJSON: có tầng, khung giờ, chuyến",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "ED-269: qua lược đồ kiểm tra",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "check": "ED-269: cùng đa giác và tầng",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "pass": true,
+   "geojson_bytes": 1253,
+   "ed269_bytes": 1834,
+   "ed269_identifier": "B11D9DC",
+   "coordinated": true,
+   "activate_before_window": {
+    "http": 409,
+    "detail": "chưa đến giờ: kích hoạt sớm nhất 60 phút trước giờ bắt đầu"
+   }
+  },
+  "latency": {
+   "samples": 39,
+   "missing": 0,
+   "p50_ms": 188.7,
+   "p95_ms": 305.5,
+   "max_ms": 321.5,
+   "limit_ms": 5000.0,
+   "pass": true
+  },
+  "cycles": [
+   {
+    "cycle": 1,
+    "activation_id": "51995e2e-664d-4351-b339-60094ba88f24",
+    "activate_api_ms": 54.3,
+    "activate_to_map_ms": 76.2,
+    "state_after_activate": "active",
+    "close_to_map_ms": 188.6
+   },
+   {
+    "cycle": 2,
+    "activation_id": "1e951aaa-a1d3-4800-9a4e-91bc3d881076",
+    "activate_api_ms": 74.7,
+    "activate_to_map_ms": 301.4,
+    "state_after_activate": "active",
+    "close_to_map_ms": 192.9
+   },
+   {
+    "cycle": 3,
+    "activation_id": "223c5206-c99d-48d7-8191-aabe4643afb7",
+    "activate_api_ms": 53.5,
+    "activate_to_map_ms": 93.1,
+    "state_after_activate": "active",
+    "close_to_map_ms": 209.2
+   },
+   {
+    "cycle": 4,
+    "activation_id": "18b5fac8-be77-4519-8476-d56860c0d7c2",
+    "activate_api_ms": 52.1,
+    "activate_to_map_ms": 59.2,
+    "state_after_activate": "active",
+    "close_to_map_ms": 200.9
+   },
+   {
+    "cycle": 5,
+    "activation_id": "16a8a76c-3876-491d-a5bb-ea9bd5c76fca",
+    "activate_api_ms": 58.8,
+    "activate_to_map_ms": 66.8,
+    "state_after_activate": "active",
+    "close_to_map_ms": 194.8
+   },
+   {
+    "cycle": 6,
+    "activation_id": "58dea29b-2e1a-4cc5-9c9b-75d94003beb9",
+    "activate_api_ms": 54.6,
+    "activate_to_map_ms": 75.3,
+    "state_after_activate": "active",
+    "close_to_map_ms": 188.7
+   },
+   {
+    "cycle": 7,
+    "activation_id": "4c7b015e-8759-4eeb-9889-35d329093a4f",
+    "activate_api_ms": 65.5,
+    "activate_to_map_ms": 302.4,
+    "state_after_activate": "active",
+    "close_to_map_ms": 183.9
+   },
+   {
+    "cycle": 8,
+    "activation_id": "9f9a33f8-e098-4d11-a795-4307bb330120",
+    "activate_api_ms": 57.7,
+    "activate_to_map_ms": 57.9,
+    "state_after_activate": "active",
+    "close_to_map_ms": 186.2
+   },
+   {
+    "cycle": 9,
+    "activation_id": "e8a33044-79d3-493a-b8e3-4470f81f53a8",
+    "activate_api_ms": 58.7,
+    "activate_to_map_ms": 298.9,
+    "state_after_activate": "active",
+    "close_to_map_ms": 196.6
+   },
+   {
+    "cycle": 10,
+    "activation_id": "58dbd026-3147-49fb-8d2c-1e1d94141cb0",
+    "activate_api_ms": 64.4,
+    "activate_to_map_ms": 83.6,
+    "state_after_activate": "active",
+    "close_to_map_ms": 187.0
+   },
+   {
+    "cycle": 11,
+    "activation_id": "3e6f4a75-1e1d-49e7-905d-89cf22df0d51",
+    "activate_api_ms": 66.7,
+    "activate_to_map_ms": 69.4,
+    "state_after_activate": "active",
+    "close_to_map_ms": 164.6
+   },
+   {
+    "cycle": 12,
+    "activation_id": "9387a749-0969-4065-9e7a-47cbb5cc0b9d",
+    "activate_api_ms": 63.3,
+    "activate_to_map_ms": 285.4,
+    "state_after_activate": "active",
+    "close_to_map_ms": 199.5
+   },
+   {
+    "cycle": 13,
+    "activation_id": "139ae9a4-1652-47ad-9cb9-394e56206299",
+    "activate_api_ms": 55.8,
+    "activate_to_map_ms": 73.7,
+    "state_after_activate": "active",
+    "close_to_map_ms": 178.2
+   },
+   {
+    "cycle": 14,
+    "activation_id": "42f12e82-f7f2-44d6-b1ef-0e1d16b59e84",
+    "activate_api_ms": 75.7,
+    "activate_to_map_ms": 318.3,
+    "state_after_activate": "active",
+    "close_to_map_ms": 189.1
+   },
+   {
+    "cycle": 15,
+    "activation_id": "04785e6f-cba2-4c9f-8532-fb98e5ab5f36",
+    "activate_api_ms": 61.5,
+    "activate_to_map_ms": 59.0,
+    "state_after_activate": "active",
+    "close_to_map_ms": 196.3
+   },
+   {
+    "cycle": 16,
+    "activation_id": "2745dcc7-c16e-4012-a21e-1472a57a0100",
+    "activate_api_ms": 63.7,
+    "activate_to_map_ms": 305.5,
+    "state_after_activate": "active",
+    "close_to_map_ms": 183.2
+   },
+   {
+    "cycle": 17,
+    "activation_id": "cdada2a9-0cc9-4074-b7f8-6776e156f9b9",
+    "activate_api_ms": 60.8,
+    "activate_to_map_ms": 260.2,
+    "state_after_activate": "active",
+    "close_to_map_ms": 182.9
+   },
+   {
+    "cycle": 18,
+    "activation_id": "d6255819-4a65-4463-84d2-1bc47ffff284",
+    "activate_api_ms": 54.7,
+    "activate_to_map_ms": 61.4,
+    "state_after_activate": "active",
+    "close_to_map_ms": 196.4
+   },
+   {
+    "cycle": 19,
+    "activation_id": "551e9d69-2437-4869-aa89-e33f175dae0b",
+    "activate_api_ms": 72.5,
+    "activate_to_map_ms": 321.5,
+    "state_after_activate": "active",
+    "close_to_map_ms": 192.3
+   },
+   {
+    "cycle": 20,
+    "activation_id": "2c9df703-96d8-4373-833b-16f022955448",
+    "activate_api_ms": 51.1,
+    "activate_to_map_ms": 276.0,
+    "state_after_activate": "active"
+   }
+  ],
+  "pass": true
+ },
+ "f04": {
+  "attempts": [
+   {
+    "case": "Cán bộ trực ban, thời tiết chưa đạt",
+    "http": 409,
+    "failed": [
+     "CHECKLIST"
+    ],
+    "state": null
+   },
+   {
+    "case": "Trưởng bộ phận chưa vào ca",
+    "http": 409,
+    "failed": [
+     "ON_DUTY"
+    ],
+    "state": null
+   },
+   {
+    "case": "Cán bộ trực ban, đủ danh mục",
+    "http": 200,
+    "failed": [],
+    "state": "cleared"
+   },
+   {
+    "case": "Trưởng bộ phận đã vào ca",
+    "http": 200,
+    "failed": [],
+    "state": "cleared"
+   }
+  ],
+  "expected_http": [
+   409,
+   409,
+   200,
+   200
+  ],
+  "signature_valid_server": true,
+  "signature_valid_external": true,
+  "signer_roles": [
+   "duty_safety_officer"
+  ],
+  "close_with_cleared_flight": {
+   "http": 409,
+   "detail": "còn chuyến đã cho phép cất cánh hoặc đang bay trong khối: 0033aa46-79c9-4e42-b90d-afbd0a8340a0, ee02a611-ba26-4231-81e7-ddd45741a5f8"
+  },
+  "pass": true
+ },
+ "twin_flight": {
+  "uas_id": "SIM0001B1TN6EEEE4",
+  "samples_i07": 4891,
+  "outside_keep_in": 0,
+  "outside_altitude": 0,
+  "min_distance_to_edge_m": 47,
+  "hard_fences": [
+   "geofence-north-block-4"
+  ],
+  "can_disable": false,
+  "pass": true
+ },
+ "audit_chain": {
+  "ok": true,
+  "records": 147,
+  "head": "9de084272eec9e4f4f7bce170e55dd3ff0da7cbe73188961d2bd65f8fc01da9a"
+ }
+}

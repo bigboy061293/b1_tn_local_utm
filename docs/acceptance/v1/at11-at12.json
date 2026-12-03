@@ -1,0 +1,269 @@
+{
+  "run": {
+    "started_at": "2026-12-03T15:17:40.138221+00:00",
+    "finished_at": "2026-12-03T15:20:18.368215+00:00",
+    "base": "http://localhost:8011"
+  },
+  "replay": {
+    "flight_id": "2c9ad317-e965-47c6-8050-24cd57b54b7f",
+    "record_id": "dc211093-e198-41e3-8752-4e1b129e3d66",
+    "landed": true,
+    "samples_sent": 17806,
+    "stop": "LD-20261203-001",
+    "record_samples": 17806,
+    "record_after_landing_s": 12.6,
+    "sha256": "5a41344e8e1039f64f9af3a6ba0154f7a01681172ff42ab95f8ccc3f38676cad",
+    "sha256_download_ok": true,
+    "zip_bytes": 1776287,
+    "duration_s": 1823.359,
+    "frames": 18234,
+    "rate_hz": 10,
+    "gap_frames": 408,
+    "events": 7,
+    "api_open_cold_s": 0.631,
+    "server_open_cold_ms": 479.9,
+    "api_open_warm_s": 0.126,
+    "verify": true,
+    "ui": {
+      "open_ms": 251,
+      "frames": 18234,
+      "steps": [
+        {
+          "step": "mở gói từ danh sách chuyến",
+          "ok": true,
+          "ms": 598
+        },
+        {
+          "step": "phát 10× trong 3 giây, khung tiến khoảng 300",
+          "ok": true,
+          "ms": 3104
+        },
+        {
+          "step": "kéo thanh thời gian tới phút 11 (đường truyền suy giảm)",
+          "ok": true,
+          "ms": 11
+        },
+        {
+          "step": "thấy khoảng mất dữ liệu ở phút 20",
+          "ok": true,
+          "ms": 8
+        },
+        {
+          "step": "tốc độ 0,1× tiến khoảng 10 khung trong 1 giây",
+          "ok": true,
+          "ms": 1083
+        },
+        {
+          "step": "chụp ảnh",
+          "ok": true,
+          "ms": 497
+        }
+      ],
+      "page_errors": []
+    },
+    "pass": true
+  },
+  "report": {
+    "report_id": "8c19b744-5453-467e-96c6-5e660e04e88c",
+    "record_id": "dc211093-e198-41e3-8752-4e1b129e3d66",
+    "same_record": true,
+    "draft_after_landing_s": 22.4,
+    "due_at": "2026-12-08T15:19:33.301Z",
+    "groups": 11,
+    "limitations": 4,
+    "state": "signed",
+    "signed_by": "at5-corridor_head-bc1f1c",
+    "signed_after_landing_s": 31.9,
+    "pdf_sha256": "acac7fbf2bffb83a37909130122734fdb1857b68056eeb3c4a47aeb27dada724",
+    "pdf_sha256_ok": true,
+    "summary": {
+      "airborne_s": 1812.8,
+      "distance_km": 21.28,
+      "share_in_normal_pct": 100.0,
+      "c2_degraded_s": 68.5,
+      "c2_lost_events": 1,
+      "gaps_over_2s": 3,
+      "commands": 1,
+      "alerts": 2
+    },
+    "ui": {
+      "steps": [
+        {
+          "step": "mở bản nháp từ danh sách",
+          "ok": true,
+          "ms": 275
+        },
+        {
+          "step": "ký khi chưa đánh dấu đã đọc bị chặn",
+          "ok": true,
+          "ms": 36
+        },
+        {
+          "step": "viết mục tiêu, kết luận, ghi chú; lưu nháp",
+          "ok": true,
+          "ms": 210
+        },
+        {
+          "step": "ký báo cáo",
+          "ok": true,
+          "ms": 323
+        },
+        {
+          "step": "tải PDF đã ký",
+          "ok": true,
+          "ms": 66
+        }
+      ],
+      "pdf_bytes": 30755,
+      "page_errors": []
+    },
+    "pass": true
+  },
+  "export": {
+    "regulator": {
+      "status": 200,
+      "profile": "redacted",
+      "purpose": "authority_request",
+      "bytes": 1777035,
+      "sha256_ok": true,
+      "derived_from_ok": true,
+      "files_ok": true,
+      "redacted_fields": 26,
+      "people": [
+        "ẩn-0dd87a57",
+        "ẩn-6b6cc698"
+      ],
+      "people_all_aliased": true,
+      "formats": {
+        "csv": 17806,
+        "parquet": true,
+        "geojson": true,
+        "kml": true,
+        "pdf": true
+      }
+    },
+    "auditor": {
+      "status": 200,
+      "profile": "full",
+      "purpose": "audit",
+      "bytes": 1776832,
+      "sha256_ok": true,
+      "derived_from_ok": true,
+      "files_ok": true,
+      "redacted_fields": 0,
+      "people": [
+        "at5-duty_safety_officer-bc1f1c",
+        "duty_safety_officer AT-5 (duty_safety_officer)"
+      ],
+      "people_all_aliased": false,
+      "formats": {
+        "csv": 17806,
+        "parquet": true,
+        "geojson": true,
+        "kml": true,
+        "pdf": true
+      }
+    },
+    "full_denied_status": 403,
+    "no_purpose_status": 422,
+    "raw_download_regulator_status": 403,
+    "classes": [
+      "personal",
+      "technical",
+      "security"
+    ],
+    "retention_dry_run": {
+      "skipped": [
+        "technical",
+        "security"
+      ],
+      "purged": {}
+    },
+    "pass": true
+  },
+  "readonly": {
+    "live": {
+      "snapshot_ms": 54.6,
+      "found": true,
+      "state": "airborne",
+      "age_s": 0.05,
+      "altitude": {
+        "value": 124.39673154662665,
+        "reference": "AMSL"
+      },
+      "velocity": {
+        "ground_speed": 12.0,
+        "track": 312.5,
+        "vertical_speed": 0.0
+      },
+      "projection": 3,
+      "volumes": [
+        "block-1"
+      ],
+      "blocks_active": [
+        "block-1",
+        "block-2",
+        "block-3",
+        "block-4"
+      ],
+      "geojson_kinds": [
+        "block",
+        "flight",
+        "projection"
+      ],
+      "scheduled_listed": true,
+      "scheduled_count": 1,
+      "pass": true
+    },
+    "sweep": {
+      "regulator": {
+        "operations": 68,
+        "codes": {
+          "403": 58,
+          "401": 10
+        },
+        "not_denied": []
+      },
+      "auditor": {
+        "operations": 68,
+        "codes": {
+          "403": 58,
+          "401": 10
+        },
+        "not_denied": []
+      }
+    },
+    "reads": {
+      "/oversight/v1/snapshot": 200,
+      "/oversight/v1/blocks": 200,
+      "/oversight/v1/flights": 200,
+      "/v1/records": 200,
+      "/v1/reports": 200,
+      "/v1/records/dc211093-e198-41e3-8752-4e1b129e3d66/replay": 200,
+      "/v1/reports/8c19b744-5453-467e-96c6-5e660e04e88c": 200,
+      "/v1/data/catalog": 200
+    },
+    "ui": {
+      "steps": [
+        {
+          "step": "vùng trời: thấy khối và kế hoạch kích hoạt, không có nút lập, hiệp đồng, kích hoạt, đóng",
+          "ok": true
+        },
+        {
+          "step": "bản đồ trực tiếp: thấy cảnh báo, chuyến; không có nút dừng, xác nhận, đóng cảnh báo",
+          "ok": true
+        },
+        {
+          "step": "phát lại: mở được gói",
+          "ok": true
+        },
+        {
+          "step": "báo cáo đã ký: xem được 11 nhóm, không sửa, không ký",
+          "ok": true
+        }
+      ],
+      "page_errors": []
+    },
+    "pass": true
+  }
+}

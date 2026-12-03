@@ -1,8 +1,9 @@
 """Chạy AT-01 và AT-04 trên bản sao số, qua API HTTP của một B1 đang chạy, xuất biên bản JSON và Markdown.
 
-Ghi chú: script này chạy trên mã bước 2 (commit fadb39a) và đã cho biên bản docs/acceptance/step2-at01-at04.md. Từ bước 3,
-cho phép cất cánh cần khối đã kích hoạt, danh mục kiểm tra và đăng nhập lại để ký, nên phần AT-04 của script này không chạy
-lại được trên mã mới; tools/at_step3_twin.py chạy lại cho phép cất cánh theo luồng mới, còn tests/ kiểm AT-04 với mọi vai trò.
+Ghi chú: script này đã cho biên bản docs/acceptance/step2-at01-at04.md trên mã bước 2 (commit fadb39a). Bước 8f sửa phần
+AT-04 theo luồng cho phép cất cánh từ bước 3: Khối 1 kích hoạt trong khung giờ hiện tại, Trưởng bộ phận vào ca, chuyến của bản
+sao số bắt đầu sau 10 phút (`b1.admin twin-flight`, vì xếp lịch thật chỉ nhận khung từ ngày mai), thân yêu cầu có danh mục kiểm
+tra đạt.
 
 Bản sao số cung cấp đội phương tiện mô phỏng (`twin.sim`, UAS ID dạng SIMnnnnB1TN) và thời gian bay hết Khối 1.
 Mỗi nhà khai thác mô phỏng có hồ sơ thiếu đúng một điều kiện chặn (Đặc tả Mục 4.3, F-01), cộng một nhà khai thác hồ sơ
@@ -45,6 +46,7 @@ from tools.dev_token import AUDIENCE, ISSUER, KID, key
 from twin import sim
 
 TZ = dt.timezone(dt.timedelta(hours=7))
+CHECK = {k: {"ok": True} for k in ("weather", "ris_stations", "network", "conformance_monitoring", "emergency_plan")}
 GAPS = [  # (mã ca, bỏ bước nào khi lập hồ sơ, mã quy tắc chặn mong đợi, giai đoạn bị chặn)
     ("thieu-dang-ky", {"registration_certificate"}, "REGISTRATION", "submit"),
     ("dang-ky-chua-xac-nhan", {"verify:registration_certificate"}, "REGISTRATION", "submit"),
@@ -60,7 +62,7 @@ GAPS = [  # (mã ca, bỏ bước nào khi lập hồ sơ, mã quy tắc chặn 
 
 def token(sub: str, mfa: bool = True) -> str:
     now = int(time.time())
-    return jwt.encode({"iss": ISSUER, "aud": AUDIENCE, "sub": sub, "iat": now, "exp": now + 3600,
+    return jwt.encode({"iss": ISSUER, "aud": AUDIENCE, "sub": sub, "iat": now, "exp": now + 3600, "auth_time": now - 10,
                        "amr": ["pwd", "otp"] if mfa else ["pwd"]}, key(), algorithm="RS256", headers={"kid": KID})
 
 
@@ -94,9 +96,11 @@ def main() -> int:
     staff: dict[Role, str] = {}
     for role in Role:
         sub = f"at-{role.value}-{run_tag}"
-        b1.ok("POST", "/v1/users", admin, json={"issuer": ISSUER, "subject": sub, "display_name": role.value, "org_id": corridor,
-                                                  "roles": [role.value]})
+        uid = b1.ok("POST", "/v1/users", admin, json={"issuer": ISSUER, "subject": sub, "display_name": role.value, "org_id": corridor,
+                                                        "roles": [role.value]})["id"]
         staff[role] = sub
+        if role == Role.CORRIDOR_HEAD:
+            head_id = uid
     head, tech = staff[Role.CORRIDOR_HEAD], staff[Role.FLIGHT_TEST_TECHNICIAN]
 
     # 1. Đội phương tiện của bản sao số: mỗi nhà khai thác một phương tiện.
@@ -163,17 +167,33 @@ def main() -> int:
                      "audit_rules": logged_rules, "audit_records": len(log),
                      "pass": blocked and o["rule"] in logged_rules and (o["stage"], o["rule"]) in reasons})
 
-    # 4. AT-04 trên chuyến bay của nhà khai thác hồ sơ đầy đủ.
+    # 4. AT-04 trên chuyến của nhà khai thác hồ sơ đầy đủ (luồng cho phép cất cánh từ bước 3).
     control = operators[0]
     assert control["flights"], f"chuyến đối chứng không được xếp: {control}"
-    fid = control["flights"][0]
+    now = dt.datetime.now(TZ).replace(microsecond=0)
+    act = b1.ok("POST", "/v1/airspace/activations", head, json={"block_id": "block-1", "starts_at": (now - dt.timedelta(minutes=5)).isoformat(),
+                                                                "ends_at": (now + dt.timedelta(hours=3)).isoformat()})
+    sha = b1.call("GET", f"/v1/airspace/activations/{act['id']}/package", head).headers["X-Package-SHA256"]
+    b1.ok("POST", f"/v1/airspace/activations/{act['id']}/coordination", head, json={
+        "result": "approved", "package_sha256": sha, "reference": f"CV-AT04-{run_tag}", "counterpart": "Bản sao số (giả lập I-05)"})
+    b1.ok("POST", f"/v1/airspace/activations/{act['id']}/activate", head)
+    b1.ok("POST", "/v1/duty/shifts", head, json={"user_id": head_id, "role": "corridor_head", "starts_at": (now - dt.timedelta(minutes=1)).isoformat(),
+                                                 "ends_at": (now + dt.timedelta(hours=4)).isoformat()})
+
+    def twin_flight_id() -> str:
+        out = subprocess.run([sys.executable, "-m", "b1.admin", "twin-flight", "--uas-id", control["uas_id"], "--customer-id",
+                              control["customer_id"], "--block", "block-1", "--start-in-min", "10", "--minutes", "20"], check=True,
+                             cwd=ROOT, env={**os.environ, "B1_ALLOW_TWIN_TOOLS": "1"}, capture_output=True, text=True)
+        return out.stdout.strip().splitlines()[-1]
+
+    fid, fid2 = twin_flight_id(), twin_flight_id()
     attempts = []
     order = [(r, False) for r in Role] + [(r, True) for r in Role if r not in (Role.CORRIDOR_HEAD, Role.DUTY_SAFETY_OFFICER)]
     order += [(Role.DUTY_SAFETY_OFFICER, True), (Role.CORRIDOR_HEAD, True)]  # người có quyền có MFA: lần đầu được, lần sau 409
     order.append((Role.CUSTOMER_OPERATOR, "own"))  # chính khách hàng của chuyến
     for role, mfa in order:
         sub = control["customer"] if mfa == "own" else staff[role]
-        r = b1.call("POST", f"/v1/flights/{fid}/takeoff-clearance", sub, mfa=mfa is not False)
+        r = b1.call("POST", f"/v1/flights/{fid}/takeoff-clearance", sub, mfa=mfa is not False, json={**CHECK, "confirm": True})
         attempts.append({"role": role.value + (" (khách của chuyến)" if mfa == "own" else ""), "mfa": mfa is not False,
                          "http": r.status_code, "allowed": r.status_code == 200,
                          "detail": r.json().get("detail") if r.status_code != 200 else r.json()["state"]})
@@ -185,14 +205,8 @@ def main() -> int:
     at04 = {"flight_id": fid, "attempts": attempts, "allowed": [(x["role"], x["mfa"]) for x in allowed],
             "denied": len(attempts) - len(allowed), "denied_logged": denied_logged, "rejected_after_clearance": sum(
                 1 for x in attempts if x["http"] == 409), "flight_state": flight["state"]}
-    # Trưởng bộ phận có MFA cũng phải được phép: thử trên một chuyến thứ hai nếu có; ở đây kiểm qua chuyến của ca thiếu bảo hiểm
-    # đã bị huỷ, nên dựng thêm một yêu cầu đối chứng thứ hai.
-    r2 = b1.ok("POST", "/v1/scheduling/requests", control["customer"], json={
-        "aircraft_id": control["aircraft_id"], "pilot_id": control["pilot_id"], "block_ids": ["block-1"],
-        "items": [{"day": str(tomorrow + dt.timedelta(days=3)), "slot": 0}]})
-    b1.ok("POST", "/v1/scheduling/runs", head)
-    f2 = [i["flight_id"] for i in b1.ok("GET", f"/v1/scheduling/requests/{r2['id']}", control["customer"])["items"] if i["flight_id"]]
-    head_ok = bool(f2) and b1.call("POST", f"/v1/flights/{f2[0]}/takeoff-clearance", head).status_code == 200
+    # Trưởng bộ phận có MFA, đang trong ca, cũng phải được phép: thử trên chuyến thứ hai.
+    head_ok = b1.call("POST", f"/v1/flights/{fid2}/takeoff-clearance", head, json={**CHECK, "confirm": True}).status_code == 200
     at04.update(head_with_mfa_allowed_on_second_flight=head_ok)
     at04["pass"] = (set(at04["allowed"]) == expected_ok and head_ok and denied_logged >= len(attempts) - len(allowed) - at04["rejected_after_clearance"]
                     and flight["state"] == "cleared")
@@ -217,7 +231,7 @@ def main() -> int:
     out = ROOT / a.out
     out.parent.mkdir(parents=True, exist_ok=True)
     (out.with_suffix(".json")).write_text(json.dumps(report, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
-    (out.with_suffix(".md")).write_text(markdown(report), encoding="utf-8")
+    (out.with_suffix(".md")).write_text(markdown(report, out.with_suffix(".json").name), encoding="utf-8")
     print(json.dumps({"at01": report["at01"]["pass"], "at04": at04["pass"], "chain": chain["ok"]}))
     return 0 if report["at01"]["pass"] and at04["pass"] and chain["ok"] else 1
 
@@ -225,18 +239,18 @@ def main() -> int:
 STAGE = {"submit": "khi nộp", "run": "kỳ xếp lịch", "final": "xác nhận T − 3"}
 
 
-def markdown(r: dict) -> str:
+def markdown(r: dict, json_name: str = "step2-at01-at04.json") -> str:
     a1, a4 = r["at01"], r["at04"]
     rows1 = "\n".join(f"| {c['case']} | `{c['expected_rule']}` | {STAGE[c['expected_stage']]} | {c['queue_no_at_submit']} | "
                       f"{'có' if c['blocked'] else '**KHÔNG**'} | {', '.join(f'{STAGE.get(s, s)}: {x}' for s, x in c['block_reasons'])} | "
                       f"{c['audit_records']} | {'ĐẠT' if c['pass'] else '**TRƯỢT**'} |" for c in a1["cases"])
     rows4 = "\n".join(f"| {x['role']} | {'có' if x['mfa'] else 'không'} | {x['http']} | {'**được phép**' if x['allowed'] else 'từ chối'} | "
                       f"{x['detail']} |" for x in a4["attempts"])
-    return f"""# Biên bản chạy AT-01 và AT-04 trên bản sao số (bước 2)
+    return f"""# Biên bản chạy AT-01 và AT-04 trên bản sao số
 
 Chạy lúc {r['run_at']} bằng `tools/at_step2_twin.py` qua API HTTP của B1 (`{r['base']}`), mã lần chạy `{r['run_tag']}`.
 Đội phương tiện lấy từ bản sao số (`twin/sim.py`); mỗi nhà khai thác có hồ sơ thiếu đúng một điều kiện chặn, cộng một
-nhà khai thác hồ sơ đầy đủ làm đối chứng. Kết quả máy đọc được: `step2-at01-at04.json`.
+nhà khai thác hồ sơ đầy đủ làm đối chứng. Kết quả máy đọc được: `{json_name}`.
 
 ## Kết quả
 
@@ -275,7 +289,7 @@ chưa có (bước 4) nên mẫu chưa được nạp vào B1; phần này chỉ
 ## Giới hạn
 
 - Xác thực đa yếu tố được giả lập bằng claim `amr` trong token ký bằng khoá phát triển; với Keycloak thật cần bật OTP.
-- "Khi trực" của Trưởng bộ phận chưa có lịch trực (bước 3).
+- AT-04 dùng chuyến của bản sao số chèn bằng `b1.admin twin-flight` trên Khối 1 đã kích hoạt, Trưởng bộ phận đã vào ca.
 """
 
 

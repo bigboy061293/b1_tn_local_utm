@@ -1,0 +1,312 @@
+{
+  "run": {
+    "started_at": "2026-12-03T15:20:19.908175+00:00",
+    "base": "http://127.0.0.1:8011",
+    "outage_s": 30.0,
+    "finished_at": "2026-12-03T15:22:09.664999+00:00"
+  },
+  "setup": {
+    "flight_id": "e5e562b5-664a-48c6-b25a-6c2b0eae3fef",
+    "all_l0_and_airborne_s": 0.14
+  },
+  "L1": {
+    "station": "RIS-3",
+    "b1_shows_L1_s": 0.83,
+    "policy_applied_s": 2.88,
+    "policy": {
+      "video": {
+        "mode": "1080p",
+        "maxKbps": 2000.0
+      },
+      "camera": true,
+      "spectrum": true,
+      "reason": "L1: đường truyền 4G/5G, hạ video 4K xuống 1080p 2 Mbit/s, giữ dữ liệu an toàn 0,15 Mbit/s",
+      "level": "L1",
+      "safety": {
+        "minKbps": 150.0,
+        "cut": false
+      },
+      "order": [
+        "video",
+        "auxiliary",
+        "safety"
+      ],
+      "version": "2f1447e26e58"
+    },
+    "station_reports": {
+      "video_mode": "1080p",
+      "safety_kbps": 11.79,
+      "applied_version": "2f1447e26e58"
+    },
+    "video_kbps_reported": 2000.0,
+    "map_station": "L1",
+    "safety_data_live": true,
+    "safety_kbps_limit": 150.0,
+    "pass": true
+  },
+  "L4": {
+    "station": "RIS-1",
+    "b1_shows_L4_s": 0.85,
+    "policy_applied_s": 1.89,
+    "policy": {
+      "video": {
+        "mode": "off",
+        "maxKbps": 0.0
+      },
+      "camera": false,
+      "spectrum": false,
+      "reason": "L4: chạy bộ lưu điện, tắt camera và giám sát phổ, giữ dữ liệu an toàn",
+      "level": "L4",
+      "safety": {
+        "minKbps": 150.0,
+        "cut": false
+      },
+      "order": [
+        "video",
+        "auxiliary",
+        "safety"
+      ],
+      "version": "5e5f9ac624c9"
+    },
+    "station_reports": {
+      "camera_on": false,
+      "spectrum_on": false,
+      "video_mode": "off",
+      "ups_minutes_left": 30,
+      "safety_kbps": 12.37
+    },
+    "spectrum_dropped_at_station": 3,
+    "safety_records_still_sent": 15,
+    "ups_short_warning_s": 0.08,
+    "ups_short_warning_latency_s": 0.9,
+    "warning_cleared_when_ups_180min_s": 1.37,
+    "ups_2h_note": "Thời gian lưu điện ≥2 giờ là cỡ phần cứng của trạm, đo ở thử thực địa (docs/field-test).",
+    "pass": true
+  },
+  "L2": {
+    "station": "RIS-2",
+    "b1_shows_L2_s": 4.51,
+    "locked_blocks": {
+      "block-1": [
+        "RIS-2"
+      ],
+      "block-2": [
+        "RIS-2"
+      ]
+    },
+    "corridor_level": "L2",
+    "airborne_warning_s": 0.84,
+    "airborne_warning_latency_s": 5.2,
+    "schedule_while_down": {
+      "item_status": "requested",
+      "reason": "STATION_DOWN",
+      "decision": [
+        {
+          "queue_no": "HL-20261203-0001",
+          "item_id": "72fc0d21-c050-4452-a7c3-10f379ed8be2",
+          "day": "2026-12-13",
+          "slot": 0,
+          "decision": "held",
+          "reason": "STATION_DOWN",
+          "detail": "Mất trạm RIS-2 (L2): khoá xếp lịch chuyến mới qua chặng"
+        }
+      ]
+    },
+    "unlock_after_restore_s": 0.82,
+    "warning_cleared_s": 0.85,
+    "schedule_after_restore": "scheduled",
+    "ui": null,
+    "pass": true
+  },
+  "L3": {
+    "outage_s": 31.8,
+    "scheduling_during_outage": "không xếp lịch được: ConnectError",
+    "minimal_screens": {
+      "RIS-1": {
+        "central_reachable": false,
+        "buffered_records": 168,
+        "adsb_tracks": 1,
+        "rid_tracks": 1,
+        "records_last_60s": 324
+      },
+      "RIS-2": {
+        "central_reachable": false,
+        "buffered_records": 168,
+        "adsb_tracks": 1,
+        "rid_tracks": 1,
+        "records_last_60s": 303
+      },
+      "RIS-3": {
+        "central_reachable": false,
+        "buffered_records": 168,
+        "adsb_tracks": 1,
+        "rid_tracks": 1,
+        "records_last_60s": 334
+      },
+      "RIS-4": {
+        "central_reachable": false,
+        "buffered_records": 168,
+        "adsb_tracks": 1,
+        "rid_tracks": 1,
+        "records_last_60s": 334
+      },
+      "RIS-5": {
+        "central_reachable": false,
+        "buffered_records": 168,
+        "adsb_tracks": 1,
+        "rid_tracks": 1,
+        "records_last_60s": 334
+      }
+    },
+    "ui": null,
+    "buffered_at_restart": {
+      "RIS-1": 168,
+      "RIS-2": 168,
+      "RIS-3": 168,
+      "RIS-4": 168,
+      "RIS-5": 168
+    },
+    "b1_restart_s": 1.8,
+    "backfill_drained_s": 0.8,
+    "backfill_sent_by_station": {
+      "RIS-1": 181,
+      "RIS-2": 181,
+      "RIS-3": 181,
+      "RIS-4": 181,
+      "RIS-5": 181
+    },
+    "backfill_stored_in_b1": {
+      "RIS-1": 181,
+      "RIS-2": 181,
+      "RIS-3": 181,
+      "RIS-4": 181,
+      "RIS-5": 181
+    },
+    "ris3_adsb_timestamps": {
+      "at_station": 65,
+      "in_b1": 65,
+      "identical": true
+    },
+    "pass": true
+  },
+  "station_to_b1_ms_twin": {
+    "n": 300,
+    "p50": 62.9,
+    "p95": 110.0,
+    "note": "Đo trên cùng máy, chưa có đường truyền thật; số đo thực tế lấy ở thử thực địa."
+  },
+  "sensors": {
+    "RIS-1": {
+      "adsb": 201,
+      "rid": 200,
+      "weather": 11,
+      "spectrum": 41,
+      "spectrum_dropped": 10
+    },
+    "RIS-2": {
+      "adsb": 190,
+      "rid": 189,
+      "weather": 11,
+      "spectrum": 48,
+      "spectrum_dropped": 3
+    },
+    "RIS-3": {
+      "adsb": 201,
+      "rid": 201,
+      "weather": 11,
+      "spectrum": 51,
+      "spectrum_dropped": 0
+    },
+    "RIS-4": {
+      "adsb": 201,
+      "rid": 201,
+      "weather": 11,
+      "spectrum": 51,
+      "spectrum_dropped": 0
+    },
+    "RIS-5": {
+      "adsb": 201,
+      "rid": 201,
+      "weather": 11,
+      "spectrum": 51,
+      "spectrum_dropped": 0
+    }
+  },
+  "live_alerts": [
+    {
+      "t_rel_s": 8.02,
+      "event": "alert.raised",
+      "kind": "STATION",
+      "subject": "RIS-3",
+      "flight": false
+    },
+    {
+      "t_rel_s": 20.97,
+      "event": "alert.raised",
+      "kind": "STATION",
+      "subject": "RIS-1",
+      "flight": false
+    },
+    {
+      "t_rel_s": 21.11,
+      "event": "alert.raised",
+      "kind": "SEGMENT_DEGRADED",
+      "subject": "RIS-1:ups",
+      "flight": true
+    },
+    {
+      "t_rel_s": 30.48,
+      "event": "alert.resolved",
+      "kind": "SEGMENT_DEGRADED",
+      "subject": "RIS-1:ups",
+      "flight": true
+    },
+    {
+      "t_rel_s": 35.27,
+      "event": "alert.raised",
+      "kind": "STATION",
+      "subject": "RIS-2",
+      "flight": false
+    },
+    {
+      "t_rel_s": 35.83,
+      "event": "alert.raised",
+      "kind": "SEGMENT_DEGRADED",
+      "subject": "RIS-2",
+      "flight": true
+    },
+    {
+      "t_rel_s": 37.32,
+      "event": "alert.resolved",
+      "kind": "STATION",
+      "subject": "RIS-2",
+      "flight": false
+    },
+    {
+      "t_rel_s": 37.85,
+      "event": "alert.resolved",
+      "kind": "SEGMENT_DEGRADED",
+      "subject": "RIS-2",
+      "flight": true
+    },
+    {
+      "t_rel_s": 39.46,
+      "event": "alert.resolved",
+      "kind": "STATION",
+      "subject": "RIS-1",
+      "flight": false
+    },
+    {
+      "t_rel_s": 39.46,
+      "event": "alert.resolved",
+      "kind": "STATION",
+      "subject": "RIS-3",
+      "flight": false
+    }
+  ],
+  "flight_telemetry": {
+    "sent": 132,
+    "failed_while_b1_down": 63
+  },
+  "pass": true
+}
