@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 
 import jsonschema
 import yaml
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -374,6 +374,53 @@ class SurveillanceService:
                         "last_seen_s": None if seen is None else round(now - seen, 1),
                         "weather": x.weather if x else None, "weather_t_station": _iso(x.weather_t_station) if x else None})
         return out
+
+    def quality(self, station_id: str, since: dt.datetime, until: dt.datetime) -> dict:
+        """Chất lượng dữ liệu của một trạm trong khoảng thời gian (thử thực địa, chẩn đoán): độ trễ trạm → B1 và nguồn → trạm
+        theo luồng (chỉ tính bản ghi gửi ngay, không tính gửi bù), khoảng trống lớn nhất, tần suất Remote ID từng UAS ID
+        (`missed_gaps`: số khoảng > 1,5 s, tức mất ít nhất một bản tin 1 Hz),
+        trạng thái đồng hồ. Giờ trạm theo PTP nên độ trễ chỉ đúng khi `clock.ptp_locked`."""
+        q = text("""
+            WITH r AS (
+              SELECT stream, backfill, key,
+                     extract(epoch FROM t_receive - t_station) AS st_b1,
+                     extract(epoch FROM t_station - t_source) AS src_st,
+                     t_station,
+                     extract(epoch FROM t_station - lag(t_station) OVER (PARTITION BY stream, key ORDER BY t_station)) AS gap
+              FROM surveillance.record WHERE station_id = :sid AND t_station >= :a AND t_station < :b)
+            SELECT stream, count(*) AS n, count(*) FILTER (WHERE backfill) AS n_backfill,
+                   percentile_cont(ARRAY[0.5, 0.95, 0.99]) WITHIN GROUP (ORDER BY st_b1) FILTER (WHERE NOT backfill) AS st_b1_q,
+                   max(st_b1) FILTER (WHERE NOT backfill) AS st_b1_max,
+                   percentile_cont(ARRAY[0.5, 0.95, 0.99]) WITHIN GROUP (ORDER BY src_st) FILTER (WHERE src_st IS NOT NULL) AS src_q,
+                   max(src_st) AS src_max, max(gap) AS max_gap
+            FROM r GROUP BY stream ORDER BY stream""")
+        q_rid = text("""
+            WITH r AS (SELECT key, t_station,
+                              extract(epoch FROM t_station - lag(t_station) OVER (PARTITION BY key ORDER BY t_station)) AS gap
+                       FROM surveillance.record WHERE station_id = :sid AND stream = 'rid' AND t_station >= :a AND t_station < :b)
+            SELECT key, count(*), extract(epoch FROM max(t_station) - min(t_station)), max(gap),
+                   count(*) FILTER (WHERE gap > 1.5) FROM r GROUP BY key ORDER BY key""")
+
+        def qs(arr, mx):
+            if not arr:
+                return None
+            return {"p50": round(float(arr[0]), 3), "p95": round(float(arr[1]), 3), "p99": round(float(arr[2]), 3),
+                    "max": round(float(mx), 3)}
+        args = {"sid": station_id, "a": since, "b": until}
+        with self.sm() as s:
+            streams = {}
+            for st, n, nb, q1, m1, q2, m2, gap in s.execute(q, args):
+                streams[st] = {"n": n, "n_live": n - nb, "n_backfill": nb, "station_to_b1_s": qs(q1, m1),
+                               "source_to_station_s": qs(q2, m2), "max_gap_s": None if gap is None else round(float(gap), 3)}
+            rid = [{"uas_id": k, "n": n, "span_s": round(float(span), 1), "rate_hz": round((n - 1) / float(span), 2) if span else None,
+                    "max_gap_s": None if gap is None else round(float(gap), 3), "missed_gaps": g1}
+                   for k, n, span, gap, g1 in s.execute(q_rid, args)]
+            x = s.get(StationState, station_id)
+        st = (x.status if x else None) or {}
+        return {"station_id": station_id, "from": _iso(since), "to": _iso(until), "streams": streams, "rid": rid,
+                "clock": {"ptp_locked": st.get("ptpLocked"), "ptp_offset_ns": st.get("ptpOffsetNs"),
+                          "status_t_station": _iso(x.status_t_station) if x else None},
+                "status": st or None}
 
     def reconciliation(self, flight_id: uuid.UUID) -> dict | None:
         with self.sm() as s:

@@ -3723,6 +3723,96 @@
     }
    }
   },
+  "/v1/surveillance/stations/{station_id}/quality": {
+   "get": {
+    "tags": [
+     "Giám sát"
+    ],
+    "summary": "Station Quality",
+    "description": "Chất lượng dữ liệu một trạm: độ trễ trạm → B1 và nguồn → trạm theo luồng (p50, p95, p99, lớn nhất), khoảng trống lớn\nnhất, tần suất Remote ID từng UAS ID, trạng thái đồng hồ PTP. Dùng khi thử thực địa và chẩn đoán trạm. Tối đa 24 giờ.",
+    "operationId": "station_quality_v1_surveillance_stations__station_id__quality_get",
+    "parameters": [
+     {
+      "name": "station_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "RIS-1",
+        "RIS-2",
+        "RIS-3",
+        "RIS-4",
+        "RIS-5"
+       ],
+       "type": "string",
+       "title": "Station Id"
+      }
+     },
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Mặc định 10 phút trước",
+       "title": "Since"
+      },
+      "description": "Mặc định 10 phút trước"
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Mặc định bây giờ",
+       "title": "Until"
+      },
+      "description": "Mặc định bây giờ"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Station Quality V1 Surveillance Stations  Station Id  Quality Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/surveillance/centerline": {
    "get": {
     "tags": [
