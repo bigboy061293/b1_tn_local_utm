@@ -18,6 +18,8 @@ import httpx
 
 SCOPE_SC = "utm.strategic_coordination"
 SCOPE_CMSA = "utm.conformance_monitoring_sa"
+SCOPE_RID_SP = "rid.service_provider"   # F3411-22a: bên cung cấp Remote ID ghi ISA, gửi thông báo cho bên hiển thị
+SCOPE_RID_DP = "rid.display_provider"   # tìm ISA trong một vùng (B1 dùng để dọn ISA mồ côi của mình)
 
 
 class DssError(Exception):
@@ -93,6 +95,20 @@ class DssClient:
         return self._req("POST", "/dss/v1/operational_intent_references/query",
                          {"area_of_interest": volume4d}).get("operational_intent_references", [])
 
+    # ---- vùng dịch vụ nhận dạng (ISA, ASTM F3411-22a `/rid/v2`) ----
+
+    def put_isa(self, isa_id: str, extents: dict, uss_base_url: str, version: str | None = None) -> dict:
+        path = f"/rid/v2/dss/identification_service_areas/{isa_id}" + (f"/{version}" if version else "")
+        return self._req("PUT", path, {"extents": extents, "uss_base_url": uss_base_url}, SCOPE_RID_SP)
+
+    def search_isas(self, area: list[tuple[float, float]]) -> list[dict]:
+        """ISA trong đa giác `area` [(lat, lng), ...]."""
+        q = ",".join(f"{la:.7f},{lo:.7f}" for la, lo in area)
+        return self._req("GET", f"/rid/v2/dss/identification_service_areas?area={q}", None, SCOPE_RID_DP).get("service_areas", [])
+
+    def delete_isa(self, isa_id: str, version: str) -> dict:
+        return self._req("DELETE", f"/rid/v2/dss/identification_service_areas/{isa_id}/{version}", None, SCOPE_RID_SP)
+
     # ---- USS khác ----
 
     def uss_get(self, base_url: str, path: str) -> dict:
@@ -101,7 +117,7 @@ class DssClient:
         r.raise_for_status()
         return r.json()
 
-    def uss_post(self, base_url: str, path: str, body: dict) -> int:
-        tok = self.tokens.token(SCOPE_SC, audience_of(base_url))
+    def uss_post(self, base_url: str, path: str, body: dict, scope: str = SCOPE_SC) -> int:
+        tok = self.tokens.token(scope, audience_of(base_url))
         r = self.c.post(base_url.rstrip("/") + path, json=body, headers={"Authorization": f"Bearer {tok}"})
         return r.status_code

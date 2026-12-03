@@ -312,12 +312,36 @@ class UssService:
             out.append(o)
         return out
 
+    def _orphan(self, s: Session, ref: dict) -> bool:
+        """Ý định mang địa chỉ của chính B1 nhưng CSDL của B1 không biết hoặc đã kết thúc (ví dụ sau khi khôi phục CSDL từ bản
+        sao lưu cũ, hoặc lần xoá trước không tới DSS): B1 là chủ nên DSS cho thấy OVN; xoá khỏi DSS để không tự chặn mình."""
+        if (ref.get("uss_base_url") or "").rstrip("/") != self.s.uss_base_url.rstrip("/"):
+            return False
+        try:
+            mine = s.get(OperationalIntent, uuid.UUID(ref["id"]))
+        except ValueError:
+            return False
+        if mine is not None and mine.ended_at is None:
+            return False
+        try:
+            self.dss.delete_oir(ref["id"], ref["ovn"])
+        except DssError as e:
+            if e.status != 404:
+                log.warning("xoá ý định mồ côi %s: %s", ref["id"], e)
+                return False
+        log.warning("đã xoá ý định mồ côi %s của B1 khỏi DSS", ref["id"])
+        self.audit.record(SYSTEM, "uss.operational_intent.orphan_removed", target_type="operational_intent", target_id=ref["id"],
+                          detail={"state": ref.get("state")})
+        return True
+
     def survey(self, s: Session, own_id: str, extents: list[dict], need_details: bool) -> tuple[list[str], list[dict]]:
         """Hỏi DSS các ý định khác trong vùng: trả (khoá OVN, chi tiết các ý định lấy được)."""
         refs = [x for x in self.dss.query_oirs(self.bounding(extents)) if x["id"] != own_id]
         key, details = [], []
         for x in refs:
             visible = x.get("ovn") and x["ovn"] != OVN_HIDDEN
+            if visible and self._orphan(s, x):
+                continue
             if visible:
                 key.append(x["ovn"])
             if need_details or not visible:

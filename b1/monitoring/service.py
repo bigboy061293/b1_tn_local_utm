@@ -72,6 +72,7 @@ class MonitorService:
         self._open: dict[str, tuple[uuid.UUID, str]] | None = None  # dedup_key -> (alert_id, severity)
         self._geo_cache: tuple[float, dict, list] | None = None
         self.surveillance = None  # gắn sau khi tạo dịch vụ thu dữ liệu trạm
+        self.rid = None           # Network Remote ID F3411 (gắn sau khi tạo)
         self.recent_latency: deque[dict] = deque(maxlen=5000)
         self.history: dict[uuid.UUID, deque] = {}  # 20 giây mẫu gần nhất mỗi chuyến, để đối chiếu Remote ID
 
@@ -133,6 +134,11 @@ class MonitorService:
             self.history.setdefault(fid, deque(maxlen=400)).append(
                 (row["t_source"].timestamp(), row["lon"], row["lat"], row.get("alt_amsl")))
             emitted += self._sync(fid, row["uas_id"], conds, row["t_source"], row["t_receive"])
+        if self.rid is not None:
+            try:
+                self.rid.observe(flight, row)
+            except Exception:  # noqa: BLE001  lỗi Remote ID không được làm mất mẫu telemetry
+                log.exception("Remote ID: không ghi được mẫu của chuyến %s", fid)
         if self.commands is not None:
             self.commands.observe(fid, row)
         breach = next((c for c in conds if c.kind == "BOUNDARY"), None)

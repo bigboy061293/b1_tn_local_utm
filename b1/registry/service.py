@@ -119,6 +119,16 @@ class RegistryService:
             return None if a is None else {"id": a.id, "customer_id": a.customer_id, "uas_id": a.uas_id,
                                            "config_ref": a.config_ref, "max_speed_ms": a.max_speed_ms, "mtow_kg": a.mtow_kg}
 
+    def rid_identity(self, uas_id: str | None) -> dict | None:
+        """Định danh công bố qua Network Remote ID (Đặc tả Mục 5.1): số đăng ký Việt Nam (kiểu registration_id của F3411) và mã
+        định danh thống nhất của khách hàng làm Operator ID. None khi không có phương tiện."""
+        if not uas_id:
+            return None
+        with self.sm() as s:
+            row = s.execute(select(Aircraft.vn_registration_no, Customer.unified_id).join(Customer, Customer.id == Aircraft.customer_id)
+                            .where(Aircraft.uas_id == uas_id)).first()
+            return None if row is None else {"registration_id": row[0], "operator_id": row[1]}
+
     def weather_limits_for_uas(self, uas_id: str) -> dict | None:
         """Giới hạn thời tiết phương tiện đã khai (Mục 7.1), theo UAS ID; None khi chưa khai hoặc không có phương tiện."""
         with self.sm() as s:
