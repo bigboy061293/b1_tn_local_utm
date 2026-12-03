@@ -61,12 +61,17 @@ Cả 12 chức năng chạy; chi tiết và phần còn chờ bên ngoài ở [v
 
 ## 5. Ghi chú đo
 
-- **CT-7 của phiên CT chạy kèm AT-06 không đạt, sát ngưỡng.** CT-7 là bài kiểm tra thiết bị của khách hàng (không phải tiêu chí
-  AT-06): trong đoạn chạy tải, ≥99% khoảng cách giữa hai mẫu ≤300 ms. Theo nhãn nguồn đạt 100%; theo giờ B1 nhận được 98,97% ở lần
-  đầu và 98,70% ở lần chạy lại (bước 4 trên cùng bài: 99,7%), khoảng lớn nhất 0,52 s, trễ nhận p95 179 ms (bước 4: 104 ms). Hai lần
-  đều thiếu nên không coi là ngẫu nhiên: dưới tải gửi bù, B1 nhận mẫu thời gian thực chậm hơn bước 4. Máy thử lúc này chạy thêm môi
-  trường InterUSS (2 DSS, YugabyteDB, mock_uss) nhưng các container này dùng ít CPU. Cần đo riêng chi phí xử lý mỗi mẫu so với bước
-  4 trước thử thực địa; chưa làm ở bước này.
+- **CT-7 của phiên CT chạy kèm AT-06 không đạt, sát ngưỡng; không phải B1 chậm đi.** CT-7 là bài kiểm tra thiết bị của khách
+  hàng (không phải tiêu chí AT-06): trong đoạn chạy tải, ≥99% khoảng cách giữa hai mẫu ≤300 ms. Theo nhãn nguồn đạt 100%; theo giờ
+  B1 nhận được 98,97% ở lần đầu và 98,70% ở lần chạy lại (bước 4, ngày 2026-11-30: 99,7%). Đã kiểm sau khi merge:
+  - Chi phí nhận một mẫu qua HTTPS (1.500 lần gọi, cùng máy): mã bước 4 trung bình 23,5 ms, mã hiện tại 24,1 ms, phần trong B1 cùng
+    khoảng 11 ms. Không tăng.
+  - Chạy A/B cùng máy, cùng tải, phiên CT 16 phút (`at_step4_twin.py --ct-duration 960`), lần lượt: mã hiện tại 98,5%, trễ nhận
+    p95 191 ms; mã bước 4 (`63b3359`) **87,4%**, trễ nhận p95 9,9 s. Trên máy này hôm nay mã hiện tại tốt hơn mã bước 4.
+
+  Vậy con số 99,7% ở bước 4 là trên máy thử lúc đó; máy thử hiện chậm hơn. Bộ phát của khách (`tools/ct_client.py`) chạy cùng máy,
+  cùng tiến trình với 4 luồng tải. CT-7 chấm thiết bị thật của khách tại hiện trường, nên số quyết định là số đo hiện trường. B1
+  chạy một tiến trình (giữ trạng thái giám sát trong bộ nhớ), nên máy chủ thật cần đủ nhân CPU cho B1 và PostgreSQL.
 - AT-05: 24 mẫu telemetry cuối bị B1 từ chối 409 vì chuyến đã chuyển sang hạ cánh (công cụ gửi thêm 15 giây trên mặt đất sau khi
   tắt động cơ). ISA bị xoá 70,3 giây sau mẫu đã gửi cuối cùng, tức khoảng 60 giây sau mẫu B1 nhận cuối cộng một nhịp đồng bộ 5
   giây. Đối chiếu và độ phủ không bị ảnh hưởng.
@@ -79,7 +84,7 @@ Cả 12 chức năng chạy; chi tiết và phần còn chờ bên ngoài ở [v
 - Số đo tại hiện trường: AT-06, AT-09 (ước tính ở [step7-field-estimate.md](../step7-field-estimate.md)).
 - DSS, máy chủ cấp quyền và tên miền thật có TLS (NET0220); hằng số geoid và địa hình thật.
 - Thời hạn lưu từng nhóm dữ liệu (UBND tỉnh), API I-02 của Bộ Công an, cách ghi số đăng ký Việt Nam trong Remote ID.
-- CT-7 dưới tải (Mục 5).
+- CT-7 trên thiết bị thật của khách và máy chủ thật (Mục 5).
 
 ## Chạy lại
 
