@@ -2114,6 +2114,55 @@
     }
    }
   },
+  "/v1/flights/{flight_id}/operational-intents": {
+   "get": {
+    "tags": [
+     "Chuyến bay"
+    ],
+    "summary": "Get Operational Intents",
+    "description": "Ý định bay F3548 B1 đã gửi lên DSS cho chuyến (mới nhất ở cuối), kể cả lỗi gửi gần nhất.",
+    "operationId": "get_operational_intents_v1_flights__flight_id__operational_intents_get",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true
+         },
+         "title": "Response Get Operational Intents V1 Flights  Flight Id  Operational Intents Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/flights/{flight_id}/clearance": {
    "get": {
     "tags": [
@@ -7002,6 +7051,492 @@
       "description": "Successful Response",
       "content": {
        "text/plain": {}
+      }
+     }
+    }
+   }
+  },
+  "/uss/v1/operational_intents/{entityid}": {
+   "get": {
+    "tags": [
+     "USS (F3548)"
+    ],
+    "summary": "Get Operational Intent",
+    "description": "Chi tiết ý định bay của B1 (GetOperationalIntentDetailsResponse).",
+    "operationId": "get_operational_intent_uss_v1_operational_intents__entityid__get",
+    "parameters": [
+     {
+      "name": "entityid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Entityid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Operational Intent Uss V1 Operational Intents  Entityid  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/uss/v1/operational_intents/{entityid}/telemetry": {
+   "get": {
+    "tags": [
+     "USS (F3548)"
+    ],
+    "summary": "Get Operational Intent Telemetry",
+    "description": "Vị trí tàu bay khi ý định đang Nonconforming hoặc Contingent (GetOperationalIntentTelemetryResponse).",
+    "operationId": "get_operational_intent_telemetry_uss_v1_operational_intents__entityid__telemetry_get",
+    "parameters": [
+     {
+      "name": "entityid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Entityid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Operational Intent Telemetry Uss V1 Operational Intents  Entityid  Telemetry Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/uss/v1/operational_intents": {
+   "post": {
+    "tags": [
+     "USS (F3548)"
+    ],
+    "summary": "Notify Operational Intent",
+    "description": "USS khác báo ý định của họ đổi hoặc bị xoá (PutOperationalIntentDetailsParameters).",
+    "operationId": "notify_operational_intent_uss_v1_operational_intents_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "Body"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/uss/v1/constraints": {
+   "post": {
+    "tags": [
+     "USS (F3548)"
+    ],
+    "summary": "Notify Constraint",
+    "description": "B1 không đăng ký nhận ràng buộc (notify_for_constraints=false); nhận cho đúng giao diện rồi bỏ qua.",
+    "operationId": "notify_constraint_uss_v1_constraints_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "Body"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/uss/v1/reports": {
+   "post": {
+    "tags": [
+     "USS (F3548)"
+    ],
+    "summary": "Make Report",
+    "description": "USS khác báo lỗi trao đổi với B1 (ErrorReport). Ghi nhật ký truy vết để đội vận hành xem.",
+    "operationId": "make_report_uss_v1_reports_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "Body"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Make Report Uss V1 Reports Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/flight_planning/v1/status": {
+   "get": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Fp Status",
+    "operationId": "fp_status_flight_planning_v1_status_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Fp Status Flight Planning V1 Status Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/flight_planning/v1/flight_plans/{flight_plan_id}": {
+   "put": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Fp Upsert",
+    "operationId": "fp_upsert_flight_planning_v1_flight_plans__flight_plan_id__put",
+    "parameters": [
+     {
+      "name": "flight_plan_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Plan Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Fp Upsert Flight Planning V1 Flight Plans  Flight Plan Id  Put"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Fp Delete",
+    "operationId": "fp_delete_flight_planning_v1_flight_plans__flight_plan_id__delete",
+    "parameters": [
+     {
+      "name": "flight_plan_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flight Plan Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Fp Delete Flight Planning V1 Flight Plans  Flight Plan Id  Delete"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/flight_planning/v1/clear_area_requests": {
+   "post": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Fp Clear Area",
+    "operationId": "fp_clear_area_flight_planning_v1_clear_area_requests_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "Body"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Fp Clear Area Flight Planning V1 Clear Area Requests Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/flight_planning/v1/user_notifications": {
+   "get": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Fp User Notifications",
+    "description": "Thông báo xung đột người dùng thấy trong khoảng [after, before] (SCD0090, SCD0095); thiếu `before` là tới hiện tại.",
+    "operationId": "fp_user_notifications_flight_planning_v1_user_notifications_get",
+    "parameters": [
+     {
+      "name": "after",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "After"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Fp User Notifications Flight Planning V1 User Notifications Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/versioning/versions/{system_identity}": {
+   "get": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Get Version",
+    "description": "Phiên bản B1 đang chạy (GEN0305: USS báo được phiên bản hệ thống trong môi trường thử).",
+    "operationId": "get_version_versioning_versions__system_identity__get",
+    "parameters": [
+     {
+      "name": "system_identity",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "System Identity"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Version Versioning Versions  System Identity  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
       }
      }
     }

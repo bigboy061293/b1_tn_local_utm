@@ -118,3 +118,36 @@ def bearing_deg(a: Pt, b: Pt) -> float:
     ax, ay = _xy(a[0], a[1], lat0)
     bx, by = _xy(b[0], b[1], lat0)
     return (math.degrees(math.atan2(bx - ax, by - ay)) + 360.0) % 360.0
+
+
+def inset_ring(ring: Sequence[Sequence[float]], d_m: float) -> list[tuple[float, float]]:
+    """Co vòng đa giác lồi hoặc gần lồi vào trong `d_m` mét (dời từng cạnh vào trong rồi lấy giao điểm cạnh kề).
+
+    Dùng cho ý định bay F3548: hai khối liền nhau chung cạnh nên ý định của khối phải co vào trong (bước 1: ≥50 m) để
+    bay hai khối cùng lúc không bị coi là chồng lấn. Trả vòng không lặp điểm cuối, toạ độ (lon, lat)."""
+    pts = [tuple(p[:2]) for p in ring]
+    pts = [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]  # bỏ điểm lặp liền nhau (cạnh dài 0)
+    if pts[0] == pts[-1]:
+        pts = pts[:-1]
+    lat0 = sum(p[1] for p in pts) / len(pts)
+    kx, ky = scale(lat0)
+    xy = [(p[0] * kx, p[1] * ky) for p in pts]
+    area2 = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(xy, xy[1:] + xy[:1]))
+    sgn = 1.0 if area2 > 0 else -1.0  # ngược kim đồng hồ: pháp tuyến trong nằm bên trái cạnh
+    lines = []
+    for (x1, y1), (x2, y2) in zip(xy, xy[1:] + xy[:1]):
+        dx, dy = x2 - x1, y2 - y1
+        L = math.hypot(dx, dy)
+        nx, ny = -dy / L * sgn, dx / L * sgn
+        lines.append(((x1 + nx * d_m, y1 + ny * d_m), (dx, dy)))
+    out = []
+    for i in range(len(lines)):
+        (p1, d1), (p2, d2) = lines[i - 1], lines[i]
+        den = d1[0] * d2[1] - d1[1] * d2[0]
+        if abs(den) < 1e-9:  # hai cạnh thẳng hàng: điểm dời
+            x, y = p2
+        else:
+            t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / den
+            x, y = p1[0] + t * d1[0], p1[1] + t * d1[1]
+        out.append((x / kx, y / ky))
+    return out

@@ -87,6 +87,9 @@ def preconditions(request: Request, p: Principal, f: Flight, body: ClearanceIn, 
         out.append({"code": "NOT_STOPPED", "ok": not stops,
                     "detail": "không có lệnh dừng khối, dừng hành lang đang hiệu lực" if not stops
                     else "đang có lệnh dừng: " + ", ".join(f"{x['ref']} (cấp {x['level']})" for x in stops)})
+    if st.settings.uss_enabled:
+        ok, why = st.uss.ready_for_takeoff(f.id)
+        out.append({"code": "USS_INTENT", "ok": ok, "detail": why})
     holders = [r for r in (Role.DUTY_SAFETY_OFFICER, Role.CORRIDOR_HEAD) if r in p.roles]
     need = st.settings.duty_required_roles
     duty_ok = any(r.value not in need or st.operations.on_duty(p.user_id, r.value, now) for r in holders)
@@ -157,6 +160,13 @@ def clear_takeoff(flight_id: uuid.UUID, body: ClearanceIn, request: Request,
     audit.record(p.actor(), Perm.FLIGHT_CLEAR_TAKEOFF.value, target_type="flight", target_id=f.id, before=before, after=_out(f),
                  detail={"clearance_id": str(c.id), "sha256": digest})
     return {**_out(f), "clearance": {"id": str(c.id), "sha256": digest, "signature": jws}}
+
+
+@router.get("/{flight_id}/operational-intents")
+def get_operational_intents(flight_id: uuid.UUID, request: Request,
+                            p: Principal = Depends(require(Perm.FLIGHT_READ_ALL))) -> list[dict]:
+    """Ý định bay F3548 B1 đã gửi lên DSS cho chuyến (mới nhất ở cuối), kể cả lỗi gửi gần nhất."""
+    return request.app.state.uss.for_flight(flight_id)
 
 
 @router.get("/{flight_id}/clearance")

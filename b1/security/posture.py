@@ -99,6 +99,17 @@ def check(s: Settings) -> list[Finding]:
         add("records.dev_path", "warn", f"kho gói hồ sơ nằm ở thư mục phát triển {s.records_dir}")
     if not s.backup_status_file:
         add("backup.status", "warn", "chưa đặt B1_BACKUP_STATUS_FILE: B1 không theo dõi được sao lưu (Mục 8.2)")
+    if s.uss_enabled:
+        if s.uss_auth_kind == "dummy":
+            add("uss.dummy_auth", "critical", "USS dùng máy chủ token thử (B1_USS_AUTH_KIND=dummy): dùng oauth2 của hệ sinh thái UTM")
+        if not (s.uss_jwks_url or s.uss_public_key_file):
+            add("uss.verify", "warn", "chưa có khoá kiểm token hệ sinh thái (B1_USS_JWKS_URL): API USS cho USS khác đang tắt")
+        for name, url in (("dss_url", s.dss_url), ("uss_base_url", s.uss_base_url), ("uss_token_url", s.uss_token_url),
+                          ("uss_jwks_url", s.uss_jwks_url)):
+            if url and urllib.parse.urlparse(url).scheme != "https":
+                add(f"uss.{name}.tls", "critical", f"{name} không dùng HTTPS: {url}")
+    if s.uss_test_interface:
+        add("uss.test_interface", "critical", "giao diện kiểm thử InterUSS đang bật (B1_USS_TEST_INTERFACE): chỉ dùng trong môi trường thử")
     if os.environ.get("B1_ALLOW_TWIN_TOOLS") == "1":
         add("twin.tools", "critical", "B1_ALLOW_TWIN_TOOLS=1: công cụ bản sao số đang bật")
     return out

@@ -303,6 +303,12 @@ class AirspaceService:
                     "kind": "hard_geofence", "name": c.name, **c.properties}})
             return {"type": "FeatureCollection", "generated_at": now.isoformat(), "can_disable": False, "features": feats}
 
+    def block_extents(self) -> dict[str, dict]:
+        """Khối → hình học GeoJSON và tầng khai thác (cho ý định bay F3548 của USS hành lang)."""
+        with self.sm() as s:
+            return {b.id: {"geometry": b.geometry, "floor_m": b.floor_m, "floor_ref": b.floor_ref, "ceiling_m": b.ceiling_m,
+                           "ceiling_ref": b.ceiling_ref} for b in self.blocks(s)}
+
     def events_after(self, seq: int, limit: int = 200) -> list[dict]:
         with self.sm() as s:
             rows = s.scalars(select(AirspaceEvent).where(AirspaceEvent.seq > seq).order_by(AirspaceEvent.seq).limit(limit))
