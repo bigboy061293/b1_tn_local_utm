@@ -1,0 +1,15 @@
+# Bước 8f: kết quả từng lần gọi tools/v1_acceptance.sh (mã thoát của công cụ, giờ UTC).
+# Dòng bắt đầu bằng "#" là lần chạy bị thay: lỗi tìm ra ở lần đó đã sửa rồi chạy lại (xem README.md, mục Lỗi tìm ra).
+# at01-04 exit=1 2026-12-03T14:39:32Z   công cụ thiếu auth_time trong token (SIGNER_REAUTH)
+at01-04 exit=0 2026-12-03T14:40:21Z
+at03 exit=0 2026-12-03T14:40:52Z
+# at06 exit=0 2026-12-03T15:12:04Z   lần đầu, chạy lại trên mã cuối
+# at02-07-08 exit=0 2026-12-03T15:17:37Z   AT-08 cấp 3 KHÔNG ĐẠT; công cụ khi ấy luôn trả 0
+at11-12 exit=0 2026-12-03T15:20:19Z
+at09 exit=0 2026-12-03T15:22:09Z
+# at10 exit=1 2026-12-03T15:22:34Z   hai bản B1 của công cụ trùng cổng MAVLink
+at13 exit=0 2026-12-03T15:24:20Z
+at05 exit=0 2026-12-03T15:56:46Z
+at10 exit=0 2026-12-03T15:57:36Z
+at02-07-08 exit=0 2026-12-03T16:04:50Z
+at06 exit=0 2026-12-03T16:36:02Z

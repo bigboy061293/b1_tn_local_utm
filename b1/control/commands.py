@@ -98,6 +98,12 @@ class CommandService:
                 self._open = {c.flight_id: self._cache(c) for c in rows}
         return self._open
 
+    def _drop(self, flight_id: uuid.UUID, cid: uuid.UUID) -> None:
+        """Bỏ lệnh khỏi bộ nhớ đệm chỉ khi đó vẫn là lệnh đang mở của chuyến: mẫu telemetry đọc lệnh cũ ngay trước khi có
+        lệnh mới (thang dừng cấp 3 đè cấp 1) không được làm mất lệnh mới."""
+        if self._load().get(flight_id, {}).get("id") == cid:
+            self._open.pop(flight_id, None)
+
     @staticmethod
     def _cache(c: Command, ref: dict | None = None) -> dict:
         return {"id": c.id, "kind": c.kind, "state": c.state, "issued_at": c.issued_at, "ref": ref or c.evidence.get("at_issue") or {},
@@ -293,7 +299,7 @@ class CommandService:
         with self.lock, self.sm() as s:
             c = s.get(Command, cached["id"], with_for_update=True)
             if c is None or c.state not in OPEN:
-                self._open.pop(flight_id, None)
+                self._drop(flight_id, cached["id"])
                 return
             ev = {"t_source": iso(row["t_source"]), "t_receive": iso(row["t_receive"]), "lat": row["lat"], "lon": row["lon"],
                   "alt_agl": agl, "ground_speed": gs, "vertical_speed": vs, "mode": mode, "why": why}
@@ -306,7 +312,7 @@ class CommandService:
             if completed:
                 c.completed_at, c.state = row["t_source"], "completed"
                 c.evidence = {**c.evidence, "completed": ev}
-                self._open.pop(flight_id, None)
+                self._drop(flight_id, c.id)
             s.commit()
         if completed:
             self._log(Actor(None, "system:b1"), "control.command.completed", c, detail={"evidence": ev})
@@ -324,7 +330,7 @@ class CommandService:
         for c in rows:
             age = (now - c.issued_at).total_seconds()
             if c.state not in OPEN:
-                self._open.pop(c.flight_id, None)
+                self._drop(c.flight_id, c.id)
                 continue
             if now >= c.expires_at:
                 self._close(c.id, "failed", "hết hạn lệnh mà chưa thấy thi hành xong")
@@ -344,8 +350,7 @@ class CommandService:
                 return
             c.state, c.closed_reason = state, why
             s.commit()
-            if self._load().get(c.flight_id, {}).get("id") == c.id:
-                self._open.pop(c.flight_id, None)
+            self._drop(c.flight_id, c.id)
         self._log(Actor(None, "system:b1"), f"control.command.{state}", c, "ok" if state != "failed" else "error",
                   detail={"why": why})
         if state == "failed":
@@ -356,8 +361,7 @@ class CommandService:
             rows = list(s.scalars(select(Command).where(Command.stop_order_id == stop_order_id, Command.state.in_(OPEN))))
             for c in rows:
                 c.state, c.closed_reason = "cancelled", why
-                if self._load().get(c.flight_id, {}).get("id") == c.id:
-                    self._open.pop(c.flight_id, None)
+                self._drop(c.flight_id, c.id)
             s.commit()
             return len(rows)
 

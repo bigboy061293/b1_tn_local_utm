@@ -291,7 +291,7 @@ def markdown(r: dict) -> str:
     ok = lambda x: "Đạt" if x else "Không đạt"  # noqa: E731
     L = ["# Nghiệm thu bước 6 trên bản sao số", "",
          f"Chạy {r['run']['started_at'][:19]} → {r['run']['finished_at'][:19]} (UTC) trên `{r['run']['base']}`, CSDL mới. Sinh bởi "
-         "`tools/at_step6_twin.py`; số liệu đầy đủ trong `step6.json`.", "",
+         "`tools/at_step6_twin.py`; số liệu đầy đủ trong tệp .json cùng tên.", "",
          "| Hạng mục | Tiêu chí | Kết quả |", "|---|---|---|",
          f"| AT-11 phát lại | Mở một chuyến ≤{OPEN_LIMIT_S:.0f} s; ≥10 Hz; đọc đúng gói có mã băm | {ok(p['pass'])} |",
          f"| AT-11 trích xuất | Tự động làm mờ; xuất đủ định dạng; mục đích bắt buộc; mã băm, chữ ký | {ok(r['export']['pass'])} |",

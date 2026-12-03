@@ -180,6 +180,20 @@ def test_newer_command_supersedes_older(client, app, flying, dso):
     assert [x["commandId"] for x in items] == s2["command_ids"]
 
 
+
+def test_stale_sample_of_older_command_keeps_newer_open(client, app, flying, dso):
+    """AT-08 cấp 3 đè lệnh RTL cấp 1: một mẫu telemetry đang xử lý lệnh cũ không được bỏ lệnh mới khỏi bộ đệm thi hành."""
+    f = flying()
+    airborne(client, app, f)
+    cmds = app.state.commands
+    s1 = client.post("/v1/stops", headers=dso, json={"level": 1, "action": "RTL", "reason": "quay về", "flight_id": str(f["fid"])}).json()
+    s2 = client.post("/v1/stops", headers=dso, json={"level": 1, "action": "LAND", "reason": "hạ cánh", "flight_id": str(f["fid"])}).json()
+    assert "command_ids" in s1, s1
+    cmds._drop(f["fid"], uuid.UUID(s1["command_ids"][0]))  # như observe() với lệnh RTL đã bị thay
+    assert cmds._load()[f["fid"]]["id"] == uuid.UUID(s2["command_ids"][0])
+    tel(client, f, flightMode={"mode": "LAND", "autonomy": "automatic"}, velocity={"groundSpeed": 0.5, "verticalSpeed": -1.5, "track": 0})
+    assert cmds.get(uuid.UUID(s2["command_ids"][0]))["state"] == "executing"
+
 def test_mavlink_command_long_and_ack(client, app, flying, dso):
     from b1.telemetry import mavlink as M
     f = flying()
