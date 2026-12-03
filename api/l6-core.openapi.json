@@ -7542,6 +7542,278 @@
     }
    }
   },
+  "/rid/v2/uss/flights": {
+   "get": {
+    "tags": [
+     "Network Remote ID (F3411)"
+    ],
+    "summary": "Search Flights",
+    "description": "Chuyến B1 trong khung nhìn (GetFlightsResponse). Đường chéo khung nhìn tối đa 7 km.",
+    "operationId": "search_flights_rid_v2_uss_flights_get",
+    "parameters": [
+     {
+      "name": "view",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "lat1,lng1,lat2,lng2",
+       "title": "View"
+      },
+      "description": "lat1,lng1,lat2,lng2"
+     },
+     {
+      "name": "recent_positions_duration",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "default": 0.0,
+       "title": "Recent Positions Duration"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Search Flights Rid V2 Uss Flights Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/rid/v2/uss/flights/{flight_id}/details": {
+   "get": {
+    "tags": [
+     "Network Remote ID (F3411)"
+    ],
+    "summary": "Flight Details",
+    "description": "Định danh của một chuyến (GetFlightDetailsResponse).",
+    "operationId": "flight_details_rid_v2_uss_flights__flight_id__details_get",
+    "parameters": [
+     {
+      "name": "flight_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Flight Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Flight Details Rid V2 Uss Flights  Flight Id  Details Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/rid/injection/tests/{test_id}": {
+   "put": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Create Test",
+    "operationId": "create_test_rid_injection_tests__test_id__put",
+    "parameters": [
+     {
+      "name": "test_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Test Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Create Test Rid Injection Tests  Test Id  Put"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/rid/injection/tests/{test_id}/{version}": {
+   "delete": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "Delete Test",
+    "operationId": "delete_test_rid_injection_tests__test_id___version__delete",
+    "parameters": [
+     {
+      "name": "test_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Test Id"
+      }
+     },
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Version"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Delete Test Rid Injection Tests  Test Id   Version  Delete"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/rid/injection/user_notifications": {
+   "get": {
+    "tags": [
+     "Kiểm thử InterUSS"
+    ],
+    "summary": "User Notifications",
+    "description": "Thông báo B1 đã gửi người điều khiển (NET0030, NET0040) trong khoảng [after, before]; thiếu `before` là tới hiện tại.",
+    "operationId": "user_notifications_rid_injection_user_notifications_get",
+    "parameters": [
+     {
+      "name": "after",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "After"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response User Notifications Rid Injection User Notifications Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/disclaimers": {
    "get": {
     "tags": [

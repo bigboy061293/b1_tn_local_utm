@@ -63,6 +63,9 @@ from b1.telemetry.api import router as telemetry_router
 from b1.telemetry.ct import CtService
 from b1.telemetry.ct_api import router as ct_router
 from b1.telemetry.service import TelemetryService
+from b1.rid.api import inj_router as rid_inj_router
+from b1.rid.api import router as rid_router
+from b1.rid.service import RidService
 from b1.uss.api import fp_router as uss_fp_router
 from b1.uss.api import router as uss_router
 from b1.uss.api import ver_router as uss_ver_router
@@ -153,6 +156,10 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.uss_verifier = EcosystemVerifier(settings)
     app.state.uss_tester = FlightPlanningTester(app.state.uss)
     app.state.monitor.periodic.append(app.state.uss.tick)
+    app.state.rid = RidService(app.state.sessionmaker, settings, operations=app.state.operations, airspace=app.state.airspace,
+                               registry=app.state.registry, audit=app.state.audit, uss=app.state.uss, monitor=app.state.monitor)
+    app.state.monitor.rid = app.state.rid
+    app.state.monitor.periodic.append(app.state.rid.tick)
     app.state.metrics = Metrics(app.version)
     app.state.metrics.instrument(app)
     app.add_middleware(HttpMetrics, metrics=app.state.metrics)
@@ -188,6 +195,8 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.include_router(uss_router)
     app.include_router(uss_fp_router)
     app.include_router(uss_ver_router)
+    app.include_router(rid_router)
+    app.include_router(rid_inj_router)
 
     @app.get("/v1/disclaimers", tags=["Chung"])
     def disclaimers() -> dict:

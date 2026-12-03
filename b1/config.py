@@ -163,6 +163,9 @@ class Settings(BaseSettings):
     uss_public_key_file: str | None = None
     uss_token_issuer: str | None = None    # None: không kiểm iss
     uss_audiences: list[str] | None = None  # mặc định: tên máy trong uss_base_url
+    rid_isa_horizon_min: float = 30.0      # ISA của chuyến kéo dài ít nhất tới bây giờ + chừng này phút
+    rid_min_interval_s: float = 0.2        # giữ tối đa 5 điểm Remote ID mỗi giây từ telemetry
+    rid_timestamp_accuracy_s: float = 0.1  # độ chính xác nhãn thời gian telemetry khai cho F3411
     uss_test_interface: bool = False       # giao diện kiểm thử InterUSS flight_planning/v1 (chỉ môi trường thử)
     # Chạy vòng kiểm định kỳ trong tiến trình API (tắt khi chạy tiến trình giám sát riêng).
     monitor_background: bool = True

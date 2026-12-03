@@ -220,6 +220,20 @@ def test_key_includes_other_uss_ovns(uss):
     assert ("uss_get", "http://uss3.test", "/uss/v1/operational_intents/f2") in dss.calls
 
 
+def test_orphan_intent_of_b1_is_removed(uss):
+    """Ý định mang địa chỉ B1 mà CSDL không biết (khôi phục CSDL cũ): B1 xoá khỏi DSS, không đưa vào khoá, không chặn chuyến."""
+    dss = uss.dss
+    orphan = str(uuid.uuid4())
+    dss.oirs[orphan] = {"id": orphan, "ovn": "ovn-orphan", "version": 1, "state": "Activated", "uss_base_url": "http://b1.test"}
+    fid = _flight(uss.operations)
+    assert uss.sync(NOW)["created"] == 1
+    assert ("delete", orphan, "ovn-orphan") in dss.calls and orphan not in dss.oirs
+    put = [c for c in dss.calls if c[0] == "put"][-1]
+    assert "ovn-orphan" not in put[2]["key"]
+    assert any(a == "uss.operational_intent.orphan_removed" for a, _ in uss.audit.rows)
+    assert uss.for_flight(fid)
+
+
 def test_invalid_details_block_planning(uss):
     _foreign(uss.dss, "bad", [[x + 0.05, y] for x, y in SQ_A])   # không giao, nhưng chi tiết sai kiểu
     uss.dss.foreign_details["bad"]["reference"]["state"] = "Flying"
