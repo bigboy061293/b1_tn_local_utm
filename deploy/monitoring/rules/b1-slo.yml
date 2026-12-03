@@ -1,0 +1,124 @@
+# Chỉ tiêu Mục 8.1 tính từ chỉ số của B1 (b1/opsmon/metrics.py) và cảnh báo khi vi phạm.
+# "Giờ khai thác công bố" lấy theo b1_operating (có khối đang kích hoạt), giữ giá trị cuối 1 giờ để tính được cả lúc B1 không trả lời.
+groups:
+  - name: b1-slo-recording
+    rules:
+      - record: b1:operating
+        expr: last_over_time(b1_operating{job="b1"}[1h])
+      - record: b1:available
+        expr: b1_ready{job="b1"} or up{job="b1"} * 0
+      - record: b1:alert_latency:p95_5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(b1_alert_latency_seconds_bucket{job="b1"}[5m])))
+      - record: b1:telemetry_ingest_latency:p95_5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(b1_telemetry_ingest_latency_seconds_bucket{job="b1"}[5m])))
+      - record: b1:surveillance_latency:p95_5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(b1_surveillance_latency_seconds_bucket{job="b1"}[5m])))
+      - record: b1:telemetry_loss:ratio_1h
+        expr: |
+          sum(increase(b1_telemetry_samples_total{job="b1",result="rejected"}[1h]))
+          / clamp_min(sum(increase(b1_telemetry_samples_total{job="b1",result=~"accepted|backfill|rejected"}[1h])), 1)
+      - record: b1:station_loss:ratio_1h
+        expr: |
+          sum(increase(b1_station_records_total{job="b1",result="rejected"}[1h]))
+          / clamp_min(sum(increase(b1_station_records_total{job="b1"}[1h])), 1)
+      - record: b1:live_tracking_gaps_over_30s:5m
+        expr: |
+          sum(increase(b1_live_tracking_gap_seconds_count{job="b1"}[5m]))
+          - sum(increase(b1_live_tracking_gap_seconds_bucket{job="b1",le="30.0"}[5m]))
+      - record: b1:replay_open:p95_1h
+        expr: histogram_quantile(0.95, sum by (le) (rate(b1_replay_open_seconds_bucket{job="b1"}[1h])))
+      - record: b1:http_5xx:ratio_5m
+        expr: |
+          sum(rate(b1_http_requests_total{job="b1",status=~"5.."}[5m]))
+          / clamp_min(sum(rate(b1_http_requests_total{job="b1"}[5m])), 1e-9)
+  - name: b1-slo-30d
+    interval: 1m
+    rules:
+      - record: b1:operating_minutes:30d
+        expr: sum_over_time(max(b1:operating)[30d:1m])
+      - record: b1:availability_operating:ratio_30d
+        expr: |
+          sum_over_time((max(b1:available) * max(b1:operating))[30d:1m])
+          / clamp_min(sum_over_time(max(b1:operating)[30d:1m]), 1)
+      - record: b1:surveillance_continuity:ratio_30d
+        expr: |
+          sum_over_time((max(b1_surveillance_ok{job="b1"}) * max(b1:operating))[30d:1m])
+          / clamp_min(sum_over_time(max(b1:operating)[30d:1m]), 1)
+  - name: b1-alerts
+    rules:
+      - alert: B1Down
+        expr: up{job="b1"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "B1 không trả lời"
+          description: "Prometheus không đọc được chỉ số của {{ $labels.instance }} trong 1 phút. Xem docs/ops-monitoring.md."
+      - alert: B1NotReady
+        expr: b1_ready{job="b1"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "B1 chưa sẵn sàng"
+          description: "Một mục kiểm sẵn sàng hỏng (CSDL, vòng kiểm giám sát, MQTT, MAVLink, khoá ký). Xem b1_ready_check."
+      - alert: B1AlertLatencyHigh
+        expr: b1:alert_latency:p95_5m > 2 and on() max(b1:operating) == 1
+        for: 10m
+        labels: {severity: warning, slo: alert_latency}
+        annotations:
+          summary: "Độ trễ cảnh báo p95 {{ $value | humanize }} s, quá 2,0 s (Mục 8.1)"
+      - alert: B1TelemetryIngestSlow
+        expr: b1:telemetry_ingest_latency:p95_5m > 1 and on() max(b1:operating) == 1
+        for: 10m
+        labels: {severity: warning, slo: telemetry_to_db}
+        annotations:
+          summary: "Telemetry tới CSDL p95 {{ $value | humanize }} s, quá 1 s (Mục 8.1)"
+      - alert: B1SurveillanceLatencyHigh
+        expr: b1:surveillance_latency:p95_5m > 3
+        for: 10m
+        labels: {severity: warning, slo: surveillance_latency}
+        annotations:
+          summary: "Độ trễ dữ liệu giám sát p95 {{ $value | humanize }} s, quá 3 s (Mục 8.1)"
+      - alert: B1LiveTrackingGap
+        expr: b1:live_tracking_gaps_over_30s:5m > 0
+        labels: {severity: warning, slo: live_tracking_gap}
+        annotations:
+          summary: "Có chuyến đang bay mất theo dõi trực tiếp quá 30 giây (Mục 8.1)"
+      - alert: B1RecordLossHigh
+        expr: b1:telemetry_loss:ratio_1h > 0.001 or b1:station_loss:ratio_1h > 0.001
+        for: 15m
+        labels: {severity: warning, slo: record_loss}
+        annotations:
+          summary: "Tỷ lệ bản ghi bị từ chối {{ $value | humanizePercentage }}, quá 0,1% (Mục 8.1)"
+      - alert: B1ReplaySlow
+        expr: b1:replay_open:p95_1h > 60
+        labels: {severity: warning, slo: replay_open}
+        annotations:
+          summary: "Mở phát lại p95 {{ $value | humanize }} s, quá 60 s (Mục 8.1)"
+      - alert: B1AvailabilityBudget
+        expr: b1:availability_operating:ratio_30d < 0.995 and on() b1:operating_minutes:30d > 1440  # cần ≥1 ngày khai thác
+        labels: {severity: warning, slo: availability}
+        annotations:
+          summary: "Khả dụng trong giờ khai thác 30 ngày {{ $value | humanizePercentage }}, dưới 99,5% (Mục 8.1)"
+      - alert: B1SurveillanceContinuity
+        expr: b1:surveillance_continuity:ratio_30d < 0.99 and on() b1:operating_minutes:30d > 1440
+        labels: {severity: warning, slo: surveillance_continuity}
+        annotations:
+          summary: "Giám sát liên tục 30 ngày {{ $value | humanizePercentage }}, dưới 99% (Mục 8.1)"
+      - alert: B1StationDown
+        expr: b1_station_level{job="b1"} == 2 and on() max(b1:operating) == 1
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Trạm {{ $labels.station }} mất tín hiệu (L2) trong giờ khai thác"
+      - alert: B1BackupProblem
+        expr: b1_backup_problems{job="b1"} > 0
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Sao lưu có {{ $value }} vấn đề (Mục 8.2). Xem GET /v1/data/backup."
+      - alert: B1Http5xx
+        expr: b1:http_5xx:ratio_5m > 0.01
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} yêu cầu HTTP lỗi máy chủ"

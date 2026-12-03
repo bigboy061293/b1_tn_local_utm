@@ -1,0 +1,23 @@
+# Prometheus cho B1 (bước 7, giám sát vận hành). Đặt trong VLAN công nghệ thông tin, cùng mạng với B1.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    corridor: tay-ninh
+rule_files:
+  - /etc/prometheus/rules/*.yml
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+scrape_configs:
+  - job_name: b1
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/b1-metrics.token   # cùng giá trị B1_METRICS_TOKEN của B1
+    static_configs:
+      - targets: ["b1-api:8000"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

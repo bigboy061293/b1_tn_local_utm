@@ -106,6 +106,9 @@ class Settings(BaseSettings):
     # Báo cáo sự cố: phải ký trong chừng này giây kể từ sự cố (F-09: 05–10 phút); nhắc trước hạn chừng này giây.
     incident_sign_due_s: float = 600.0
     incident_remind_before_s: float = 120.0
+    # ---------- Bước 7: giám sát vận hành ----------
+    # Token Prometheus dùng để đọc /metrics; để trống thì chỉ máy cục bộ đọc được.
+    metrics_token: str | None = None
     # ---------- Bước 7: sao lưu (Mục 8.2) ----------
     # Tệp tình trạng do deploy/backup/b1-backup.sh ghi; để trống (máy phát triển) thì chỉ xét lưu trữ WAL.
     backup_status_file: str | None = None

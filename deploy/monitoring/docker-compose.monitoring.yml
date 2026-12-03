@@ -1,0 +1,32 @@
+# Giám sát vận hành B1: Prometheus, Alertmanager, Grafana (bảng SLO). Chạy trong VLAN công nghệ thông tin.
+#   docker compose -f deploy/monitoring/docker-compose.monitoring.yml up -d
+# Cần: tệp b1-metrics.token (cùng B1_METRICS_TOKEN của B1), smtp.pass; mạng nhìn thấy b1-api:8000.
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=400d"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules:/etc/prometheus/rules:ro
+      - ./b1-metrics.token:/etc/prometheus/b1-metrics.token:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./smtp.pass:/etc/alertmanager/smtp.pass:ro
+    ports: ["9093:9093"]
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["3000:3000"]
+volumes:
+  prometheus-data: {}
+  grafana-data: {}

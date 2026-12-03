@@ -11,3 +11,4 @@ PyYAML==6.0.3
 jsonschema==4.26.0
 pyarrow==26.0.1
 reportlab==5.0.1
+prometheus-client==0.23.1
