@@ -39,7 +39,7 @@ Lượt chạy lại toàn bộ ở bước 8f: [acceptance/v1/README.md](accept
 | AT-03 | Qua trên bản sao số: p95 306 ms | `acceptance/step3-at03.md` | — |
 | AT-04 | Qua trên bản sao số | `acceptance/step2-at01-at04.md` | — |
 | AT-05 | Qua trên bản sao số, qua USS của B1: 1.823/1.823 giây (100%), đối chiếu 100%, độ trễ p95 0,37 s | `acceptance/step8-at05.md` | Chạy trên hạ tầng thật có TLS |
-| AT-06 | Qua trên bản sao số: p95 283 ms | `acceptance/step4.md`; ước tính hiện trường ở `acceptance/step7-field-estimate.md` | Tiêu chí ghi "đo tại hiện trường": chờ đội hiện trường. CT-7 chạy kèm trượt sát ngưỡng dưới tải (98,7% so với 99%), cần đo lại chi phí nhận mẫu |
+| AT-06 | Qua trên bản sao số: p95 283 ms | `acceptance/step4.md`; ước tính hiện trường ở `acceptance/step7-field-estimate.md` | Tiêu chí ghi "đo tại hiện trường": chờ đội hiện trường. CT-7 chạy kèm trượt sát ngưỡng trên máy thử (98,7% so với 99%); A/B cho thấy không phải B1 chậm đi (biên bản v1 Mục 5) |
 | AT-07 | Qua trên bản sao số: vượt ranh tối đa 32,4 m | `acceptance/step5.md` | — |
 | AT-08 | Qua trên bản sao số | `acceptance/step5.md` | — |
 | AT-09 | Qua trên bản sao số | `acceptance/step7.md`, diễn tập thực địa | Số đo thật tại trạm RIS |
@@ -72,5 +72,4 @@ Lượt chạy lại toàn bộ ở bước 8f: [acceptance/v1/README.md](accept
 Việc không do đội phần mềm làm: biên bản đánh giá an ninh của đơn vị độc lập (AT-10), số đo tại hiện trường (AT-06, AT-09),
 thời hạn lưu dữ liệu (F-11), API I-02 của Bộ Công an.
 
-Việc tiếp theo của đội phần mềm: đo chi phí nhận mẫu dưới tải gửi bù (CT-7, xem Mục 5 của biên bản v1); hạ tầng thật có TLS
-cho B1, DSS, máy chủ cấp quyền.
+Việc tiếp theo của đội phần mềm: hạ tầng thật có TLS cho B1, DSS, máy chủ cấp quyền; đo lại CT-7 trên máy chủ thật.
