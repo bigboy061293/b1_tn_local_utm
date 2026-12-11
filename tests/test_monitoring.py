@@ -145,7 +145,9 @@ def test_alert_raised_within_ingest_and_carries_timestamps(client, app, flying, 
     assert t_send <= received <= raised and (raised - received).total_seconds() < 0.5
     _, aud = make_user(Role.AUDITOR)
     ev = client.get("/v1/alerts/events", headers=aud, params={"after": 0}).json()
-    assert any(e["alert"]["id"] == a["id"] and e["kind"] == "alert.raised" for e in ev["items"])
+    raised_ev = [e for e in ev["items"] if e["alert"]["id"] == a["id"] and e["kind"] == "alert.raised"]
+    # bản tin phát ngay lúc mở cảnh báo phải mang trạng thái "open", kẻo bản đồ trực tiếp không hiện nút "Xác nhận"
+    assert raised_ev and raised_ev[0]["alert"]["state"] == "open" and raised_ev[0]["alert"]["count"] == 1
 
 
 def test_live_snapshot_and_stream(client, app, flying, make_user):

@@ -223,7 +223,7 @@ class MonitorService:
             else:
                 a = Alert(id=uuid.uuid4(), dedup_key=k, flight_id=fid, subject=c.subject, kind=c.kind, severity=c.severity,
                           message=c.message, data=_plain(c.data), t_source=t_source, t_receive=t_receive, raised_at=now,
-                          updated_at=now)
+                          updated_at=now, state="open", count=1)
                 s.add(a)
                 kind = "alert.raised"
             ev = self._emit(s, kind, a)

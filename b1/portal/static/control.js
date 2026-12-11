@@ -11,6 +11,7 @@ export function mountControl({ api, esc, toast, me, hhmmss, flights, blocks }) {
   const canMission = me.roles.includes("corridor_head") && me.mfa;
   const el = document.getElementById("control");
   let stops = [], commands = [], missions = [], incidents = [], pending = null, form = null;
+  let blockSel = null;  // khối đang chọn ở "Dừng khối": giữ qua các lần vẽ lại 2 giây một lần, kẻo lệnh dừng rơi vào khối khác
   const ref = (fid) => { const f = flights().find((x) => x.flight_id === fid); return f ? (f.request_ref || f.uas_id) : null; };
   const sec = (v) => v == null ? "—" : `${v.toFixed(1)} s`;
   const blockName = (id) => (blocks().find((b) => b.id === id) || {}).name || id;
@@ -74,7 +75,7 @@ export function mountControl({ api, esc, toast, me, hhmmss, flights, blocks }) {
     const recent = commands.slice(0, 12);
     el.innerHTML = `
       <div class="card"><h2 style="margin-top:0">Thang dừng</h2>
-        ${canStop ? `<div class="stopbar"><label>Khối <select id="s-block">${blocks().map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></label>
+        ${canStop ? `<div class="stopbar"><label>Khối <select id="s-block">${blocks().map((b) => `<option value="${b.id}" ${b.id === blockSel ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></label>
           <button class="danger" id="s-blk">Dừng khối</button><button class="danger" id="s-all">Dừng toàn hành lang</button></div>
           <p class="muted" style="font-size:12px">Dừng một chuyến: nút “Dừng” trong bảng chuyến đang bay.</p>` :
           `<p class="muted">Chỉ Cán bộ an toàn bay trực ban và Trưởng bộ phận (đang trực, có xác thực đa yếu tố) ra lệnh dừng.</p>`}
@@ -128,10 +129,11 @@ export function mountControl({ api, esc, toast, me, hhmmss, flights, blocks }) {
     await refresh(); draw();
   }
 
+  el.addEventListener("change", (ev) => { if (ev.target.id === "s-block") blockSel = ev.target.value; });
   el.addEventListener("click", async (ev) => {
     const t = ev.target.closest("button");
     if (!t) return;
-    if (t.id === "s-blk") { pending = { level: 2, block_id: document.getElementById("s-block").value, action: "LAND" }; form = null; draw(); }
+    if (t.id === "s-blk") { pending = { level: 2, block_id: blockSel || document.getElementById("s-block").value, action: "LAND" }; form = null; draw(); }
     else if (t.id === "s-all") { pending = { level: 3, action: "LAND" }; form = null; draw(); }
     else if (t.id === "c-cancel") { pending = null; draw(); }
     else if (t.id === "c-go") {
