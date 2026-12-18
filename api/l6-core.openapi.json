@@ -8680,6 +8680,76 @@
     ],
     "title": "ApplicationIn"
    },
+   "ApproveIn": {
+    "properties": {
+     "roles": {
+      "items": {
+       "$ref": "#/components/schemas/Role"
+      },
+      "type": "array",
+      "maxItems": 6,
+      "minItems": 1,
+      "title": "Roles",
+      "description": "Vai trò cấp; có thể khác vai trò xin"
+     },
+     "org_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Org Id",
+      "description": "Bỏ trống thì dùng đơn vị trong yêu cầu"
+     },
+     "expires_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires At",
+      "description": "Bắt buộc với tài khoản khách hàng (hết hạn theo đợt thử)"
+     },
+     "display_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "roles"
+    ],
+    "title": "ApproveIn"
+   },
    "AreaIn": {
     "properties": {
      "name": {
