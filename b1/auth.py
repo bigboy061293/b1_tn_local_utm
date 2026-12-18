@@ -69,15 +69,21 @@ def _deny(request: Request, actor: Actor, action: str, reason: str, status: int,
     return HTTPException(status, reason)
 
 
-def current_principal(request: Request) -> Principal:
+def verified_claims(request: Request) -> dict:
+    """Token hợp lệ của bên cấp danh tính, chưa cần có tài khoản trong B1 (dùng cho đăng ký tài khoản)."""
     ip = _client_ip(request)
     auth = request.headers.get("authorization", "")
     if not auth.lower().startswith("bearer "):
         raise _deny(request, Actor(None, "anonymous", (), ip), "auth.authenticate", "thiếu token", 401)
     try:
-        claims = request.app.state.verifier.verify(auth[7:].strip())
+        return request.app.state.verifier.verify(auth[7:].strip())
     except jwt.PyJWTError as e:
         raise _deny(request, Actor(None, "anonymous", (), ip), "auth.authenticate", f"token không hợp lệ: {e}", 401)
+
+
+def current_principal(request: Request) -> Principal:
+    ip = _client_ip(request)
+    claims = verified_claims(request)
 
     now = dt.datetime.now(dt.timezone.utc)
     with request.app.state.sessionmaker() as s:

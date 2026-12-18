@@ -79,14 +79,14 @@
     "summary": "Create User",
     "operationId": "create_user_v1_users_post",
     "requestBody": {
+     "required": true,
      "content": {
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/UserIn"
        }
       }
-     },
-     "required": true
+     }
     },
     "responses": {
      "201": {
@@ -94,9 +94,77 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
          "type": "object",
+         "additionalProperties": true,
          "title": "Response Create User V1 Users Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Danh tính"
+    ],
+    "summary": "List Users",
+    "description": "Danh sách tài khoản và vai trò đang hiệu lực, cho rà soát quyền định kỳ.",
+    "operationId": "list_users_v1_users_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^(active|disabled)$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "org_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Org Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response List Users V1 Users Get"
         }
        }
       }
@@ -297,6 +365,336 @@
          "type": "object",
          "additionalProperties": true,
          "title": "Response Disable User V1 Users  User Id  Disable Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/registrations": {
+   "post": {
+    "tags": [
+     "Danh tính"
+    ],
+    "summary": "Submit",
+    "description": "Gửi yêu cầu cấp tài khoản. Cần token hợp lệ của bên cấp danh tính; chưa cần tài khoản B1.",
+    "operationId": "submit_v1_registrations_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegistrationIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Submit V1 Registrations Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Danh tính"
+    ],
+    "summary": "List Requests",
+    "operationId": "list_requests_v1_registrations_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^(pending|approved|rejected|withdrawn)$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000,
+       "minimum": 1,
+       "default": 200,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response List Requests V1 Registrations Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/registrations/mine": {
+   "get": {
+    "tags": [
+     "Danh tính"
+    ],
+    "summary": "Mine",
+    "operationId": "mine_v1_registrations_mine_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Mine V1 Registrations Mine Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/registrations/mine/{reg_id}/withdraw": {
+   "post": {
+    "tags": [
+     "Danh tính"
+    ],
+    "summary": "Withdraw",
+    "operationId": "withdraw_v1_registrations_mine__reg_id__withdraw_post",
+    "parameters": [
+     {
+      "name": "reg_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Reg Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Withdraw V1 Registrations Mine  Reg Id  Withdraw Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/registrations/{reg_id}": {
+   "get": {
+    "tags": [
+     "Danh tính"
+    ],
+    "summary": "Get Request",
+    "operationId": "get_request_v1_registrations__reg_id__get",
+    "parameters": [
+     {
+      "name": "reg_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Reg Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Request V1 Registrations  Reg Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/registrations/{reg_id}/approve": {
+   "post": {
+    "tags": [
+     "Danh tính"
+    ],
+    "summary": "Approve",
+    "description": "Duyệt: tạo tài khoản với vai trò kỹ sư CNTT chọn. Khách hàng phải thuộc đơn vị khách hàng và có hạn tài khoản.",
+    "operationId": "approve_v1_registrations__reg_id__approve_post",
+    "parameters": [
+     {
+      "name": "reg_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Reg Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ApproveIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Approve V1 Registrations  Reg Id  Approve Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/registrations/{reg_id}/reject": {
+   "post": {
+    "tags": [
+     "Danh tính"
+    ],
+    "summary": "Reject",
+    "operationId": "reject_v1_registrations__reg_id__reject_post",
+    "parameters": [
+     {
+      "name": "reg_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Reg Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RejectIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Reject V1 Registrations  Reg Id  Reject Post"
         }
        }
       }
@@ -9514,6 +9912,107 @@
      "reason"
     ],
     "title": "RecordIn"
+   },
+   "RegistrationIn": {
+    "properties": {
+     "display_name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 2,
+      "title": "Display Name"
+     },
+     "email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 254,
+        "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Email"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 30,
+        "pattern": "^\\+?[0-9 .-]{6,30}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "org_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Org Id",
+      "description": "Đơn vị đã có trong B1"
+     },
+     "org_note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Org Note",
+      "description": "Tên đơn vị khi chưa có trong B1"
+     },
+     "requested_roles": {
+      "items": {
+       "$ref": "#/components/schemas/Role"
+      },
+      "type": "array",
+      "maxItems": 4,
+      "minItems": 1,
+      "title": "Requested Roles"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 2000,
+      "minLength": 10,
+      "title": "Reason",
+      "description": "Công việc cần làm trên B1"
+     }
+    },
+    "type": "object",
+    "required": [
+     "display_name",
+     "requested_roles",
+     "reason"
+    ],
+    "title": "RegistrationIn"
+   },
+   "RejectIn": {
+    "properties": {
+     "note": {
+      "type": "string",
+      "maxLength": 2000,
+      "minLength": 5,
+      "title": "Note",
+      "description": "Lý do từ chối, người đăng ký đọc được"
+     }
+    },
+    "type": "object",
+    "required": [
+     "note"
+    ],
+    "title": "RejectIn"
    },
    "ReportDraftIn": {
     "properties": {

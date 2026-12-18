@@ -11,10 +11,38 @@ AT-04. Mã: `b1/identity`, `b1/audit`, `b1/auth.py`.
   sau này I-08 của tỉnh nếu có OIDC.
 - **Vai trò do B1 giữ**, không lấy từ token: mỗi tài khoản B1 gắn với đúng một cặp (`iss`, `sub`) và có các vai
   trò có thời hạn. Đổi bên cấp danh tính không đổi phân quyền.
-- Tài khoản phải được kỹ sư CNTT cấp trước trong B1; token hợp lệ mà chưa có tài khoản vẫn bị từ chối.
+- Tài khoản phải được kỹ sư CNTT cấp trước trong B1 (tạo trực tiếp, hoặc duyệt yêu cầu đăng ký, xem mục dưới); token hợp lệ
+  mà chưa có tài khoản vẫn bị từ chối.
 - Tài khoản khách hàng có `expires_at` theo đợt thử; quá hạn thì bị từ chối.
 - **Xác thực đa yếu tố:** đọc claim `amr` (RFC 8176). Thao tác đặc quyền (đánh dấu MFA dưới đây) luôn đòi MFA.
   `B1_REQUIRE_MFA_ALL=true` đòi MFA cho mọi truy cập, bật khi B1 mở ra ngoài mạng vận hành.
+
+## Đăng ký tài khoản
+
+Mã: `b1/identity/registration.py`, kiểm thử `tests/test_registration.py`.
+
+1. Người cần dùng B1 đăng nhập ở bên cấp danh tính, rồi gửi `POST /v1/registrations` với token đó: họ tên, thư điện tử và
+   điện thoại (tuỳ chọn), đơn vị (`org_id` nếu đơn vị đã có trong B1, không thì ghi tên ở `org_note`), vai trò xin, lý do.
+   Chưa cần tài khoản B1. Mỗi danh tính chỉ một yêu cầu đang chờ, tối đa 10 yêu cầu.
+2. Gửi xong vẫn **chưa có quyền gì**. Người đăng ký xem trạng thái ở `GET /v1/registrations/mine`, tự rút ở
+   `POST /v1/registrations/mine/{id}/withdraw`.
+3. Kỹ sư CNTT (`user.manage`, có MFA) xem `GET /v1/registrations?status=pending`, rồi:
+   - duyệt `POST /v1/registrations/{id}/approve` với **vai trò thật sự cấp** (có thể khác, ít hơn vai trò xin): B1 tạo
+     tài khoản gắn với đúng cặp (`iss`, `sub`) của người gửi;
+   - hoặc từ chối `POST /v1/registrations/{id}/reject` kèm lý do, người đăng ký đọc được lý do.
+4. Người đăng ký đăng nhập lại là vào được với vai trò đã cấp.
+
+Ràng buộc khi duyệt:
+
+- Tài khoản máy (`province_portal`, `ris_station`) không xin và không cấp qua đăng ký; kỹ sư CNTT tạo trực tiếp.
+- Vai trò khách hàng phải thuộc một đơn vị loại `customer`, có `expires_at` (hết hạn theo đợt thử) và không trộn với vai trò
+  nội bộ. Người của đơn vị khách hàng chỉ nhận vai trò khách hàng.
+- Danh tính đã có tài khoản B1 gọi các đường dẫn đăng ký thì bị 403 (đổi vai trò đi qua kỹ sư CNTT); vì vậy tài khoản chỉ đọc
+  vẫn không ghi được gì (AT-12).
+- Nhật ký: `identity.registration.submit`, `.withdraw`, `.approve`, `.reject`, kèm `identity.user.create` khi duyệt. Nhật ký
+  không chép thư điện tử, điện thoại; hai trường này chỉ nằm trong yêu cầu, người xem được là kỹ sư CNTT.
+
+`GET /v1/users` liệt kê tài khoản và vai trò đang hiệu lực (lọc theo `status`, `org_id`), dùng để rà soát quyền định kỳ.
 
 ## Ma trận quyền
 
