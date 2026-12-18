@@ -124,3 +124,15 @@ def test_request_cap_per_identity(client, make_token, it):
         rid = client.post("/v1/registrations", headers=me, json=body()).json()["id"]
         client.post(f"/v1/registrations/mine/{rid}/withdraw", headers=me)
     assert client.post("/v1/registrations", headers=me, json=body()).status_code == 429
+
+
+def test_pages_and_org_list(client, it, org, make_user):
+    for path in ("/portal/register", "/ops/accounts", "/portal/static/register.js", "/portal/static/accounts.js", "/portal/static/roles.js"):
+        assert client.get(path).status_code == 200, path
+    oid = org("customer")
+    items = client.get("/v1/organizations?kind=customer", headers=it).json()["items"]
+    assert oid in [o["id"] for o in items] and all(o["kind"] == "customer" for o in items)
+    name = next(o["name"] for o in items if o["id"] == oid)
+    assert client.post("/v1/organizations", headers=it, json={"name": name, "kind": "customer"}).status_code == 409
+    _, head = make_user(Role.CORRIDOR_HEAD)
+    assert client.get("/v1/organizations", headers=head).status_code == 403

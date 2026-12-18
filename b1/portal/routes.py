@@ -55,6 +55,18 @@ def ops_reports() -> FileResponse:
     return FileResponse(STATIC / "reports.html", headers={"Cache-Control": "no-store"})
 
 
+@router.get("/portal/register")
+def portal_register() -> FileResponse:
+    """Xin cấp tài khoản B1 sau khi đã đăng nhập ở bên cấp danh tính (F-12). Dùng cho cả khách hàng và cán bộ."""
+    return FileResponse(STATIC / "register.html", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/ops/accounts")
+def ops_accounts() -> FileResponse:
+    """Kỹ sư công nghệ thông tin duyệt yêu cầu cấp tài khoản và rà soát tài khoản (F-12)."""
+    return FileResponse(STATIC / "accounts.html", headers={"Cache-Control": "no-store"})
+
+
 @router.get("/portal/config.json")
 def portal_config(request: Request) -> dict:
     s = request.app.state.settings
