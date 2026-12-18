@@ -27,6 +27,7 @@ from b1.degradation.service import DegradationService
 from b1.db import init_db, make_engine, make_sessionmaker
 from b1.gateway.api import router as gateway_router
 from b1.identity.api import router as identity_router
+from b1.identity.registration import router as registration_router
 from b1.incidents.service import IncidentService
 from b1.monitoring.api import router as monitoring_router
 from b1.monitoring.service import MonitorService
@@ -167,6 +168,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.control.listeners.append(app.state.incidents.on_control)
     app.state.commands.listeners.append(app.state.incidents.on_command)
     app.include_router(identity_router)
+    app.include_router(registration_router)
     app.include_router(audit_router)
     app.include_router(registry_router)
     app.include_router(scheduling_router)
