@@ -32,6 +32,12 @@ async function api(path, opts = {}) {
 let me, canAck = false, ctl = null, P, blocks = [], line = null, live = { flights: [], adsb: [], rid: [], stations: [] };
 const alerts = new Map();   // id -> cảnh báo đang mở
 const trails = new Trails();
+// Cửa sổ tách riêng: /ops/live?w=<widget>. Các cửa sổ cùng phiên trao đổi qua BroadcastChannel:
+// chọn chuyến, widget nào đang tách, yêu cầu đưa về.
+const ONLY = new URLSearchParams(location.search).get("w");
+const POPKEY = "b1.ops.live.popped";
+const chan = "BroadcastChannel" in window ? new BroadcastChannel("b1-ops-live") : null;
+const popped = new Set();
 let hoverId = null, selId = null; // chuyến đang trỏ chuột, chuyến đang chọn (nhãn mở rộng, tô sáng)
 window.__b1AlertLatency = []; // ms từ giờ nguồn và từ lúc B1 nhận tới lúc hiện trên màn hình (đo bằng Playwright)
 
@@ -151,10 +157,38 @@ function drawFlight(f, placed, k) {
     ${parts}<title>${esc(f.uas_id)}: Km ${f.km}, lệch ${f.lateral_m} m, ${f.alt_agl != null ? Math.round(f.alt_agl) + " m so với mặt đất" : ""}, mẫu cách ${f.age_s} s</title></g>`;
 }
 
-function select(id) {
-  selId = id && id !== selId ? id : null;
+function select(id, fromPeer = false) {
+  selId = fromPeer ? id : id && id !== selId ? id : null;
   drawLive(); drawAlerts();
+  if (!fromPeer) chan?.postMessage({ type: "select", id: selId });
 }
+
+function popOut(id) {
+  const big = id === "map" || id === "control";
+  const win = window.open(`/ops/live?w=${encodeURIComponent(id)}`, `b1-live-${id}`,
+    `popup,width=${big ? 1100 : 640},height=${big ? 800 : 720}`);
+  if (!win) { toast("Trình duyệt đã chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên cho trang này."); return; }
+  win.focus();
+  markPopped(id, true);
+}
+function markPopped(id, on) {
+  if (on) popped.add(id); else popped.delete(id);
+  localStorage.setItem(POPKEY, JSON.stringify([...popped]));
+  board?.setPopped(id, on);
+}
+function returnWidget(id) {
+  chan?.postMessage({ type: "return", id });
+  markPopped(id, false);
+}
+// Âm thanh chỉ kêu ở một cửa sổ: cửa sổ đang giữ widget cảnh báo.
+const beepHere = () => ONLY ? ONLY === "alerts" : !popped.has("alerts");
+chan && (chan.onmessage = ({ data: m }) => {
+  if (m.type === "select") select(m.id, true);
+  else if (!ONLY && m.type === "popped") markPopped(m.id, true);
+  else if (!ONLY && m.type === "returned") markPopped(m.id, false);
+  else if (ONLY && m.type === "return" && m.id === ONLY) window.close();
+  else if (ONLY && m.type === "ping") chan.postMessage({ type: "popped", id: ONLY });
+});
 
 // Âm thanh báo động: mỗi nhóm một mẫu tiếng ngắt quãng, lặp mỗi 4 giây khi còn báo động chưa xác nhận.
 // Trình duyệt chỉ cho phát âm thanh sau một thao tác của người dùng, nên người trực bật bằng nút.
@@ -181,7 +215,7 @@ function unlockAudio() {
   if (audio.state === "suspended") audio.resume();
 }
 setInterval(() => {
-  if (!soundOn || !audio) return;
+  if (!soundOn || !audio || !beepHere()) return;
   const a = [...alerts.values()].filter(isAlarm).sort((x, y) => y.raised_at.localeCompare(x.raised_at))[0];
   if (a) beep(toneOf(a.kind));
 }, 4000);
@@ -316,7 +350,7 @@ async function start() {
     localStorage.setItem("b1.ops.theme", dark ? "dark" : "light"); applyTheme(dark);
   });
   document.getElementById("lo").addEventListener("click", logout);
-  main.innerHTML = `<div class="boardbar muted"><span>Kéo tiêu đề để di chuyển khung, kéo góc dưới phải để đổi kích thước. Bố cục lưu trên máy này.</span>
+  main.innerHTML = `<div class="boardbar muted"><span>Kéo tiêu đề để di chuyển khung, kéo góc dưới phải để đổi kích thước, nút ⧉ để tách khung ra cửa sổ riêng (kéo sang màn hình khác). Bố cục lưu trên máy này.</span>
       <button class="sm" id="lreset">Khôi phục bố cục mặc định</button></div><div id="board"></div>`;
   const legend = `<div class="legend"><span><i class="lg-ok"></i>Chuyến tuân thủ</span><span><i class="lg-bad"></i>Không tuân thủ hoặc nguy cấp</span>
       <span><i class="lg-adsb"></i>ADS-B</span><span><i class="lg-rid"></i>Remote ID lạ</span><span><i class="lg-normal"></i>Vùng bình thường ±500 m</span>
@@ -336,7 +370,22 @@ async function start() {
     { id: "flights", title: "Chuyến đang bay", x: 7, y: 9, w: 5, h: 6, minW: 3, minH: 3, body: `<div id="flt"></div>` },
     { id: "stations", title: "Trạm RIS", x: 7, y: 15, w: 5, h: 5, minW: 2, minH: 3, body: `<div id="stn"></div>` },
     { id: "control", title: "Thang dừng, lệnh, nhiệm vụ, sự cố", x: 0, y: 20, w: 12, h: 10, minW: 3, minH: 3, body: `<div id="control"></div>` },
-  ], { key: "b1.ops.live.layout", onResize: () => { if (P) drawLive(); } });
+  ], { key: "b1.ops.live.layout", onResize: () => { if (P) drawLive(); }, single: ONLY, onPop: ONLY ? null : popOut, onReturn: returnWidget });
+  if (ONLY) {
+    document.body.classList.add("popout");
+    document.title = `B1 – ${document.querySelector(`.widget[data-widget="${ONLY}"] h2`)?.textContent || "Vận hành"}`;
+    chan?.postMessage({ type: "popped", id: ONLY });
+    addEventListener("pagehide", () => chan?.postMessage({ type: "returned", id: ONLY }));
+  } else {
+    // Khôi phục trạng thái tách đã lưu, rồi hỏi các cửa sổ còn mở; widget không có cửa sổ trả lời thì hiện lại.
+    let saved = []; try { saved = JSON.parse(localStorage.getItem(POPKEY) || "[]"); } catch { /* bỏ qua */ }
+    saved.forEach((id) => markPopped(id, true));
+    const alive = new Set();
+    const hear = ({ data: m }) => { if (m.type === "popped") alive.add(m.id); };
+    chan?.addEventListener("message", hear);
+    chan?.postMessage({ type: "ping" });
+    setTimeout(() => { chan?.removeEventListener("message", hear); saved.forEach((id) => { if (!alive.has(id)) markPopped(id, false); }); }, 800);
+  }
   document.getElementById("lreset").addEventListener("click", () => board.reset());
   // Bảng chuyến vẽ lại 5 lần/giây: bắt nút "Dừng" ngay khi nhấn xuống, kẻo nút bị thay giữa lúc nhấn và nhả.
   main.addEventListener("pointerdown", (ev) => {

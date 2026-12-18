@@ -123,6 +123,24 @@ const api = {
   res.widgets = { before, after, reloaded, layout: lay, overlaps: lay.some((a, i) => lay.some((b, j) => i < j && ov(a, b))) };
   await p.click("#lreset"); await p.waitForTimeout(300);
   res.widgets.reset = await p.evaluate(() => localStorage.getItem("b1.ops.live.layout"));
+  // Tách widget cảnh báo ra cửa sổ riêng; chọn chuyến ở cửa sổ đó thì bản đồ ở cửa sổ chính tô sáng; đóng cửa sổ thì khung hiện lại.
+  if (await p.evaluate(() => document.body.classList.contains("dark"))) await p.click("#thm");
+  await p.evaluate(() => { localStorage.removeItem("b1.ops.live.layout"); });
+  await p.reload(); await p.waitForSelector("#map .ac"); await p.waitForTimeout(400);
+  const [pop] = await Promise.all([ctx.waitForEvent("page"), p.click(".widget[data-widget='alerts'] .wpop")]);
+  pop.on("pageerror", (e) => errs.push("popout: " + String(e)));
+  await pop.waitForSelector("#alerts .alertrow"); await pop.setViewportSize({ width: 640, height: 720 }); await pop.waitForTimeout(500);
+  res.popout = { url: pop.url(), visible: await pop.$$eval(".widget", (ws) => ws.filter((w) => getComputedStyle(w).display !== "none").map((w) => w.dataset.widget)),
+                 mainPopped: await p.$$eval(".widget.popped", (ws) => ws.map((w) => w.dataset.widget)) };
+  await pop.click("#alerts .alertrow[data-kind='LOW_BATTERY'] div");
+  await p.waitForTimeout(400);
+  res.popout.mainSelected = await p.$$eval("#map .ac.sel", (xs) => xs.map((x) => x.dataset.flight));
+  await pop.screenshot({ path: `${out}/live-popout-alerts.png` });
+  await p.screenshot({ path: `${out}/live-main-with-popout.png` });
+  await p.click(".widget[data-widget='alerts'] [data-return]");
+  await p.waitForTimeout(500);
+  res.popout.closedAfterReturn = pop.isClosed();
+  res.popout.mainPoppedAfter = await p.$$eval(".widget.popped", (ws) => ws.length);
   res.page_errors = errs;
   console.log(JSON.stringify(res, null, 1));
   await br.close();

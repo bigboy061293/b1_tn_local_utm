@@ -40,7 +40,8 @@ export function clampItem(it, def) {
   return { ...it, w, h, x: Math.min(Math.max(it.x, 0), COLS - w), y: Math.max(it.y, 0) };
 }
 
-export function mountBoard(host, defs, { key, onResize } = {}) {
+// single: chỉ hiện một widget, phủ kín cửa sổ (cửa sổ tách riêng). onPop(id) / onReturn(id): nút tách ra, đưa về.
+export function mountBoard(host, defs, { key, onResize, single = null, onPop, onReturn } = {}) {
   const byId = Object.fromEntries(defs.map((d) => [d.id, d]));
   const fallback = () => defs.map(({ id, x, y, w, h }) => ({ id, x, y, w, h }));
   let layout;
@@ -54,12 +55,20 @@ export function mountBoard(host, defs, { key, onResize } = {}) {
   host.classList.add("board");
   host.style.setProperty("--cols", COLS); host.style.setProperty("--row", `${ROW_PX}px`); host.style.setProperty("--gap", `${GAP}px`);
   host.innerHTML = defs.map((d) => `<section class="widget" data-widget="${d.id}" aria-label="${d.title}">
-    <header class="whead"><span class="wgrip" title="Kéo để di chuyển" aria-hidden="true">⠿</span><h2>${d.title}</h2>${d.head || ""}</header>
+    <header class="whead"><span class="wgrip" title="Kéo để di chuyển" aria-hidden="true">⠿</span><h2>${d.title}</h2>${d.head || ""}
+      ${onPop ? `<button class="sm wpop" data-pop="${d.id}" title="Tách ra cửa sổ trình duyệt riêng, kéo sang màn hình khác" aria-label="Tách ${d.title} ra cửa sổ riêng">⧉</button>` : ""}</header>
     <div class="wbody">${d.body}</div>
+    <div class="wgone" hidden><p>Khung này đang mở ở cửa sổ riêng.</p><div class="row"><button class="sm" data-refocus="${d.id}">Mở lại cửa sổ</button>
+      <button class="sm" data-return="${d.id}">Đưa về đây</button></div></div>
     <div class="wresize" tabindex="0" role="button" aria-label="Đổi kích thước ${d.title}: phím mũi tên đổi rộng, cao; Shift và mũi tên để di chuyển"
       title="Kéo để đổi kích thước"></div></section>`).join("");
 
   const el = (id) => host.querySelector(`.widget[data-widget="${id}"]`);
+  if (single) { host.classList.add("single"); el(single)?.classList.add("only"); }
+  host.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-pop], [data-return], [data-refocus]"); if (!t) return;
+    if (t.dataset.pop || t.dataset.refocus) onPop?.(t.dataset.pop || t.dataset.refocus); else onReturn?.(t.dataset.return);
+  });
   function apply() {
     for (const it of layout) {
       const s = el(it.id).style;
@@ -79,7 +88,7 @@ export function mountBoard(host, defs, { key, onResize } = {}) {
 
   let drag = null;
   host.addEventListener("pointerdown", (e) => {
-    if (matchMedia("(max-width: 900px)").matches) return;
+    if (single || matchMedia("(max-width: 900px)").matches) return;
     const w = e.target.closest(".widget"); if (!w) return;
     const mode = e.target.closest(".wresize") ? "size" : e.target.closest(".wgrip, .whead h2") ? "move" : null;
     if (!mode) return;
@@ -106,6 +115,12 @@ export function mountBoard(host, defs, { key, onResize } = {}) {
   });
   apply();
   return {
+    // Đánh dấu widget đang mở ở cửa sổ khác: ẩn nội dung, hiện chỗ giữ chỗ với nút đưa về.
+    setPopped(id, on) {
+      const w = el(id); if (!w) return;
+      w.classList.toggle("popped", on); w.querySelector(".wgone").hidden = !on;
+      onResize?.();
+    },
     reset() { localStorage.removeItem(key); layout = settle(fallback()); apply(); },
     layout: () => layout.map((i) => ({ ...i })),
   };

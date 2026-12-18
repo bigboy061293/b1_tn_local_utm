@@ -199,3 +199,22 @@ main.ops:has(#board) { max-width: none; }
   .wresize, .wgrip { display: none; }
   .whead h2 { cursor: default; }
 }
+/* Tách widget ra cửa sổ riêng */
+.wpop { padding: 1px 8px; font-size: 14px; line-height: 1.3; }
+.whead > button.wpop { margin-left: 6px; }
+.whead > button:first-of-type:not(.wpop), .whead > .mapbar { margin-left: auto; }
+.whead h2 + .wpop { margin-left: auto; }
+.widget.popped .wbody, .widget.popped .whead > :not(h2):not(.wgrip) { display: none; }
+.wgone { flex: 1; display: grid; place-content: center; text-align: center; gap: 6px; color: var(--muted); font-size: 14px; padding: 10px; }
+.wgone p { margin: 0; } .wgone .row { display: flex; gap: 8px; justify-content: center; }
+body.popout .opsnav, body.popout .boardbar { display: none; }
+body.popout main.ops { padding: 8px; }
+.board.single { display: block; }
+.board.single .widget:not(.only) { display: none; }
+body.popout { height: 100vh; display: flex; flex-direction: column; }
+body.popout main.ops { flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: none; }
+body.popout #board { flex: 1; min-height: 0; }
+.board.single .widget.only { height: 100%; }
+.board.single .wresize, .board.single .wgrip { display: none; }
+.board.single .whead h2 { cursor: default; }
+.wgone[hidden] { display: none; }
