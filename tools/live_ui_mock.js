@@ -60,6 +60,8 @@ const api = {
     if (u.pathname === "/portal/config.json") return r.fulfill({ json: { issuer: "https://idp.invalid", client_id: "x" } });
     if (u.pathname.endsWith("/.well-known/openid-configuration")) return r.fulfill({ json: { authorization_endpoint: "https://idp.invalid/a", token_endpoint: "https://idp.invalid/t" } });
     if (u.pathname === "/v1/live/stream") return r.fulfill({ status: 200, headers: { "Content-Type": "text/event-stream" }, body: sse() });
+    const ack = /^\/v1\/alerts\/([^/]+)\/acknowledge$/.exec(u.pathname);
+    if (ack) { const a = alerts.find((x) => x.id === ack[1]); return r.fulfill({ json: { ...a, state: "acknowledged" } }); }
     if (u.pathname in api) return r.fulfill({ json: api[u.pathname] });
     if (u.pathname.startsWith("/v1/")) return r.fulfill({ json: { items: [] } });
     return r.fulfill({ status: 404, body: "" });
@@ -98,7 +100,29 @@ const api = {
   await p.waitForTimeout(400);
   await p.screenshot({ path: `${out}/live-dark.png` });
   res.dark = await p.evaluate(() => document.body.classList.contains("dark") && localStorage.getItem("b1.ops.theme"));
-  await p.click("#alerts .alertrow[data-kind='CEILING'] button[data-ack]").catch(() => {});
+  await p.click("#alerts .alertrow[data-kind='CEILING'] button[data-ack]");
+  await p.waitForTimeout(300);
+  res.blinkAfterAck = await p.$$eval("#alerts .alertrow.blink", (xs) => xs.length);
+  // Đổi kích thước widget cảnh báo bằng cách kéo góc, kiểm tra bố cục được lưu và giữ sau khi tải lại.
+  const before = await p.$eval(".widget[data-widget='alerts']", (w) => [w.offsetWidth, w.offsetHeight]);
+  const hb = await (await p.$(".widget[data-widget='alerts'] .wresize")).boundingBox();
+  await p.mouse.move(hb.x + 9, hb.y + 9); await p.mouse.down();
+  await p.mouse.move(hb.x + 9, hb.y + 9 + 230, { steps: 8 }); await p.mouse.up();
+  await p.waitForTimeout(300);
+  const after = await p.$eval(".widget[data-widget='alerts']", (w) => [w.offsetWidth, w.offsetHeight]);
+  // Kéo tiêu đề bản đồ sang phải: bản đồ và cột bên phải đổi chỗ, không widget nào chồng nhau.
+  const tb = await (await p.$(".widget[data-widget='map'] .whead h2")).boundingBox();
+  await p.mouse.move(tb.x + 10, tb.y + 8); await p.mouse.down();
+  await p.mouse.move(tb.x + 10 + 600, tb.y + 8, { steps: 10 }); await p.mouse.up();
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: `${out}/live-widgets.png` });
+  await p.reload(); await p.waitForSelector("#map .ac"); await p.waitForTimeout(500);
+  const reloaded = await p.$eval(".widget[data-widget='alerts']", (w) => [w.offsetWidth, w.offsetHeight]);
+  const lay = await p.evaluate(() => JSON.parse(localStorage.getItem("b1.ops.live.layout")));
+  const ov = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  res.widgets = { before, after, reloaded, layout: lay, overlaps: lay.some((a, i) => lay.some((b, j) => i < j && ov(a, b))) };
+  await p.click("#lreset"); await p.waitForTimeout(300);
+  res.widgets.reset = await p.evaluate(() => localStorage.getItem("b1.ops.live.layout"));
   res.page_errors = errs;
   console.log(JSON.stringify(res, null, 1));
   await br.close();

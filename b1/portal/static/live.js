@@ -3,6 +3,7 @@
 import { accessToken, init, login, logout } from "./auth.js";
 import { mountControl } from "./control.js";
 import { COAST_S, PREDICT_S, Trails, labelLines, offset, trackState } from "./tracks.js";
+import { mountBoard } from "./widgets.js";
 
 const main = document.getElementById("main");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -60,7 +61,9 @@ function base() {
 
 // Phóng to, kéo bản đồ: lăn chuột quanh con trỏ, kéo để dịch, nhấp đúp hoặc nút "Toàn tuyến" để về toàn hành lang.
 // Ký hiệu và nhãn giữ cỡ trên màn hình; vệt và vector dự báo dài ra theo tỷ lệ, nên phóng to mới thấy rõ xu hướng.
-let view = null, dragged = false;
+let view = null, dragged = false, board = null;
+// Đơn vị bản đồ trên một điểm ảnh màn hình; SVG giữ tỷ lệ (meet) nên lấy chiều bị giới hạn.
+const unitsPerPx = (svg) => Math.max(view.w / (svg.clientWidth || view.w), view.h / (svg.clientHeight || view.h));
 const zs = () => view.w / P.W;
 function setView(v) {
   const w = Math.min(Math.max(v.w, P.W / 60), P.W), h = w * P.H / P.W;
@@ -74,16 +77,17 @@ function zoomAt(f, ux, uy) {
   setView({ w, x: ux - (ux - view.x) * (w / view.w), y: uy - (uy - view.y) * (w / view.w) });
 }
 function bindZoom(svg) {
-  const toUser = (e) => { const r = svg.getBoundingClientRect(); return [view.x + (e.clientX - r.left) / r.width * view.w, view.y + (e.clientY - r.top) / r.height * view.h]; };
+  const toUser = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
   svg.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.25 : 0.8, ...toUser(e)); }, { passive: false });
   let start = null;
-  svg.addEventListener("pointerdown", (e) => { start = { cx: e.clientX, cy: e.clientY, v: { ...view } }; dragged = false; });
+  svg.addEventListener("pointerdown", (e) => { start = { cx: e.clientX, cy: e.clientY, v: { ...view }, u: unitsPerPx(svg) }; dragged = false; });
   svg.addEventListener("pointermove", (e) => {
     if (!start || !(e.buttons & 1)) return;
-    const r = svg.getBoundingClientRect(), dx = e.clientX - start.cx, dy = e.clientY - start.cy;
+    const dx = e.clientX - start.cx, dy = e.clientY - start.cy;
     if (!dragged && Math.hypot(dx, dy) < 4) return;
     dragged = true;
-    setView({ ...start.v, x: start.v.x - dx / r.width * start.v.w, y: start.v.y - dy / r.height * start.v.h });
+    const u = start.u;
+    setView({ ...start.v, x: start.v.x - dx * u, y: start.v.y - dy * u });
   });
   addEventListener("pointerup", () => { start = null; });
   svg.addEventListener("dblclick", () => setView({ x: 0, y: 0, w: P.W }));
@@ -210,7 +214,7 @@ function drawLive() {
       return `<g class="rid" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc.toFixed(4)})"><circle r="3.5"/><text x="6" y="12">${esc(t.key)}</text></g>`; }),
   ].join("");
   // Nhãn đặt lần lượt, chuyến đang chọn và chuyến có báo động trước, để các chuyến này được chỗ đẹp nhất.
-  const svg = document.getElementById("map"), k = view.w / (svg.clientWidth || P.W), placed = [];
+  const svg = document.getElementById("map"), k = unitsPerPx(svg), placed = [];
   const pri = (f) => (f.flight_id === selId ? 4 : 0) + ([...alerts.values()].some((a) => a.flight_id === f.flight_id && isAlarm(a)) ? 2 : 0);
   for (const f of live.flights) if (f.lon != null) { const [x, y] = P.f(f.lon, f.lat); placed.push({ x: x - 8 * k, y: y - 8 * k, w: 16 * k, h: 16 * k }); }
   document.getElementById("flights").innerHTML = live.flights.filter((f) => f.lon != null).sort((a, b) => pri(b) - pri(a))
@@ -312,21 +316,28 @@ async function start() {
     localStorage.setItem("b1.ops.theme", dark ? "dark" : "light"); applyTheme(dark);
   });
   document.getElementById("lo").addEventListener("click", logout);
-  main.innerHTML = `<div class="opsgrid live"><section class="card mapcard"><div class="mapbar"><button class="sm" data-zoom="in" aria-label="Phóng to">+</button>
-      <button class="sm" data-zoom="out" aria-label="Thu nhỏ">−</button><button class="sm" data-zoom="all">Toàn tuyến</button><span id="zoomlvl" class="muted">×1,0</span>
-      <label class="inline">Vector dự báo <select id="vecs">${[30, 60, 120].map((v) => `<option value="${v}">${v} giây</option>`).join("")}</select></label></div><div id="mapwrap"></div>
-      <div class="legend"><span><i class="lg-ok"></i>Chuyến tuân thủ</span><span><i class="lg-bad"></i>Không tuân thủ hoặc nguy cấp</span>
+  main.innerHTML = `<div class="boardbar muted"><span>Kéo tiêu đề để di chuyển khung, kéo góc dưới phải để đổi kích thước. Bố cục lưu trên máy này.</span>
+      <button class="sm" id="lreset">Khôi phục bố cục mặc định</button></div><div id="board"></div>`;
+  const legend = `<div class="legend"><span><i class="lg-ok"></i>Chuyến tuân thủ</span><span><i class="lg-bad"></i>Không tuân thủ hoặc nguy cấp</span>
       <span><i class="lg-adsb"></i>ADS-B</span><span><i class="lg-rid"></i>Remote ID lạ</span><span><i class="lg-normal"></i>Vùng bình thường ±500 m</span>
-      <span><i class="lg-cont"></i>Vùng dự phòng ±750 m</span></div>
-      <div class="legend"><span><i class="lg-trail"></i>Vệt 20 giây</span><span><i class="lg-vec"></i>Vector dự báo</span>
-      <span><i class="lg-coast"></i>Ngoại suy (mất mẫu quá 2 giây)</span><span><i class="lg-lost"></i>Mất vết (quá 15 giây)</span>
-      <span>Trỏ chuột vào chuyến để xem nhãn đầy đủ, nhấp để chọn; lăn chuột để phóng to, kéo để dịch</span></div>
-      <div class="live" id="live"><i class="dot"></i><span>Đang nối luồng…</span></div><p class="muted" id="lat" style="font-size:12px"></p>
-      <p class="muted" style="font-size:12px">Chỉ nhận biết giao thông hợp tác (telemetry, Remote ID, ADS-B). Ngưỡng vùng là giá trị demo (D6).</p></section>
-    <section><div class="card"><div class="cardhead"><h2 style="margin:0">Cảnh báo đang mở</h2><button id="snd" class="sm" aria-pressed="false">Âm thanh: tắt</button></div><div id="alerts"></div></div>
-      <div class="card"><h2 style="margin-top:0">Chuyến đang bay</h2><div id="flt"></div></div>
-      <div id="control"></div>
-      <div class="card"><h2 style="margin-top:0">Trạm RIS</h2><div id="stn"></div></div></section></div>`;
+      <span><i class="lg-cont"></i>Vùng dự phòng ±750 m</span><span><i class="lg-trail"></i>Vệt 20 giây</span><span><i class="lg-vec"></i>Vector dự báo</span>
+      <span><i class="lg-coast"></i>Ngoại suy (mất mẫu quá 2 giây)</span><span><i class="lg-lost"></i>Mất vết (quá 15 giây)</span></div>
+      <p class="muted hint">Trỏ chuột vào chuyến để xem nhãn đầy đủ, nhấp để chọn; lăn chuột để phóng to, kéo để dịch, nhấp đúp để về toàn tuyến.
+      Chỉ nhận biết giao thông hợp tác (telemetry, Remote ID, ADS-B). Ngưỡng vùng là giá trị demo (D6).</p>`;
+  board = mountBoard(document.getElementById("board"), [
+    { id: "map", title: "Bản đồ trực tiếp", x: 0, y: 0, w: 7, h: 20, minW: 3, minH: 8,
+      head: `<div class="mapbar"><button class="sm" data-zoom="in" aria-label="Phóng to">+</button><button class="sm" data-zoom="out" aria-label="Thu nhỏ">−</button>
+        <button class="sm" data-zoom="all">Toàn tuyến</button><span id="zoomlvl" class="muted">×1,0</span>
+        <label class="inline">Vector <select id="vecs">${[30, 60, 120].map((v) => `<option value="${v}">${v} giây</option>`).join("")}</select></label></div>`,
+      body: `<div id="mapwrap"></div><div class="mapfoot"><div class="live" id="live"><i class="dot"></i><span>Đang nối luồng…</span></div>
+        <p class="muted" id="lat"></p>${legend}</div>` },
+    { id: "alerts", title: "Cảnh báo đang mở", x: 7, y: 0, w: 5, h: 9, minW: 3, minH: 4,
+      head: `<button id="snd" class="sm" aria-pressed="false">Âm thanh: tắt</button>`, body: `<div id="alerts"></div>` },
+    { id: "flights", title: "Chuyến đang bay", x: 7, y: 9, w: 5, h: 6, minW: 3, minH: 3, body: `<div id="flt"></div>` },
+    { id: "stations", title: "Trạm RIS", x: 7, y: 15, w: 5, h: 5, minW: 2, minH: 3, body: `<div id="stn"></div>` },
+    { id: "control", title: "Thang dừng, lệnh, nhiệm vụ, sự cố", x: 0, y: 20, w: 12, h: 10, minW: 3, minH: 3, body: `<div id="control"></div>` },
+  ], { key: "b1.ops.live.layout", onResize: () => { if (P) drawLive(); } });
+  document.getElementById("lreset").addEventListener("click", () => board.reset());
   // Bảng chuyến vẽ lại 5 lần/giây: bắt nút "Dừng" ngay khi nhấn xuống, kẻo nút bị thay giữa lúc nhấn và nhả.
   main.addEventListener("pointerdown", (ev) => {
     if (ev.target.dataset.stopflight) ctl.stopFlight(ev.target.dataset.stopflight, ev.target.dataset.label);
