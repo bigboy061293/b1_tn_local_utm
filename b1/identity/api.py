@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -79,6 +79,18 @@ def create_user(body: UserIn, request: Request, p: Principal = Depends(require(P
     out = _user_out(u, roles)
     request.app.state.audit.record(p.actor(), "identity.user.create", target_type="user", target_id=u.id, after=out)
     return out
+
+
+@router.get("/users")
+def list_users(status: str | None = Query(None, pattern="^(active|disabled)$"), org_id: uuid.UUID | None = None,
+               p: Principal = Depends(require(Perm.USER_MANAGE)), s: Session = Depends(get_session)) -> dict:
+    """Danh sách tài khoản và vai trò đang hiệu lực, cho rà soát quyền định kỳ."""
+    q = select(UserAccount).order_by(UserAccount.created_at)
+    if status:
+        q = q.where(UserAccount.status == status)
+    if org_id:
+        q = q.where(UserAccount.org_id == org_id)
+    return {"items": [_user_out(u, _active_roles(s, u.id)) for u in s.scalars(q)]}
 
 
 @router.get("/users/{user_id}")
