@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from b1 import geo
 from b1.airspace import package as pkg
 from b1.airspace.models import Activation, AirspaceEvent, Block, Constraint
 from b1.audit.service import Actor, AuditService
@@ -69,7 +70,7 @@ class AirspaceService:
                 p = f["properties"]
                 b = s.get(Block, f["id"]) or Block(id=f["id"])
                 b.name, b.km_start, b.km_end, b.geometry = p["name"], p["km_start"], p["km_end"], f["geometry"]
-                b.source, b.data_status = p.get("source"), p.get("status", "draft")
+                b.source, b.data_status, b.kind = p.get("source"), p.get("status", "draft"), "corridor"
                 s.add(b)
             for f in cons:
                 p = dict(f["properties"])
@@ -79,24 +80,62 @@ class AirspaceService:
             s.commit()
         return {"blocks": len(blocks), "constraints": len(cons)}
 
-    def blocks(self, s: Session) -> list[Block]:
-        return list(s.scalars(select(Block).order_by(Block.id)))
+    def blocks(self, s: Session, areas: bool = True, now: dt.datetime | None = None) -> list[Block]:
+        """Khối hành lang, cộng vùng bay khu vực chưa hết hạn quá 1 ngày (vùng cũ vẫn nằm trong CSDL cho hồ sơ chuyến)."""
+        q = select(Block).order_by(Block.kind, Block.id)
+        if not areas:
+            q = q.where(Block.kind == "corridor")
+        else:
+            since = (now or _now()) - dt.timedelta(days=1)
+            q = q.where((Block.kind == "corridor") | (Block.valid_to.is_(None)) | (Block.valid_to > since))
+        return list(s.scalars(q))
 
     def block_layers(self) -> list[dict]:
-        """Khối với đoạn Km và tầng khai thác (cho dịch vụ khác, ví dụ rủi ro thời tiết theo đoạn tuyến và lớp độ cao)."""
+        """Khối với đoạn Km và tầng khai thác (cho dịch vụ khác, ví dụ rủi ro thời tiết theo đoạn tuyến và lớp độ cao).
+        Vùng bay khu vực có thêm trọng tâm (lon, lat) để chọn trạm quan trắc theo khoảng cách."""
         with self.sm() as s:
-            return [{"id": b.id, "name": b.name, "km_start": b.km_start, "km_end": b.km_end, "floor_m": b.floor_m,
-                     "floor_ref": b.floor_ref, "ceiling_m": b.ceiling_m, "ceiling_ref": b.ceiling_ref} for b in self.blocks(s)]
+            return [{"id": b.id, "name": b.name, "kind": b.kind, "km_start": b.km_start, "km_end": b.km_end, "floor_m": b.floor_m,
+                     "floor_ref": b.floor_ref, "ceiling_m": b.ceiling_m, "ceiling_ref": b.ceiling_ref,
+                     "centroid": geo.ring_centroid(geo.outer_ring(b.geometry)) if b.kind == "area" else None}
+                    for b in self.blocks(s)]
+
+    def upsert_area_block(self, actor: Actor, block_id: str, *, name: str, geometry: dict, floor_m: float, floor_ref: str,
+                          ceiling_m: float, ceiling_ref: str, valid_from: dt.datetime, valid_to: dt.datetime, km: float,
+                          source: str) -> None:
+        """Vùng bay khu vực (b1.area) thành một khối loại area: mọi phần dùng khối (kế hoạch kích hoạt, gói hiệp đồng, rào
+        địa lý, ý định bay F3548, ISA Remote ID, giám sát tuân thủ) dùng lại được nguyên vẹn."""
+        with self.sm() as s:
+            b = s.get(Block, block_id, with_for_update=True)
+            if b is not None and b.kind != "area":
+                raise AirspaceError(409, f"{block_id} là khối hành lang")
+            new = b is None
+            b = b or Block(id=block_id, kind="area")
+            b.name, b.geometry, b.km_start, b.km_end = name[:80], geometry, km, km
+            b.floor_m, b.floor_ref, b.ceiling_m, b.ceiling_ref = floor_m, floor_ref, ceiling_m, ceiling_ref
+            b.valid_from, b.valid_to, b.source, b.data_status = valid_from, valid_to, source[:200], "declared"
+            s.add(b)
+            after = {"name": b.name, "floor_m": floor_m, "floor_ref": floor_ref, "ceiling_m": ceiling_m, "ceiling_ref": ceiling_ref,
+                     "valid_from": valid_from, "valid_to": valid_to}
+            self._emit(s, "block.area_declared" if new else "block.area_changed", block_id, {**after, "geometry": geometry})
+            s.commit()
+        self.audit.record(actor, "airspace.area_block.upsert", target_type="block", detail={"block_id": block_id}, after=after)
 
     def constraints(self, s: Session) -> list[Constraint]:
         return list(s.scalars(select(Constraint).order_by(Constraint.kind, Constraint.id)))
 
     def envelope(self, s: Session, block: Block) -> list[dict]:
-        """Trần bao của hành lang chạm khối (theo đoạn Km trên tim tuyến)."""
+        """Trần bao của hành lang chạm khối (theo đoạn Km trên tim tuyến); vùng bay khu vực: theo hình học giao nhau."""
         out = []
         for c in s.scalars(select(Constraint).where(Constraint.kind == "airspace_constraint")):
             p = c.properties
-            if "ceiling" in p and p.get("km_start", 0) < block.km_end and p.get("km_end", 0) > block.km_start:
+            if "ceiling" not in p:
+                continue
+            if block.kind == "area":
+                hit = bool(c.geometry) and c.geometry["type"] in ("Polygon", "MultiPolygon") and geo.rings_intersect(
+                    geo.outer_ring(c.geometry), geo.outer_ring(block.geometry))
+            else:
+                hit = p.get("km_start", 0) < block.km_end and p.get("km_end", 0) > block.km_start
+            if hit:
                 out.append({"constraint_id": c.id, "name": c.name, **p["ceiling"]})
         return sorted(out, key=lambda e: e["constraint_id"])
 
@@ -108,6 +147,8 @@ class AirspaceService:
             b = s.get(Block, block_id, with_for_update=True)
             if not b:
                 raise AirspaceError(404, "không có khối")
+            if b.kind == "area":
+                raise AirspaceError(409, "tầng độ cao của vùng bay khu vực do khách khai khi đặt lịch, không sửa ở đây")
             before = {"floor_m": b.floor_m, "floor_ref": b.floor_ref, "ceiling_m": b.ceiling_m, "ceiling_ref": b.ceiling_ref}
             b.floor_m, b.floor_ref, b.ceiling_m, b.ceiling_ref = floor_m, floor_ref, ceiling_m, ceiling_ref
             after = {"floor_m": floor_m, "floor_ref": floor_ref, "ceiling_m": ceiling_m, "ceiling_ref": ceiling_ref}
@@ -277,13 +318,17 @@ class AirspaceService:
         with self.sm() as s:
             out = []
             for b in self.blocks(s):
+                if b.kind == "area" and not (b.valid_to and b.valid_from and b.valid_to > now - dt.timedelta(hours=1)
+                                             and b.valid_from < now + dt.timedelta(days=1)):
+                    continue  # bản đồ chỉ hiện vùng khu vực đang hoặc sắp dùng trong 24 giờ
                 acts = self.list_activations(s, start=now - dt.timedelta(hours=1), end=now + dt.timedelta(days=1), block_id=b.id)
                 active = next((a for a in acts if a.state == "active"), None)
                 upcoming = [activation_out(a) for a in acts if a.state in ("planned", "coordinated")]
                 out.append({"id": b.id, "name": b.name, "status": "active" if active else "inactive",
                             "active_activation": activation_out(active) if active else None, "upcoming": upcoming,
                             "floor_m": b.floor_m, "floor_ref": b.floor_ref, "ceiling_m": b.ceiling_m, "ceiling_ref": b.ceiling_ref,
-                            "km_start": b.km_start, "km_end": b.km_end, "geometry": b.geometry, "data_status": b.data_status})
+                            "km_start": b.km_start, "km_end": b.km_end, "geometry": b.geometry, "data_status": b.data_status,
+                            "kind": b.kind, "valid_from": b.valid_from, "valid_to": b.valid_to})
             return out
 
     def geofence(self, now: dt.datetime | None = None) -> dict:
@@ -295,7 +340,7 @@ class AirspaceService:
                     minutes=self.params.activate_lead_min), Activation.ends_at > now)):
                 b = s.get(Block, a.block_id)
                 feats.append({"type": "Feature", "id": f"keep-in:{a.id}", "geometry": b.geometry, "properties": {
-                    "kind": "keep_in", "block_id": b.id, "activation_id": str(a.id), "start": a.starts_at.isoformat(),
+                    "kind": "keep_in", "block_id": b.id, "block_kind": b.kind, "activation_id": str(a.id), "start": a.starts_at.isoformat(),
                     "end": a.ends_at.isoformat(), "floor": {"value": a.floor_m, "reference": a.floor_ref},
                     "ceiling": {"value": a.ceiling_m, "reference": a.ceiling_ref}}})
             for c in s.scalars(select(Constraint).where(Constraint.kind == "hard_geofence")):
@@ -307,7 +352,20 @@ class AirspaceService:
         """Khối → hình học GeoJSON và tầng khai thác (cho ý định bay F3548 của USS hành lang)."""
         with self.sm() as s:
             return {b.id: {"geometry": b.geometry, "floor_m": b.floor_m, "floor_ref": b.floor_ref, "ceiling_m": b.ceiling_m,
-                           "ceiling_ref": b.ceiling_ref} for b in self.blocks(s)}
+                           "ceiling_ref": b.ceiling_ref, "kind": b.kind} for b in self.blocks(s)}
+
+    def area_block(self, block_id: str) -> dict | None:
+        """Một khối bất kỳ (kể cả vùng khu vực đã hết hạn), cho hồ sơ chuyến và USS."""
+        with self.sm() as s:
+            b = s.get(Block, block_id)
+            return None if b is None else {"id": b.id, "kind": b.kind, "geometry": b.geometry, "floor_m": b.floor_m,
+                                           "floor_ref": b.floor_ref, "ceiling_m": b.ceiling_m, "ceiling_ref": b.ceiling_ref,
+                                           "valid_from": b.valid_from, "valid_to": b.valid_to}
+
+    def constraint_rows(self) -> list[dict]:
+        with self.sm() as s:
+            return [{"id": c.id, "kind": c.kind, "name": c.name, "geometry": c.geometry, "properties": c.properties}
+                    for c in self.constraints(s)]
 
     def events_after(self, seq: int, limit: int = 200) -> list[dict]:
         with self.sm() as s:

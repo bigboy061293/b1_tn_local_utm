@@ -48,6 +48,8 @@ def _out(request: Request, s: Session, r: FlightRequest, missing=None) -> dict:
     out["queue_position"] = _svc(request).queue_position(r)
     if missing is not None:
         out["missing"] = [m.as_dict() for m in missing]
+    if r.kind == "area" and getattr(request.app.state, "area", None) is not None:
+        out["area"] = request.app.state.area.for_request(r.id)
     return out
 
 

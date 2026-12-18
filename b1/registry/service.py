@@ -25,6 +25,7 @@ RULES = {
     "PERMIT": "Thiếu giấy phép thử nghiệm hoặc phép bay còn hiệu lực",
     "CONFORMANCE": "Chưa đạt đủ CT-1…CT-8 còn hiệu lực với cấu hình hiện tại",
     "INSURANCE": "Thiếu bảo hiểm còn hiệu lực (kiểm lại tại T − 3 ngày làm việc)",
+    "PERMIT_SCOPE": "Vùng, trần hoặc giờ bay khu vực không khớp phạm vi ghi trên giấy phép bay còn hiệu lực",
 }
 
 
@@ -70,6 +71,19 @@ class RegistryService:
             a = s.scalars(select(Aircraft).where(Aircraft.uas_id == uas_id)).first() if uas_id else None
             return {"operator": c.name if c else None, "vn_registration_no": a.vn_registration_no if a else None,
                     "model": a.model if a else None, "mtow_kg": a.mtow_kg if a else None}
+
+    def permits(self, aircraft_id: uuid.UUID, start: dt.datetime, end: dt.datetime) -> list[dict]:
+        """Giấy phép bay, giấy phép thử nghiệm đã xác nhận còn hiệu lực trọn [start, end] của phương tiện hoặc khách hàng sở hữu."""
+        with self.sm() as s:
+            ac = s.get(Aircraft, aircraft_id)
+            if ac is None:
+                return []
+            docs = s.scalars(select(Document).where(
+                Document.status == "verified", Document.kind.in_(("flight_permit", "test_permit")),
+                or_((Document.owner_type == "aircraft") & (Document.owner_id == ac.id),
+                    (Document.owner_type == "customer") & (Document.owner_id == ac.customer_id)))).all()
+            return [{"id": d.id, "kind": d.kind, "number": d.number, "valid_from": d.valid_from, "valid_to": d.valid_to,
+                     "scope": d.scope} for d in docs if _covers(d, start, end)]
 
     def eligibility(self, aircraft_id: uuid.UUID, pilot_id: uuid.UUID, start: dt.datetime, end: dt.datetime,
                     bvlos: bool, stage: str = "request") -> Eligibility:

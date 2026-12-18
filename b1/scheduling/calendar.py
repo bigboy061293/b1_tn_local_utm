@@ -24,6 +24,21 @@ class Params:
     max_flights_per_block: int = 1        # mỗi khối tối đa 1 chuyến bay ngoài tầm nhìn; bản này áp cho mọi chuyến
     rebook_right_days: int = 14
     holidays: list[str] = field(default_factory=list)  # ngày nghỉ lễ YYYY-MM-DD, do bộ phận quản lý hành lang nhập
+    # Bay khu vực ngoài hành lang (b1.area) [đề xuất, chốt trong phương án an toàn và kỳ đánh giá 6 tháng]
+    area_enabled: bool = True
+    area_hours: list[str] = field(default_factory=lambda: ["06:00", "18:00"])  # giờ khai thác trong ngày, giờ Việt Nam
+    area_min_minutes: int = 15            # khung giờ tự khai: ngắn nhất
+    area_max_hours: float = 4.0           # dài nhất
+    area_max_km2: float = 25.0            # diện tích tối đa một vùng
+    area_max_span_km: float = 10.0        # kích thước lớn nhất (khoảng cách xa nhất giữa hai đỉnh)
+    area_max_vertices: int = 100
+    area_min_radius_m: float = 50.0       # vùng khai bằng tâm + bán kính
+    area_floor_min_m: float = 0.0         # sàn, so với mặt đất
+    area_ceiling_max_m: float = 150.0     # trần, so với mặt đất (theo tầng khai thác hành lang đang dùng, D3 chưa chốt)
+    area_min_layer_m: float = 10.0        # trần cao hơn sàn ít nhất
+    area_separation_m: float = 300.0      # tách biệt ngang giữa hai vùng bay cùng giờ
+    area_vertical_sep_m: float = 30.0     # hoặc tách biệt đứng giữa hai tầng
+    area_max_concurrent: int = 2          # số chuyến khu vực đồng thời (riêng, không tính vào 2 chuyến của hành lang)
 
     @classmethod
     def from_overrides(cls, overrides: dict) -> "Params":

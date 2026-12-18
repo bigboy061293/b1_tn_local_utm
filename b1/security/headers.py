@@ -24,7 +24,10 @@ class SecurityHeaders:
     def __init__(self, app, settings):
         self.app = app
         idp = _origin(settings.oidc_issuer)
-        self.csp = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+        tiles = " ".join(sorted({o for o in (_origin(getattr(settings, k, "")) for k in ("map_satellite_url", "map_boundaries_url"))
+                                 if o}))
+        self.csp = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                    f"img-src 'self' data: blob: {tiles}".rstrip() + "; "
                     f"connect-src 'self' {idp}".rstrip() + "; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; "
                     f"form-action 'self' {idp}".rstrip()).encode()
         self.hsts = settings.deployment == "production"

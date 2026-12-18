@@ -5,7 +5,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -201,6 +201,38 @@ def patch_aircraft(aircraft_id: uuid.UUID, body: AircraftPatch, request: Request
 
 # --- Giấy tờ ----------------------------------------------------------------------------------------------------------
 
+class PermitScope(BaseModel):
+    """Phạm vi ghi trên giấy phép bay: bay khu vực ngoài hành lang phải nằm trong phạm vi này."""
+    area: dict = Field(description="GeoJSON Polygon WGS84: vùng được phép bay")
+    floor_m: float | None = Field(default=None, ge=0, description="Sàn, mét so với mặt đất")
+    ceiling_m: float = Field(gt=0, description="Trần, mét so với mặt đất")
+    hours: tuple[str, str] | None = Field(default=None, description="Giờ được bay trong ngày, giờ Việt Nam, ví dụ [\"06:00\", \"17:00\"]")
+
+    @model_validator(mode="after")
+    def _valid(self):
+        from b1 import geo
+        g = self.area
+        if g.get("type") != "Polygon" or not g.get("coordinates") or len(g["coordinates"]) != 1:
+            raise ValueError("area phải là GeoJSON Polygon một vòng ngoài")
+        pts = geo.open_ring(g["coordinates"][0])
+        if len(pts) < 3 or geo.ring_self_intersects(pts):
+            raise ValueError("area: đa giác không hợp lệ")
+        if self.floor_m is not None and self.floor_m >= self.ceiling_m:
+            raise ValueError("trần phải cao hơn sàn")
+        if self.hours is not None:
+            try:
+                a, b = (dt.time.fromisoformat(x) for x in self.hours)
+            except ValueError:
+                raise ValueError("hours dạng [\"HH:MM\", \"HH:MM\"]") from None
+            if b <= a:
+                raise ValueError("hours: giờ kết thúc phải sau giờ bắt đầu")
+        return self
+
+
+def _scope_dump(sc: PermitScope | None) -> dict | None:
+    return None if sc is None else sc.model_dump(exclude_none=True)
+
+
 class DocumentIn(BaseModel):
     owner_type: Literal["aircraft", "pilot", "customer"]
     owner_id: uuid.UUID
@@ -209,11 +241,13 @@ class DocumentIn(BaseModel):
     valid_from: dt.datetime | None = None
     valid_to: dt.datetime | None = None
     file_ref: str | None = None
+    scope: PermitScope | None = Field(default=None, description="Chỉ với giấy phép bay, giấy phép thử nghiệm: phạm vi được phép")
 
 
 class VerifyIn(BaseModel):
     decision: Literal["verified", "rejected"]
     note: str | None = Field(default=None, max_length=500)
+    scope: PermitScope | None = Field(default=None, description="Cán bộ ghi hoặc sửa phạm vi theo bản giấy phép khi xác nhận")
 
 
 def _owner_customer(s: Session, owner_type: str, owner_id: uuid.UUID) -> uuid.UUID:
@@ -227,7 +261,9 @@ def submit_document(body: DocumentIn, request: Request, p: Principal = Depends(r
                     s: Session = Depends(get_session)) -> dict:
     cid = _owner_customer(s, body.owner_type, body.owner_id)
     check_own(request, p, cid, write=True)
-    d = Document(customer_id=cid, status="submitted", **body.model_dump())
+    if body.scope is not None and body.kind not in ("flight_permit", "test_permit"):
+        raise HTTPException(422, "chỉ giấy phép bay, giấy phép thử nghiệm mới ghi phạm vi")
+    d = Document(customer_id=cid, status="submitted", **body.model_dump(exclude={"scope"}), scope=_scope_dump(body.scope))
     s.add(d)
     s.commit()
     _audit(request, p, "registry.document.submit", d, after=dump(d))
@@ -253,6 +289,10 @@ def verify_document(document_id: uuid.UUID, body: VerifyIn, request: Request,
     d = _get(s, Document, document_id)
     before = dump(d)
     d.status, d.note = body.decision, body.note
+    if body.scope is not None:
+        if d.kind not in ("flight_permit", "test_permit"):
+            raise HTTPException(422, "chỉ giấy phép bay, giấy phép thử nghiệm mới ghi phạm vi")
+        d.scope = _scope_dump(body.scope)
     d.verified_by, d.verified_via, d.verified_at = p.user_id, "manual", dt.datetime.now(dt.timezone.utc)
     s.commit()
     _audit(request, p, "registry.document.verify", d, before, dump(d))

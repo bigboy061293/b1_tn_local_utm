@@ -151,3 +151,151 @@ def inset_ring(ring: Sequence[Sequence[float]], d_m: float) -> list[tuple[float,
             x, y = p1[0] + t * d1[0], p1[1] + t * d1[1]
         out.append((x / kx, y / ky))
     return out
+
+
+# ---------- đa giác tự do (bay khu vực ngoài hành lang) ----------
+
+def open_ring(ring: Sequence[Sequence[float]]) -> list[Pt]:
+    """Vòng không lặp điểm cuối, bỏ điểm lặp liền nhau."""
+    pts: list[Pt] = []
+    for c in ring:
+        p = (float(c[0]), float(c[1]))
+        if not pts or p != pts[-1]:
+            pts.append(p)
+    if len(pts) > 1 and pts[0] == pts[-1]:
+        pts.pop()
+    return pts
+
+
+def outer_ring(geometry: dict) -> list[Pt]:
+    """Vòng ngoài (mở) của Polygon, hoặc của đa giác đầu tiên trong MultiPolygon."""
+    ring = geometry["coordinates"][0] if geometry["type"] == "Polygon" else geometry["coordinates"][0][0]
+    return open_ring(ring)
+
+
+def _local(pts: Sequence[Pt], lat0: float) -> list[tuple[float, float]]:
+    kx, ky = scale(lat0)
+    return [(p[0] * kx, p[1] * ky) for p in pts]
+
+
+def ring_area_m2(ring: Sequence[Sequence[float]]) -> float:
+    pts = open_ring(ring)
+    if len(pts) < 3:
+        return 0.0
+    xy = _local(pts, sum(p[1] for p in pts) / len(pts))
+    return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(xy, xy[1:] + xy[:1]))) / 2.0
+
+
+def ring_centroid(ring: Sequence[Sequence[float]]) -> Pt:
+    """Trọng tâm diện tích (lon, lat); vòng suy biến thì lấy trung bình đỉnh."""
+    pts = open_ring(ring)
+    a = cx = cy = 0.0
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+        c = x1 * y2 - x2 * y1
+        a, cx, cy = a + c, cx + (x1 + x2) * c, cy + (y1 + y2) * c
+    if abs(a) < 1e-15:
+        return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    return cx / (3 * a), cy / (3 * a)
+
+
+def ring_span_m(ring: Sequence[Sequence[float]]) -> float:
+    """Khoảng cách lớn nhất giữa hai đỉnh (kích thước lớn nhất của vùng), mét."""
+    pts = open_ring(ring)
+    return max((distance_m(a, b) for i, a in enumerate(pts) for b in pts[i + 1:]), default=0.0)
+
+
+def _orient(a, b, c) -> float:
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def _on_seg(a, b, p) -> bool:
+    return min(a[0], b[0]) - 1e-12 <= p[0] <= max(a[0], b[0]) + 1e-12 and min(a[1], b[1]) - 1e-12 <= p[1] <= max(a[1], b[1]) + 1e-12
+
+
+def segments_intersect(a, b, c, d) -> bool:
+    o1, o2, o3, o4 = _orient(a, b, c), _orient(a, b, d), _orient(c, d, a), _orient(c, d, b)
+    if ((o1 > 0) != (o2 > 0)) and ((o3 > 0) != (o4 > 0)) and o1 and o2 and o3 and o4:
+        return True
+    return ((o1 == 0 and _on_seg(a, b, c)) or (o2 == 0 and _on_seg(a, b, d)) or (o3 == 0 and _on_seg(c, d, a))
+            or (o4 == 0 and _on_seg(c, d, b)))
+
+
+def ring_self_intersects(ring: Sequence[Sequence[float]]) -> bool:
+    """Hai cạnh không kề nhau cắt nhau (vòng "hình số 8"): đa giác không hợp lệ."""
+    pts = open_ring(ring)
+    n = len(pts)
+    edges = [(pts[i], pts[(i + 1) % n]) for i in range(n)]
+    for i in range(n):
+        for j in range(i + 1, n):
+            if j == i + 1 or (i == 0 and j == n - 1):
+                continue
+            if segments_intersect(*edges[i], *edges[j]):
+                return True
+    return False
+
+
+def rings_intersect(r1: Sequence[Sequence[float]], r2: Sequence[Sequence[float]]) -> bool:
+    """Hai vùng đa giác (vòng ngoài) có phần chung, kể cả chạm cạnh hoặc vùng này nằm trọn trong vùng kia."""
+    a, b = open_ring(r1), open_ring(r2)
+    ea = list(zip(a, a[1:] + a[:1]))
+    eb = list(zip(b, b[1:] + b[:1]))
+    if any(segments_intersect(p, q, r, s) for p, q in ea for r, s in eb):
+        return True
+    return in_ring(a[0], b) or in_ring(b[0], a)
+
+
+def line_crosses_ring(line: Sequence[Sequence[float]], ring: Sequence[Sequence[float]]) -> bool:
+    """Đường gấp khúc cắt cạnh vùng hoặc có đỉnh nằm trong vùng."""
+    r = open_ring(ring)
+    er = list(zip(r, r[1:] + r[:1]))
+    pts = [(float(c[0]), float(c[1])) for c in line]
+    if any(in_ring(p, r) for p in pts):
+        return True
+    return any(segments_intersect(p, q, a, b) for p, q in zip(pts, pts[1:]) for a, b in er)
+
+
+def ring_distance_m(r1: Sequence[Sequence[float]], r2: Sequence[Sequence[float]]) -> float:
+    """Khoảng cách ngang nhỏ nhất giữa hai vùng; 0 nếu giao nhau."""
+    if rings_intersect(r1, r2):
+        return 0.0
+    a, b = open_ring(r1), open_ring(r2)
+    return min(min(nearest_on_ring(p, b)[0] for p in a), min(nearest_on_ring(p, a)[0] for p in b))
+
+
+def circle_ring(center: Pt, radius_m: float, n: int = 36) -> list[Pt]:
+    """Vòng đa giác n đỉnh ngoại tiếp đường tròn tâm `center` bán kính `radius_m` (bao trọn đường tròn), vòng đóng."""
+    kx, ky = scale(center[1])
+    r = radius_m / math.cos(math.pi / n)  # cạnh đa giác tiếp xúc đường tròn: không cắt bớt vùng khách xin
+    pts = [(center[0] + r * math.sin(2 * math.pi * i / n) / kx, center[1] + r * math.cos(2 * math.pi * i / n) / ky)
+           for i in range(n)]
+    return [*pts, pts[0]]
+
+
+def side_of_line(p: Pt, a: Pt, b: Pt) -> float:
+    """Dương: p bên trái đường a→b; âm: bên phải; 0: thẳng hàng (trên mặt phẳng cục bộ)."""
+    lat0 = (a[1] + b[1]) / 2
+    (ax, ay), (bx, by), (px, py) = _local([a, b, p], lat0)
+    return (bx - ax) * (py - ay) - (by - ay) * (px - ax)
+
+
+def along_t(p: Pt, a: Pt, b: Pt) -> float:
+    """Vị trí chân đường vuông góc từ p xuống đường a→b: 0 tại a, 1 tại b (ngoài đoạn thì < 0 hoặc > 1)."""
+    lat0 = (a[1] + b[1]) / 2
+    (ax, ay), (bx, by), (px, py) = _local([a, b, p], lat0)
+    L2 = (bx - ax) ** 2 + (by - ay) ** 2
+    return 0.0 if L2 == 0 else ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / L2
+
+
+def _proper_cross(a, b, c, d) -> bool:
+    o1, o2, o3, o4 = _orient(a, b, c), _orient(a, b, d), _orient(c, d, a), _orient(c, d, b)
+    return o1 * o2 < 0 and o3 * o4 < 0
+
+
+def ring_within(inner: Sequence[Sequence[float]], outer: Sequence[Sequence[float]], tol_m: float = 1.0) -> bool:
+    """Vùng `inner` nằm trọn trong `outer` (chạm cạnh trong `tol_m` mét vẫn tính là trong)."""
+    a, b = open_ring(inner), open_ring(outer)
+    for p in a:
+        if not in_ring(p, b) and nearest_on_ring(p, b)[0] > tol_m:
+            return False
+    ea, eb = list(zip(a, a[1:] + a[:1])), list(zip(b, b[1:] + b[:1]))
+    return not any(_proper_cross(p, q, r, s) for p, q in ea for r, s in eb)

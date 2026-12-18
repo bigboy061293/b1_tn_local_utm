@@ -2233,6 +2233,206 @@
     }
    }
   },
+  "/v1/area/check": {
+   "post": {
+    "tags": [
+     "Bay khu vực ngoài hành lang"
+    ],
+    "summary": "Check",
+    "description": "Kiểm trước vùng và giờ (không ghi gì): lỗi chặn, cảnh báo, ràng buộc chạm vùng, phạm vi giấy phép bay (khi có\naircraft_id), chuyến đã xếp trùng giờ không tách biệt.",
+    "operationId": "check_v1_area_check_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CheckIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Check V1 Area Check Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/area/requests": {
+   "post": {
+    "tags": [
+     "Bay khu vực ngoài hành lang"
+    ],
+    "summary": "Submit",
+    "description": "Nộp yêu cầu bay khu vực: kiểm vùng và giờ, kiểm hồ sơ, cấp số KV-… (đủ hồ sơ) hoặc số tạm; xét ở kỳ xếp lịch 16:00.",
+    "operationId": "submit_v1_area_requests_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AreaRequestIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Submit V1 Area Requests Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/area/requests/{request_id}": {
+   "put": {
+    "tags": [
+     "Bay khu vực ngoài hành lang"
+    ],
+    "summary": "Amend",
+    "description": "Điều chỉnh vùng, trần, giờ bay khi chưa có khung nào được xếp; kiểm lại như khi nộp (kể cả phạm vi giấy phép bay).",
+    "operationId": "amend_v1_area_requests__request_id__put",
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Request Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AreaIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Amend V1 Area Requests  Request Id  Put"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/area/occupancy": {
+   "get": {
+    "tags": [
+     "Bay khu vực ngoài hành lang"
+    ],
+    "summary": "Occupancy",
+    "description": "Công khai cho mọi tài khoản: vùng bay khu vực đã xếp lịch trong khoảng giờ (không lộ khách hàng), tối đa 14 ngày.",
+    "operationId": "occupancy_v1_area_occupancy_get",
+    "parameters": [
+     {
+      "name": "start",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time",
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time",
+       "title": "End"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Occupancy V1 Area Occupancy Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/notifications": {
    "get": {
     "tags": [
@@ -8606,6 +8806,160 @@
     ],
     "title": "ApproveIn"
    },
+   "AreaIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "description": "Tên vùng, ví dụ: cánh đồng ấp ..., khu công nghiệp ..."
+     },
+     "geometry": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Geometry",
+      "description": "GeoJSON Polygon WGS84 (một vòng ngoài, không lỗ)"
+     },
+     "circle": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CircleIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "floor_m": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Floor M",
+      "description": "Sàn, mét so với mặt đất",
+      "default": 0.0
+     },
+     "ceiling_m": {
+      "type": "number",
+      "exclusiveMinimum": 0.0,
+      "title": "Ceiling M",
+      "description": "Trần, mét so với mặt đất"
+     },
+     "windows": {
+      "items": {
+       "$ref": "#/components/schemas/WindowIn"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Windows",
+      "description": "Một hoặc nhiều khung giờ bay"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "ceiling_m",
+     "windows"
+    ],
+    "title": "AreaIn",
+    "description": "Phạm vi và thời gian bay. Khai đúng một trong `geometry` hoặc `circle`; độ cao so với mặt đất (AGL)."
+   },
+   "AreaRequestIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "description": "Tên vùng, ví dụ: cánh đồng ấp ..., khu công nghiệp ..."
+     },
+     "geometry": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Geometry",
+      "description": "GeoJSON Polygon WGS84 (một vòng ngoài, không lỗ)"
+     },
+     "circle": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CircleIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "floor_m": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Floor M",
+      "description": "Sàn, mét so với mặt đất",
+      "default": 0.0
+     },
+     "ceiling_m": {
+      "type": "number",
+      "exclusiveMinimum": 0.0,
+      "title": "Ceiling M",
+      "description": "Trần, mét so với mặt đất"
+     },
+     "windows": {
+      "items": {
+       "$ref": "#/components/schemas/WindowIn"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Windows",
+      "description": "Một hoặc nhiều khung giờ bay"
+     },
+     "aircraft_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Aircraft Id"
+     },
+     "pilot_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Pilot Id"
+     },
+     "priority_group": {
+      "type": "integer",
+      "maximum": 4.0,
+      "minimum": 1.0,
+      "title": "Priority Group",
+      "description": "Nhóm ưu tiên theo Phụ lục 05 của Đề án Hành lang",
+      "default": 3
+     },
+     "bvlos": {
+      "type": "boolean",
+      "title": "Bvlos",
+      "default": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "ceiling_m",
+     "windows",
+     "aircraft_id",
+     "pilot_id"
+    ],
+    "title": "AreaRequestIn"
+   },
    "BindingIn": {
     "properties": {
      "sysid": {
@@ -8635,6 +8989,83 @@
     ],
     "title": "BindingIn"
    },
+   "CheckIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "description": "Tên vùng, ví dụ: cánh đồng ấp ..., khu công nghiệp ..."
+     },
+     "geometry": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Geometry",
+      "description": "GeoJSON Polygon WGS84 (một vòng ngoài, không lỗ)"
+     },
+     "circle": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CircleIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "floor_m": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Floor M",
+      "description": "Sàn, mét so với mặt đất",
+      "default": 0.0
+     },
+     "ceiling_m": {
+      "type": "number",
+      "exclusiveMinimum": 0.0,
+      "title": "Ceiling M",
+      "description": "Trần, mét so với mặt đất"
+     },
+     "windows": {
+      "items": {
+       "$ref": "#/components/schemas/WindowIn"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Windows",
+      "description": "Một hoặc nhiều khung giờ bay"
+     },
+     "aircraft_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Aircraft Id",
+      "description": "Có thì kiểm cả phạm vi giấy phép bay của phương tiện"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "ceiling_m",
+     "windows"
+    ],
+    "title": "CheckIn"
+   },
    "CheckItem": {
     "properties": {
      "ok": {
@@ -8659,6 +9090,37 @@
      "ok"
     ],
     "title": "CheckItem"
+   },
+   "CircleIn": {
+    "properties": {
+     "center": {
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Center",
+      "description": "[kinh độ, vĩ độ] WGS84"
+     },
+     "radius_m": {
+      "type": "number",
+      "exclusiveMinimum": 0.0,
+      "title": "Radius M",
+      "description": "Bán kính, mét"
+     }
+    },
+    "type": "object",
+    "required": [
+     "center",
+     "radius_m"
+    ],
+    "title": "CircleIn"
    },
    "ClearanceIn": {
     "properties": {
@@ -9170,6 +9632,17 @@
        }
       ],
       "title": "File Ref"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PermitScope"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Chỉ với giấy phép bay, giấy phép thử nghiệm: phạm vi được phép"
      }
     },
     "type": "object",
@@ -9571,6 +10044,64 @@
      "kind"
     ],
     "title": "PeriodReportIn"
+   },
+   "PermitScope": {
+    "properties": {
+     "area": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Area",
+      "description": "GeoJSON Polygon WGS84: vùng được phép bay"
+     },
+     "floor_m": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Floor M",
+      "description": "Sàn, mét so với mặt đất"
+     },
+     "ceiling_m": {
+      "type": "number",
+      "exclusiveMinimum": 0.0,
+      "title": "Ceiling M",
+      "description": "Trần, mét so với mặt đất"
+     },
+     "hours": {
+      "anyOf": [
+       {
+        "prefixItems": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "string"
+         }
+        ],
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hours",
+      "description": "Giờ được bay trong ngày, giờ Việt Nam, ví dụ [\"06:00\", \"17:00\"]"
+     }
+    },
+    "type": "object",
+    "required": [
+     "area",
+     "ceiling_m"
+    ],
+    "title": "PermitScope",
+    "description": "Phạm vi ghi trên giấy phép bay: bay khu vực ngoài hành lang phải nằm trong phạm vi này."
    },
    "PilotIn": {
     "properties": {
@@ -10320,6 +10851,17 @@
        }
       ],
       "title": "Note"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PermitScope"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Cán bộ ghi hoặc sửa phạm vi theo bản giấy phép khi xác nhận"
      }
     },
     "type": "object",
@@ -10367,6 +10909,27 @@
      "ceiling_m"
     ],
     "title": "VerticalIn"
+   },
+   "WindowIn": {
+    "properties": {
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At",
+      "description": "RFC 3339, có múi giờ"
+     },
+     "ends_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Ends At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "starts_at",
+     "ends_at"
+    ],
+    "title": "WindowIn"
    },
    "b1__control__api__AckIn": {
     "properties": {

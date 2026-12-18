@@ -8,7 +8,16 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 SCHEMAS = ("identity", "audit", "registry", "scheduling", "operations", "notify", "gateway", "airspace", "telemetry", "surveillance",
-           "monitoring", "control", "incident", "records", "netrid", "uss", "rid")
+           "monitoring", "control", "incident", "records", "netrid", "uss", "rid", "area")
+
+# Cột thêm sau khi bảng đã có dữ liệu (create_all không thêm cột vào bảng sẵn có). Chạy lại vô hại.
+UPGRADE_SQL = """
+ALTER TABLE airspace.block ADD COLUMN IF NOT EXISTS kind varchar(10) NOT NULL DEFAULT 'corridor';
+ALTER TABLE airspace.block ADD COLUMN IF NOT EXISTS valid_from timestamptz;
+ALTER TABLE airspace.block ADD COLUMN IF NOT EXISTS valid_to timestamptz;
+ALTER TABLE scheduling.flight_request ADD COLUMN IF NOT EXISTS kind varchar(10) NOT NULL DEFAULT 'corridor';
+ALTER TABLE registry.document ADD COLUMN IF NOT EXISTS scope jsonb;
+"""
 
 
 class Base(DeclarativeBase):
@@ -56,12 +65,14 @@ def init_db(engine: Engine) -> None:
     from b1.netrid import models as _nr  # noqa: F401
     from b1.uss import models as _uss  # noqa: F401
     from b1.rid import models as _rid  # noqa: F401
+    from b1.area import models as _area  # noqa: F401
 
     with engine.begin() as c:
         for s in SCHEMAS:
             c.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{s}"'))
     Base.metadata.create_all(engine)
     with engine.begin() as c:
+        c.exec_driver_sql(UPGRADE_SQL)
         c.exec_driver_sql(AUDIT_GUARD_SQL)
         c.exec_driver_sql(_rec.GUARD_SQL)
 

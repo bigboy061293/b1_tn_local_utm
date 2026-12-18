@@ -30,6 +30,8 @@ class FlightRequest(Base):
     priority_group: Mapped[int] = mapped_column(Integer)  # 1–4 theo Phụ lục 05 của Đề án Hành lang
     rebook_right_until: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     bvlos: Mapped[bool] = mapped_column(Boolean, default=True)
+    # corridor: bay trong hành lang theo khối và khung; area: bay khu vực ngoài hành lang, vùng và giờ khách khai (b1.area)
+    kind: Mapped[str] = mapped_column(String(10), default="corridor", server_default="corridor")
     block_ids: Mapped[list] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(String(24))  # provisional | queued | scheduled | partial | not_scheduled | expired | cancelled
     created_by: Mapped[uuid.UUID | None] = mapped_column()  # None = hệ thống
@@ -44,7 +46,7 @@ class RequestItem(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("scheduling.flight_request.id"), index=True)
     day: Mapped[dt.date] = mapped_column(Date, index=True)
-    slot: Mapped[int] = mapped_column(Integer)
+    slot: Mapped[int] = mapped_column(Integer)  # -1: giờ tự khai (bay khu vực), không theo khung
     starts_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(20), default="requested")  # requested | scheduled | not_scheduled | cancelled
