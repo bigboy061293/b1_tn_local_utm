@@ -89,3 +89,6 @@ table.recs { width: 100%; font-size: 13px; border-collapse: collapse; } table.re
 .rgroup h3 { font-size: 16px; margin: 6px 0; } .rgroup h4 { font-size: 14px; margin: 8px 0 4px; }
 .rgroup table.cmds th { font-weight: 500; color: var(--muted); }
 .rgroup textarea { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.tabs button[aria-selected="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
+label.chk { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 14px; margin: 2px 0; }
