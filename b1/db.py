@@ -16,6 +16,7 @@ ALTER TABLE airspace.block ADD COLUMN IF NOT EXISTS kind varchar(10) NOT NULL DE
 ALTER TABLE airspace.block ADD COLUMN IF NOT EXISTS valid_from timestamptz;
 ALTER TABLE airspace.block ADD COLUMN IF NOT EXISTS valid_to timestamptz;
 ALTER TABLE scheduling.flight_request ADD COLUMN IF NOT EXISTS kind varchar(10) NOT NULL DEFAULT 'corridor';
+ALTER TABLE registry.document ADD COLUMN IF NOT EXISTS scope jsonb;
 """
 
 

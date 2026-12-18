@@ -33,6 +33,7 @@ from b1 import geo
 from b1.airspace.models import AREA_PREFIX, is_area_block
 from b1.area.models import OperatingArea
 from b1.audit.service import Actor, AuditService
+from b1.registry.service import Missing
 from b1.scheduling.calendar import TZ, Params
 from b1.scheduling.service import ItemIn, RequestError
 
@@ -109,6 +110,7 @@ def _hm(s: str) -> dt.time:
 class AreaService:
     def __init__(self, sm: sessionmaker[Session], settings, *, airspace, scheduling, audit: AuditService):
         self.sm, self.s, self.airspace, self.scheduling, self.audit = sm, settings, airspace, scheduling, audit
+        self.registry = scheduling.registry
         self.bounds = self._load_bounds(settings.corridor_dir)
 
     @staticmethod
@@ -304,6 +306,57 @@ class AreaService:
         out.ok = not out.problems
         return out
 
+    # ---------- đồng bộ với giấy phép bay ----------
+
+    def permit_check(self, aircraft_id: uuid.UUID, polygon: dict, floor_m: float, ceiling_m: float,
+                     windows: list[tuple[dt.datetime, dt.datetime]]) -> tuple[list[Missing], bool]:
+        """Vùng, trần, giờ bay phải nằm trong phạm vi ghi trên một giấy phép bay (hoặc giấy phép thử nghiệm) đã xác nhận,
+        còn hiệu lực trọn khung giờ. Trả (thiếu sót, có vượt phạm vi của giấy phép đã ghi phạm vi hay không)."""
+        ring = geo.outer_ring(polygon)
+        out: list[Missing] = []
+        exceeded = False
+        for st, en in windows:
+            label = f"{st.astimezone(TZ):%d/%m/%Y %H:%M}–{en.astimezone(TZ):%H:%M}"
+            scoped = [d for d in self.registry.permits(aircraft_id, st, en) if d["scope"]]
+            if not scoped:
+                out.append(Missing("PERMIT_SCOPE", f"{label}: chưa có giấy phép bay còn hiệu lực ghi phạm vi (vùng, trần); "
+                                                   "cán bộ ghi phạm vi khi xác nhận giấy phép"))
+                continue
+            why_best = None
+            for d in scoped:
+                why = self._outside_scope(d["scope"], ring, floor_m, ceiling_m, st, en)
+                if not why:
+                    why_best = None
+                    break
+                why_best = why_best or f"{label}: vượt phạm vi giấy phép {d['number']} ({'; '.join(why)})"
+            if why_best:
+                out.append(Missing("PERMIT_SCOPE", why_best))
+                exceeded = True
+        return out, exceeded
+
+    @staticmethod
+    def _outside_scope(sc: dict, ring: list, floor_m: float, ceiling_m: float, st: dt.datetime, en: dt.datetime) -> list[str]:
+        why = []
+        if not geo.ring_within(ring, geo.outer_ring(sc["area"])):
+            why.append("vùng ra ngoài vùng được phép")
+        if ceiling_m > sc["ceiling_m"]:
+            why.append(f"trần {ceiling_m:g} m > {sc['ceiling_m']:g} m")
+        if sc.get("floor_m") is not None and floor_m < sc["floor_m"]:
+            why.append(f"sàn {floor_m:g} m < {sc['floor_m']:g} m")
+        if sc.get("hours"):
+            a, b = (_hm(x) for x in sc["hours"])
+            ls, le = st.astimezone(TZ), en.astimezone(TZ)
+            if ls.time() < a or le.time() > b or ls.date() != le.date():
+                why.append(f"giờ bay ngoài {sc['hours'][0]}–{sc['hours'][1]}")
+        return why
+
+    def permit_missing(self, r, items) -> list[Missing]:
+        """Móc cho kiểm hồ sơ của dịch vụ xếp lịch (khi nộp, kiểm lại, kỳ xếp lịch, T − 3) với yêu cầu loại area."""
+        a = self.by_block(r.block_ids[0])
+        if a is None:
+            return []
+        return self.permit_check(r.aircraft_id, a.geometry, a.floor_m, a.ceiling_m, [(i.starts_at, i.ends_at) for i in items])[0]
+
     # ---------- nộp yêu cầu ----------
 
     def submit(self, actor: Actor, customer_id: uuid.UUID, *, aircraft_id: uuid.UUID, pilot_id: uuid.UUID, priority_group: int,
@@ -311,6 +364,13 @@ class AreaService:
         """Kiểm vùng và giờ, rồi nộp qua dịch vụ xếp lịch (kiểm hồ sơ, cấp số) với một khối KV-… riêng cho vùng."""
         now = now or dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
         chk = self.check(spec, now)
+        miss: list[Missing] = []
+        if chk.ok:
+            miss, exceeded = self.permit_check(aircraft_id, chk.polygon, spec.floor_m, spec.ceiling_m,
+                                               [(w.starts_at, w.ends_at) for w in spec.windows])
+            if exceeded:  # có giấy phép ghi phạm vi mà khai vượt: từ chối; chưa có phạm vi thì số tạm, chờ bổ sung
+                chk.problems += [m.detail for m in miss]
+                chk.ok = False
         if not chk.ok:
             self.audit.record(actor, "area.request.submit", "rejected", target_type="customer", target_id=customer_id,
                               detail={"problems": chk.problems, "declared": spec.declared()})
@@ -319,7 +379,7 @@ class AreaService:
         items = [ItemIn(w.starts_at.astimezone(TZ).date(), -1, w.starts_at, w.ends_at) for w in spec.windows]
         r, missing = self.scheduling.submit(actor, customer_id, aircraft_id=aircraft_id, pilot_id=pilot_id,
                                             priority_group=priority_group, bvlos=bvlos, block_ids=[block_id], items=items,
-                                            now=now, kind="area")
+                                            now=now, kind="area", extra_missing=miss)
         with self.sm() as s:
             a = OperatingArea(block_id=block_id, request_id=r.id, customer_id=customer_id, name=spec.name.strip()[:80],
                               geometry=chk.polygon, declared=spec.declared(), floor_m=spec.floor_m, floor_ref="AGL",
@@ -333,6 +393,40 @@ class AreaService:
                                  "windows": [[w.starts_at.isoformat(), w.ends_at.isoformat()] for w in spec.windows],
                                  "warnings": chk.warnings})
         return r, missing, chk
+
+    def amend(self, actor: Actor, request_id: uuid.UUID, spec: AreaSpec, now: dt.datetime | None = None):
+        """Khách điều chỉnh vùng, trần, giờ bay của yêu cầu chưa được xếp lịch; kiểm lại như khi nộp, kể cả phạm vi giấy phép."""
+        now = now or dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+        with self.sm() as s:
+            a = s.scalar(select(OperatingArea).where(OperatingArea.request_id == request_id))
+        if a is None:
+            raise RequestError("không có yêu cầu bay khu vực")
+        r = self.scheduling.request(request_id)
+        chk = self.check(spec, now)
+        if chk.ok:
+            miss, exceeded = self.permit_check(r.aircraft_id, chk.polygon, spec.floor_m, spec.ceiling_m,
+                                               [(w.starts_at, w.ends_at) for w in spec.windows])
+            if exceeded:
+                chk.problems += [m.detail for m in miss]
+                chk.ok = False
+        if not chk.ok:
+            self.audit.record(actor, "area.request.amend", "rejected", target_type="flight_request", target_id=request_id,
+                              detail={"problems": chk.problems, "declared": spec.declared()})
+            raise RequestError("; ".join(chk.problems))
+        before = self._out(a)
+        items = [ItemIn(w.starts_at.astimezone(TZ).date(), -1, w.starts_at, w.ends_at) for w in spec.windows]
+        r = self.scheduling.amend_area(actor, request_id, items)
+        with self.sm() as s:
+            a = s.get(OperatingArea, a.id, with_for_update=True)
+            a.name, a.geometry, a.declared = spec.name.strip()[:80], chk.polygon, spec.declared()
+            a.floor_m, a.ceiling_m, a.area_m2, a.span_m = spec.floor_m, spec.ceiling_m, chk.area_m2, chk.span_m
+            a.checks = {"warnings": chk.warnings, "touches": chk.touches, "checked_at": now.isoformat()}
+            s.commit()
+            after = self._out(a)
+        self.audit.record(actor, "area.request.amend", target_type="flight_request", target_id=request_id,
+                          before={k: before[k] for k in ("name", "geometry", "floor_m", "ceiling_m")},
+                          after={k: after[k] for k in ("name", "geometry", "floor_m", "ceiling_m")})
+        return r, chk
 
     # ---------- tra cứu ----------
 
@@ -457,6 +551,7 @@ class AreaService:
                 a = self.by_block(bid)
                 if a is None:
                     continue
-                out.append({"queue_no": f["queue_no"], "block_id": bid, "starts_at": f["starts_at"], "ends_at": f["ends_at"],
+                out.append({"queue_no": f["queue_no"], "block_id": bid, "name": a.name, "state": f["state"],
+                            "starts_at": f["starts_at"], "ends_at": f["ends_at"],
                             "geometry": a.geometry, "floor_m": a.floor_m, "ceiling_m": a.ceiling_m, "ref": a.floor_ref})
         return out

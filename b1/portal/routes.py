@@ -37,6 +37,12 @@ def ops_live() -> FileResponse:
     return FileResponse(STATIC / "live.html", headers={"Cache-Control": "no-store"})
 
 
+@router.get("/ops/area")
+def ops_area() -> FileResponse:
+    """Bay khu vực ngoài hành lang trên bản đồ vệ tinh: vùng đã xếp lịch, chuyến đang bay và toạ độ hiện tại."""
+    return FileResponse(STATIC / "area-ops.html", headers={"Cache-Control": "no-store"})
+
+
 @router.get("/ops/replay")
 def ops_replay() -> FileResponse:
     """Phát lại một chuyến từ gói hồ sơ niêm phong (F-10)."""
@@ -52,4 +58,5 @@ def ops_reports() -> FileResponse:
 @router.get("/portal/config.json")
 def portal_config(request: Request) -> dict:
     s = request.app.state.settings
-    return {"issuer": s.oidc_issuer, "client_id": s.portal_client_id, "api": ""}
+    return {"issuer": s.oidc_issuer, "client_id": s.portal_client_id, "api": "",
+            "map": {"satellite": s.map_satellite_url, "boundaries": s.map_boundaries_url, "attribution": s.map_attribution}}

@@ -284,3 +284,18 @@ def along_t(p: Pt, a: Pt, b: Pt) -> float:
     (ax, ay), (bx, by), (px, py) = _local([a, b, p], lat0)
     L2 = (bx - ax) ** 2 + (by - ay) ** 2
     return 0.0 if L2 == 0 else ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / L2
+
+
+def _proper_cross(a, b, c, d) -> bool:
+    o1, o2, o3, o4 = _orient(a, b, c), _orient(a, b, d), _orient(c, d, a), _orient(c, d, b)
+    return o1 * o2 < 0 and o3 * o4 < 0
+
+
+def ring_within(inner: Sequence[Sequence[float]], outer: Sequence[Sequence[float]], tol_m: float = 1.0) -> bool:
+    """Vùng `inner` nằm trọn trong `outer` (chạm cạnh trong `tol_m` mét vẫn tính là trong)."""
+    a, b = open_ring(inner), open_ring(outer)
+    for p in a:
+        if not in_ring(p, b) and nearest_on_ring(p, b)[0] > tol_m:
+            return False
+    ea, eb = list(zip(a, a[1:] + a[:1])), list(zip(b, b[1:] + b[:1]))
+    return not any(_proper_cross(p, q, r, s) for p, q in ea for r, s in eb)

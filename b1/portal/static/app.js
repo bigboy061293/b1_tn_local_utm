@@ -1,4 +1,5 @@
 import { init, login, logout, accessToken } from "./auth.js";
+import { areaPage } from "./area.js";
 
 // ---------- tiện ích ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -23,10 +24,13 @@ const STATUS = {
 };
 const REASON = { BLOCK_TAKEN: "Khối đã xếp cho yêu cầu ưu tiên hơn", CORRIDOR_FULL: "Hành lang đủ 2 chuyến", BLOCK_CLOSED: "Khối chưa mở",
   INELIGIBLE: "Hồ sơ chưa đủ", SLOT_PASSED: "Đã qua khung", FINAL_CHECK_FAILED: "Không qua xác nhận cuối T − 3",
-  CUSTOMER_CANCELLED: "Khách huỷ", HOLD_EXPIRED: "Hết hạn giữ chỗ" };
+  CUSTOMER_CANCELLED: "Khách huỷ", HOLD_EXPIRED: "Hết hạn giữ chỗ", AMENDED: "Đã điều chỉnh, thay bằng khung mới",
+  AIRSPACE_TAKEN: "Vùng trùng giờ với chuyến ưu tiên hơn", AREA_TAKEN: "Khối trùng giờ với vùng bay khu vực ưu tiên hơn",
+  AREA_FULL: "Đủ số chuyến khu vực đồng thời", MISSION_MODE: "Nhiệm vụ an ninh – quốc phòng", STATION_DOWN: "Mất trạm RIS" };
 const RULE = { OWNERSHIP: "Phương tiện, người điều khiển không hợp lệ", REGISTRATION: "Đăng ký phương tiện",
   TECHNICAL_STATUS: "Tình trạng kỹ thuật", PILOT_LICENCE: "Giấy phép người điều khiển", FLIGHT_MGMT_DEVICE: "Thiết bị quản lý hoạt động bay",
-  PERMIT: "Giấy phép thử nghiệm hoặc phép bay", CONFORMANCE: "CT-1…CT-8", INSURANCE: "Bảo hiểm" };
+  PERMIT: "Giấy phép thử nghiệm hoặc phép bay", CONFORMANCE: "CT-1…CT-8", INSURANCE: "Bảo hiểm",
+  PERMIT_SCOPE: "Phạm vi giấy phép bay (vùng, trần, giờ)" };
 const badge = (s) => { const [t, c] = STATUS[s] || [s, ""]; return `<span class="badge ${c}">${esc(t)}</span>`; };
 
 async function api(path, opts = {}) {
@@ -150,6 +154,10 @@ const pages = {
     main.querySelectorAll("tr.link").forEach((tr) => tr.addEventListener("click", () => { location.hash = `#/requests/${tr.dataset.id}`; }));
   },
 
+  async "/area"() {
+    await areaPage(main, { api, esc, toast, badge, fmtTime, lists });
+  },
+
   async "/requests/:id"(id) {
     const x = await api(`/v1/scheduling/requests/${id}`);
     const canCancel = !["cancelled", "expired"].includes(x.status);
@@ -159,6 +167,7 @@ const pages = {
         <div><label>Phương tiện</label><span class="mono">${esc(x.uas_id)}</span></div>
         <div><label>Nhóm ưu tiên · khối</label>${x.priority_group} · ${esc(x.block_ids.join(", "))}</div>
         <div><label>Vị trí trong hàng chờ</label>${x.queue_position ?? "—"}</div>
+        ${x.area ? `<div><label>Vùng bay khu vực</label>${esc(x.area.name)} · ${x.area.area_km2} km² · ${x.area.floor_m}–${x.area.ceiling_m} m so với mặt đất</div>` : ""}
         ${x.provisional ? `<div><label>Hạn bổ sung hồ sơ</label>${fmtTime(x.hold_until)}</div>` : ""}
       </div>
       <h2>Khung bay</h2>
@@ -260,6 +269,7 @@ async function route() {
   const h = location.hash.replace(/^#/, "") || "/";
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === `#${h}` || (h.startsWith("/requests/") && a.getAttribute("href") === "#/requests")));
   const m = h.match(/^\/requests\/([0-9a-f-]{36})$/);
+  main.style.maxWidth = "";
   try { await (m ? pages["/requests/:id"](m[1]) : (pages[h] || pages["/"])()); main.focus(); }
   catch (e) { main.innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
 }

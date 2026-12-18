@@ -19,6 +19,13 @@ class Settings(BaseSettings):
 
     # Cổng khách hàng (trình duyệt) đăng nhập theo OIDC Authorization Code + PKCE với client công khai này.
     portal_client_id: str = "b1-portal"
+    # Bản đồ vệ tinh (bay khu vực ngoài hành lang): lớp ảnh vệ tinh và lớp địa giới, địa danh phủ lên trên. Mặc định dùng dịch vụ
+    # ảnh công khai của Esri (cần ghi nguồn; dùng thật cần kiểm điều khoản hoặc thay bằng máy chủ ảnh của tỉnh). Để trống lớp
+    # địa giới thì chỉ hiện ảnh vệ tinh. Nguồn ảnh được thêm vào CSP img-src.
+    map_satellite_url: str = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+    map_boundaries_url: str = ("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/"
+                               "MapServer/tile/{z}/{y}/{x}")
+    map_attribution: str = "Ảnh vệ tinh, địa giới: Esri, Maxar, Earthstar Geographics và cộng đồng GIS"
 
     # Xác thực đa yếu tố: bên cấp danh tính ghi phương thức vào claim `amr` (RFC 8176).
     mfa_amr_values: list[str] = ["mfa", "otp", "hwk", "swk"]

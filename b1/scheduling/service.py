@@ -136,7 +136,10 @@ class SchedulingService:
     # --- kiểm hồ sơ -------------------------------------------------------------------------------------------------
     def _check(self, r: FlightRequest, items: list[RequestItem], stage: str = "request"):
         start, end = min(i.starts_at for i in items), max(i.ends_at for i in items)
-        return self.registry.eligibility(r.aircraft_id, r.pilot_id, start, end, r.bvlos, stage)
+        elig = self.registry.eligibility(r.aircraft_id, r.pilot_id, start, end, r.bvlos, stage)
+        if r.kind == "area" and self.area is not None:  # bay khu vực: vùng, trần, giờ phải khớp phạm vi giấy phép bay
+            elig.missing += self.area.permit_missing(r, items)
+        return elig
 
     def _log_block(self, s: Session, actor: Actor, r: FlightRequest, stage: str, missing, item: RequestItem | None = None,
                    run_id: uuid.UUID | None = None) -> None:
@@ -154,7 +157,7 @@ class SchedulingService:
     # --- nhận yêu cầu -----------------------------------------------------------------------------------------------
     def submit(self, actor: Actor, customer_id: uuid.UUID, *, aircraft_id: uuid.UUID, pilot_id: uuid.UUID, priority_group: int,
                bvlos: bool, block_ids: list[str], items: list[ItemIn], now: dt.datetime | None = None,
-               kind: str = "corridor") -> tuple[FlightRequest, list]:
+               kind: str = "corridor", extra_missing: list | None = None) -> tuple[FlightRequest, list]:
         """Nộp yêu cầu. `kind="area"` (bay khu vực, gọi từ b1.area sau khi đã kiểm vùng và giờ): mỗi khung là giờ tự khai
         (slot −1), khối là mã KV-… của vùng, không xét khung trong ngày và khối đang mở của hành lang."""
         now = now or _now()
@@ -200,6 +203,7 @@ class SchedulingService:
                 st, en = (i.starts_at, i.ends_at) if kind == "area" else slot_window(i.day, i.slot, p)
                 its.append(RequestItem(day=i.day, slot=i.slot, starts_at=st, ends_at=en))
             elig = self._check(r, its)
+            elig.missing += extra_missing or []  # bay khu vực: thiếu phạm vi trên giấy phép bay (b1.area kiểm trước khi gọi)
             if elig.eligible:
                 r.provisional, r.status, r.complete_at = False, "queued", now
                 r.queue_no = self._next_no(s, self._prefix(r), now)
@@ -248,6 +252,33 @@ class SchedulingService:
                 self._log_block(s, actor, r, "recheck", elig.missing)
                 s.commit()
             return r, elig.missing
+
+    def amend_area(self, actor: Actor, request_id: uuid.UUID, items: list[ItemIn]) -> FlightRequest:
+        """Bay khu vực: khách điều chỉnh giờ bay (vùng, trần do b1.area sửa) khi chưa có khung nào được xếp. Khung cũ huỷ với
+        lý do AMENDED; giữ thời điểm đến và số thứ tự; yêu cầu quay lại chờ kỳ xếp lịch."""
+        with self.sm() as s:
+            r = s.get(FlightRequest, request_id, with_for_update=True)
+            if r is None or r.kind != "area":
+                raise RequestError("không có yêu cầu bay khu vực")
+            old = list(s.scalars(select(RequestItem).where(RequestItem.request_id == r.id)).all())
+            if r.status not in ("provisional", "queued", "not_scheduled") or any(i.status == "scheduled" for i in old):
+                raise RequestError(f"chỉ điều chỉnh được khi chưa có khung nào được xếp (trạng thái {r.status}); "
+                                   "đã xếp thì huỷ rồi nộp yêu cầu mới")
+            before = {"status": r.status, "items": [[i.starts_at.isoformat(), i.ends_at.isoformat(), i.status] for i in old]}
+            for i in old:
+                if i.status in ("requested", "not_scheduled"):
+                    i.status, i.last_reason = "cancelled", "AMENDED"
+            for i in sorted(items, key=lambda x: x.starts_at):
+                s.add(RequestItem(request_id=r.id, day=i.day, slot=-1, starts_at=i.starts_at, ends_at=i.ends_at))
+            if r.status == "not_scheduled":
+                r.status = "queued"
+            s.commit()
+            s.refresh(r)
+        self.audit.record(actor, "scheduling.request.amend", target_type="flight_request", target_id=r.id, before=before,
+                          after={"status": r.status, "items": [[i.starts_at.isoformat(), i.ends_at.isoformat()] for i in items]})
+        self._tell(r, "amended", f"Đã nhận điều chỉnh {r.queue_no}", "Vùng, giờ hoặc độ cao bay đã cập nhật. Yêu cầu giữ nguyên "
+                   "số thứ tự và được xét lại ở kỳ xếp lịch 16:00.", dedup=f"amend:{r.id}:{_now().isoformat()}")
+        return r
 
     def _expire(self, s: Session, actor: Actor, r: FlightRequest) -> None:
         r.status = "expired"
@@ -497,6 +528,11 @@ class SchedulingService:
         return run
 
     # --- tra cứu ----------------------------------------------------------------------------------------------------
+
+    def request(self, request_id: uuid.UUID) -> FlightRequest | None:
+        with self.sm() as s:
+            return s.get(FlightRequest, request_id)
+
     def queue_position(self, r: FlightRequest) -> int | None:
         """Vị trí trong hàng chờ (công khai): số yêu cầu chính thức còn chờ đứng trước, theo thứ tự xét, cộng 1."""
         if r.status not in ("queued", "partial"):

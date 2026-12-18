@@ -25,6 +25,23 @@ def clean(app):
                           "area.operating_area, control.mission"))
 
 
+WIDE = {"type": "Polygon", "coordinates": [[[106.0, 10.9], [106.8, 10.9], [106.8, 11.8], [106.0, 11.8], [106.0, 10.9]]]}
+
+
+@pytest.fixture
+def onboard(onboard, client):
+    """Như hồ sơ đầy đủ chung, cộng phạm vi ghi trên giấy phép thử nghiệm (bay khu vực phải nằm trong phạm vi giấy phép)."""
+    def _make(*a, scope: dict | None = None, **kw):
+        o = onboard(*a, **kw)
+        sc = {"area": WIDE, "ceiling_m": 150} if scope is None else scope
+        if sc and "test_permit" in o["docs"]:
+            r = client.post(f"/v1/registry/documents/{o['docs']['test_permit']}/verify", headers=o["staff"],
+                            json={"decision": "verified", "scope": sc})
+            assert r.status_code == 200, r.text
+        return o
+    return _make
+
+
 def square(center=EAST, half_m=500.0) -> dict:
     kx, ky = geo.scale(center[1])
     dx, dy = half_m / kx, half_m / ky
@@ -289,3 +306,97 @@ def test_occupancy_is_public_without_customer(client, app, onboard):
     assert [i["block_id"] for i in items] == [kv] and "customer_id" not in items[0]
     chk = client.post("/v1/area/check", json=body(windows=[window(10)]), headers=other["customer"]).json()
     assert [b["block_id"] for b in chk["busy"]] == [kv]
+
+
+# ---------- đồng bộ với giấy phép bay, điều chỉnh ----------
+
+def _set_scope(client, o, scope):
+    r = client.post(f"/v1/registry/documents/{o['docs']['test_permit']}/verify", headers=o["staff"],
+                    json={"decision": "verified", "scope": scope})
+    assert r.status_code == 200, r.text
+
+
+def test_permit_without_scope_gives_provisional_until_scope_recorded(client, onboard):
+    o = onboard(scope={})
+    j = submit(client, o).json()
+    assert j["status"] == "provisional" and [m["rule"] for m in j["missing"]] == ["PERMIT_SCOPE"]
+    _set_scope(client, o, {"area": WIDE, "ceiling_m": 150})
+    r = client.post(f"/v1/scheduling/requests/{j['id']}/recheck", headers=o["customer"]).json()
+    assert r["status"] == "queued" and r["queue_no"].startswith("KV-")
+
+
+@pytest.mark.parametrize("scope,msg", [
+    ({"area": square((106.70, 11.50), 500), "ceiling_m": 150}, "vùng ra ngoài vùng được phép"),
+    ({"area": WIDE, "ceiling_m": 100}, "trần 120 m > 100 m"),
+    ({"area": WIDE, "ceiling_m": 150, "hours": ["09:00", "17:00"]}, "giờ bay ngoài 09:00–17:00"),
+])
+def test_request_beyond_permit_scope_rejected(client, onboard, scope, msg):
+    o = onboard(scope=scope)
+    r = submit(client, o)
+    assert r.status_code == 422 and "vượt phạm vi giấy phép" in r.json()["detail"] and msg in r.json()["detail"], r.text
+
+
+def test_scope_only_on_permits(client, onboard):
+    o = onboard()
+    r = client.post(f"/v1/registry/documents/{o['docs']['insurance']}/verify", headers=o["staff"],
+                    json={"decision": "verified", "scope": {"area": WIDE, "ceiling_m": 150}})
+    assert r.status_code == 422
+    bad = client.post(f"/v1/registry/documents/{o['docs']['test_permit']}/verify", headers=o["staff"],
+                      json={"decision": "verified", "scope": {"area": WIDE, "ceiling_m": 100, "floor_m": 120}})
+    assert bad.status_code == 422
+
+
+def test_run_blocks_when_permit_scope_shrinks(client, onboard):
+    o = onboard()
+    j = submit(client, o).json()
+    assert j["status"] == "queued"
+    _set_scope(client, o, {"area": WIDE, "ceiling_m": 80})                    # cán bộ sửa theo giấy phép mới
+    res = run(client, o)
+    assert any(d["decision"] == "blocked" and "PERMIT_SCOPE" in d["reason"] for d in res["decisions"]), res
+    assert get(client, o, j["id"])["items"][0]["status"] == "requested"
+
+
+def test_amend_area_time_and_ceiling_before_scheduling(client, app, onboard):
+    o = onboard()
+    j = submit(client, o).json()
+    new = body(geometry=square(EAST, 300), floor=10, ceiling=100, windows=[window(15, "14:00", "16:00")], name="Vùng mới")
+    r = client.put(f"/v1/area/requests/{j['id']}", json=new, headers=o["customer"])
+    assert r.status_code == 200, r.text
+    k = r.json()
+    assert k["queue_no"] == j["queue_no"] and k["queue_at"] == j["queue_at"]  # giữ số và thời điểm đến
+    assert k["area"]["ceiling_m"] == 100 and k["area"]["name"] == "Vùng mới" and k["area"]["area_km2"] == pytest.approx(0.36, rel=1e-2)
+    assert sorted((i["status"], i["last_reason"]) for i in k["items"]) == [("cancelled", "AMENDED"), ("requested", None)]
+    run(client, o)
+    k = get(client, o, j["id"])
+    item = next(i for i in k["items"] if i["status"] == "scheduled")
+    assert dt.datetime.fromisoformat(item["starts_at"]).astimezone(TZ).strftime("%H:%M") == "14:00"
+    assert app.state.airspace.area_block(k["block_ids"][0])["ceiling_m"] == 100
+    # đã xếp: không điều chỉnh được nữa
+    assert client.put(f"/v1/area/requests/{j['id']}", json=new, headers=o["customer"]).status_code == 409
+    other = onboard()
+    assert client.put(f"/v1/area/requests/{j['id']}", json=new, headers=other["customer"]).status_code in (403, 404)
+
+
+def test_amend_beyond_permit_rejected(client, onboard):
+    o = onboard(scope={"area": WIDE, "ceiling_m": 120})
+    j = submit(client, o).json()
+    r = client.put(f"/v1/area/requests/{j['id']}", json=body(ceiling=140), headers=o["customer"])
+    assert r.status_code == 422 and "vượt phạm vi giấy phép" in r.json()["detail"]
+
+
+def test_check_with_aircraft_reports_permit_scope(client, onboard):
+    o = onboard(scope={"area": WIDE, "ceiling_m": 100})
+    j = client.post("/v1/area/check", json={**body(), "aircraft_id": o["aircraft_id"]}, headers=o["customer"]).json()
+    assert not j["ok"] and any("vượt phạm vi giấy phép" in x for x in j["problems"])
+    other = onboard()
+    r = client.post("/v1/area/check", json={**body(), "aircraft_id": o["aircraft_id"]}, headers=other["customer"])
+    assert r.status_code in (403, 404)
+
+
+def test_satellite_map_config_and_csp(client):
+    cfg = client.get("/portal/config.json").json()["map"]
+    assert cfg["satellite"].startswith("https://") and "{z}" in cfg["satellite"] and cfg["attribution"]
+    csp = client.get("/portal/").headers["content-security-policy"]
+    assert "img-src 'self' data: blob: https://server.arcgisonline.com;" in csp and "script-src 'self';" in csp
+    assert client.get("/ops/area").status_code == 200
+    assert client.get("/portal/static/vendor/leaflet/leaflet-src.esm.js").status_code == 200

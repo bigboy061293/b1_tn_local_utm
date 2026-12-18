@@ -2239,13 +2239,13 @@
      "Bay khu vực ngoài hành lang"
     ],
     "summary": "Check",
-    "description": "Kiểm trước vùng và giờ (không ghi gì): lỗi chặn, cảnh báo, ràng buộc chạm vùng, chuyến đã xếp trùng giờ không tách biệt.",
+    "description": "Kiểm trước vùng và giờ (không ghi gì): lỗi chặn, cảnh báo, ràng buộc chạm vùng, phạm vi giấy phép bay (khi có\naircraft_id), chuyến đã xếp trùng giờ không tách biệt.",
     "operationId": "check_v1_area_check_post",
     "requestBody": {
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/AreaIn"
+        "$ref": "#/components/schemas/CheckIn"
        }
       }
      },
@@ -2304,6 +2304,62 @@
          "additionalProperties": true,
          "type": "object",
          "title": "Response Submit V1 Area Requests Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/area/requests/{request_id}": {
+   "put": {
+    "tags": [
+     "Bay khu vực ngoài hành lang"
+    ],
+    "summary": "Amend",
+    "description": "Điều chỉnh vùng, trần, giờ bay khi chưa có khung nào được xếp; kiểm lại như khi nộp (kể cả phạm vi giấy phép bay).",
+    "operationId": "amend_v1_area_requests__request_id__put",
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Request Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AreaIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Amend V1 Area Requests  Request Id  Put"
         }
        }
       }
@@ -8933,6 +8989,83 @@
     ],
     "title": "BindingIn"
    },
+   "CheckIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "description": "Tên vùng, ví dụ: cánh đồng ấp ..., khu công nghiệp ..."
+     },
+     "geometry": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Geometry",
+      "description": "GeoJSON Polygon WGS84 (một vòng ngoài, không lỗ)"
+     },
+     "circle": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CircleIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "floor_m": {
+      "type": "number",
+      "minimum": 0.0,
+      "title": "Floor M",
+      "description": "Sàn, mét so với mặt đất",
+      "default": 0.0
+     },
+     "ceiling_m": {
+      "type": "number",
+      "exclusiveMinimum": 0.0,
+      "title": "Ceiling M",
+      "description": "Trần, mét so với mặt đất"
+     },
+     "windows": {
+      "items": {
+       "$ref": "#/components/schemas/WindowIn"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Windows",
+      "description": "Một hoặc nhiều khung giờ bay"
+     },
+     "aircraft_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Aircraft Id",
+      "description": "Có thì kiểm cả phạm vi giấy phép bay của phương tiện"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "ceiling_m",
+     "windows"
+    ],
+    "title": "CheckIn"
+   },
    "CheckItem": {
     "properties": {
      "ok": {
@@ -9499,6 +9632,17 @@
        }
       ],
       "title": "File Ref"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PermitScope"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Chỉ với giấy phép bay, giấy phép thử nghiệm: phạm vi được phép"
      }
     },
     "type": "object",
@@ -9900,6 +10044,64 @@
      "kind"
     ],
     "title": "PeriodReportIn"
+   },
+   "PermitScope": {
+    "properties": {
+     "area": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Area",
+      "description": "GeoJSON Polygon WGS84: vùng được phép bay"
+     },
+     "floor_m": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Floor M",
+      "description": "Sàn, mét so với mặt đất"
+     },
+     "ceiling_m": {
+      "type": "number",
+      "exclusiveMinimum": 0.0,
+      "title": "Ceiling M",
+      "description": "Trần, mét so với mặt đất"
+     },
+     "hours": {
+      "anyOf": [
+       {
+        "prefixItems": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "string"
+         }
+        ],
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hours",
+      "description": "Giờ được bay trong ngày, giờ Việt Nam, ví dụ [\"06:00\", \"17:00\"]"
+     }
+    },
+    "type": "object",
+    "required": [
+     "area",
+     "ceiling_m"
+    ],
+    "title": "PermitScope",
+    "description": "Phạm vi ghi trên giấy phép bay: bay khu vực ngoài hành lang phải nằm trong phạm vi này."
    },
    "PilotIn": {
     "properties": {
@@ -10649,6 +10851,17 @@
        }
       ],
       "title": "Note"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PermitScope"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Cán bộ ghi hoặc sửa phạm vi theo bản giấy phép khi xác nhận"
      }
     },
     "type": "object",

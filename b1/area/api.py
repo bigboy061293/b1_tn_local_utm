@@ -13,11 +13,12 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 from b1.area.service import AreaSpec, Window
-from b1.auth import Principal, current_principal, require
+from b1.auth import Principal, current_principal, has, require
 from b1.db import get_session
 from b1.identity.roles import Perm
-from b1.registry.api import my_customer
-from b1.scheduling.api import _out
+from b1.registry.api import check_own, my_customer
+from b1.registry.models import Aircraft
+from b1.scheduling.api import _load, _out
 from b1.scheduling.models import FlightRequest
 from b1.scheduling.service import RequestError
 
@@ -56,6 +57,10 @@ class AreaIn(BaseModel):
                         radius_m=self.circle.radius_m if self.circle else None)
 
 
+class CheckIn(AreaIn):
+    aircraft_id: uuid.UUID | None = Field(default=None, description="Có thì kiểm cả phạm vi giấy phép bay của phương tiện")
+
+
 class AreaRequestIn(AreaIn):
     aircraft_id: uuid.UUID
     pilot_id: uuid.UUID
@@ -68,10 +73,22 @@ def _svc(request: Request):
 
 
 @router.post("/check")
-def check(body: AreaIn, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN, Perm.SCHEDULE_MANAGE))) -> dict:
-    """Kiểm trước vùng và giờ (không ghi gì): lỗi chặn, cảnh báo, ràng buộc chạm vùng, chuyến đã xếp trùng giờ không tách biệt."""
+def check(body: CheckIn, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN, Perm.SCHEDULE_MANAGE)),
+          s: Session = Depends(get_session)) -> dict:
+    """Kiểm trước vùng và giờ (không ghi gì): lỗi chặn, cảnh báo, ràng buộc chạm vùng, phạm vi giấy phép bay (khi có
+    aircraft_id), chuyến đã xếp trùng giờ không tách biệt."""
     svc = _svc(request)
     chk = svc.check(body.spec())
+    if chk.ok and body.aircraft_id is not None:
+        ac = s.get(Aircraft, body.aircraft_id)
+        if ac is None:
+            raise HTTPException(404, "không có phương tiện")
+        if not has(p, Perm.SCHEDULE_MANAGE):
+            check_own(request, p, ac.customer_id)
+        miss, exceeded = svc.permit_check(ac.id, chk.polygon, body.floor_m, body.ceiling_m,
+                                          [(w.starts_at, w.ends_at) for w in body.windows])
+        (chk.problems if exceeded else chk.warnings).extend(m.detail for m in miss)
+        chk.ok = not chk.problems
     out = chk.as_dict()
     if chk.polygon:
         out["busy"] = svc.busy(chk.polygon, body.floor_m, body.ceiling_m, [(w.starts_at, w.ends_at) for w in body.windows])
@@ -91,6 +108,21 @@ def submit(body: AreaRequestIn, request: Request, p: Principal = Depends(require
     except RequestError as e:
         raise HTTPException(422, str(e))
     out = _out(request, s, s.get(FlightRequest, r.id), missing)
+    out["warnings"] = chk.warnings
+    return out
+
+
+@router.put("/requests/{request_id}")
+def amend(request_id: uuid.UUID, body: AreaIn, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN)),
+          s: Session = Depends(get_session)) -> dict:
+    """Điều chỉnh vùng, trần, giờ bay khi chưa có khung nào được xếp; kiểm lại như khi nộp (kể cả phạm vi giấy phép bay)."""
+    _load(request, p, s, request_id, write=True)
+    try:
+        r, chk = _svc(request).amend(p.actor(), request_id, body.spec())
+    except RequestError as e:
+        raise HTTPException(422 if "chỉ điều chỉnh" not in str(e) else 409, str(e))
+    s.expire_all()
+    out = _out(request, s, s.get(FlightRequest, request_id))
     out["warnings"] = chk.warnings
     return out
 

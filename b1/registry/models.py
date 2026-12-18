@@ -78,6 +78,10 @@ class Document(_Stamp, Base):
     verified_via: Mapped[str | None] = mapped_column(String(20))  # manual | I-02
     verified_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     note: Mapped[str | None] = mapped_column(String(500))
+    # Phạm vi ghi trên giấy phép bay / giấy phép thử nghiệm, để đồng bộ với bay khu vực ngoài hành lang (b1.area):
+    # {"area": GeoJSON Polygon, "floor_m": số, "ceiling_m": số (m so với mặt đất), "hours": ["HH:MM", "HH:MM"]}; khoá nào thiếu
+    # là giấy phép không giới hạn khoá đó, riêng "area" và "ceiling_m" bắt buộc để bay khu vực.
+    scope: Mapped[dict | None] = mapped_column(JSONB)
 
 
 CT_TESTS = tuple(f"CT-{i}" for i in range(1, 9))

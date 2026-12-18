@@ -70,3 +70,10 @@ tr.link { cursor: pointer; } tr.link:hover td { background: var(--bg); }
   .disclaimers ul { columns: 1; }
   .who span { display: none; }
 }
+
+/* Bay khu vực: bản đồ vệ tinh */
+.area-layout { display: grid; grid-template-columns: minmax(420px, 3fr) minmax(320px, 2fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .area-layout { grid-template-columns: 1fr; } }
+.satmap { height: 560px; border-radius: var(--radius); border: 1px solid var(--line); cursor: crosshair; }
+.satmap-coords { background: rgba(20, 26, 34, .82); color: #fff; padding: 6px 10px; border-radius: 6px; font: 12px/1.5 ui-monospace, monospace; max-width: 460px; }
+.satmap-coords button { margin-top: 4px; font-size: 12px; padding: 3px 8px; }
