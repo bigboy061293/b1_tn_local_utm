@@ -52,7 +52,8 @@ def list_blocks(request: Request, p: Principal = Depends(require(Perm.AIRSPACE_R
     a = svc(request)
     return {"items": [{"id": b.id, "name": b.name, "km_start": b.km_start, "km_end": b.km_end, "geometry": b.geometry,
                        "floor_m": b.floor_m, "floor_ref": b.floor_ref, "ceiling_m": b.ceiling_m, "ceiling_ref": b.ceiling_ref,
-                       "envelope": a.envelope(s, b), "data_status": b.data_status, "source": b.source} for b in a.blocks(s)]}
+                       "envelope": a.envelope(s, b), "data_status": b.data_status, "source": b.source, "kind": b.kind,
+                       "valid_from": b.valid_from, "valid_to": b.valid_to} for b in a.blocks(s)]}
 
 
 class VerticalIn(BaseModel):

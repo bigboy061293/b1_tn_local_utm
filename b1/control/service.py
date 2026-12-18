@@ -79,6 +79,7 @@ class ControlService:
         self.lock = threading.RLock()
         self._mission_lock = threading.RLock()  # kích hoạt nhiệm vụ và vòng định kỳ không cùng ra lệnh dừng hai lần
         self.listeners: list[Callable[[str, dict], None]] = []  # ("stop_order" | "mission" | "geofence", dữ liệu) → báo cáo sự cố
+        self.area_touching = None  # b1.area: vùng bay khu vực chạm các khối hành lang (nhiệm vụ an ninh – quốc phòng)
         self._blocks: dict[str, dict] | None = None
         self._geofence_cmd: dict[uuid.UUID, float] = {}
 
@@ -91,7 +92,8 @@ class ControlService:
 
     def blocks(self) -> dict[str, dict]:
         if self._blocks is None:
-            self._blocks = {b["id"]: b for b in self.airspace.state()}
+            # chỉ khối hành lang: vùng bay khu vực dừng theo chuyến (cấp 1) hoặc theo khối hành lang chạm vùng
+            self._blocks = {b["id"]: b for b in self.airspace.state() if b.get("kind", "corridor") == "corridor"}
         return self._blocks
 
     # ---------- thang dừng ----------
@@ -263,7 +265,9 @@ class ControlService:
             s.add(m)
             s.commit()
         # 1. Huỷ mọi chuyến đã xếp, đã cho phép, bị rút cho phép trong vùng và khung giờ.
-        hit = self.ops.affected(blocks, starts_at, ends_at, ("scheduled", "cleared", "suspended"))
+        # kể cả chuyến bay khu vực có vùng chạm các khối này (b1.area)
+        extra = self.area_touching(blocks) if self.area_touching else []
+        hit = self.ops.affected(blocks + extra, starts_at, ends_at, ("scheduled", "cleared", "suspended"))
         cancelled = []
         for f in hit:
             st = self.ops.cancel_flight(f["id"], from_states=("scheduled", "cleared", "suspended"))

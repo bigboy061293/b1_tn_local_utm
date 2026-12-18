@@ -65,7 +65,8 @@ class DegradationService:
 
     def blocks_km(self) -> dict[str, tuple[float, float]]:
         if self._blocks is None:
-            self._blocks = {b["id"]: (b["km_start"], b["km_end"]) for b in self.airspace.state()}
+            # vùng bay khu vực không dựa vào trạm RIS (Network Remote ID, telemetry di động): không khoá theo trạm
+            self._blocks = {b["id"]: (b["km_start"], b["km_end"]) for b in self.airspace.state() if b.get("kind", "corridor") == "corridor"}
         return self._blocks
 
     def segment(self, station_id: str) -> list[str]:

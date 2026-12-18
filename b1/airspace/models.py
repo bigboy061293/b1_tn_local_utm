@@ -11,6 +11,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 from b1.db import Base
 
 S = {"schema": "airspace"}
+AREA_PREFIX = "KV-"  # mã khối của vùng bay khu vực ngoài hành lang (module b1.area), ví dụ KV-1a2b3c4d
+
+
+def is_area_block(block_id: str | None) -> bool:
+    return bool(block_id) and block_id.startswith(AREA_PREFIX)
 
 
 class Block(Base):
@@ -29,6 +34,11 @@ class Block(Base):
     ceiling_ref: Mapped[str] = mapped_column(String(8), default="AGL")
     source: Mapped[str | None] = mapped_column(String(200))
     data_status: Mapped[str] = mapped_column(String(20), default="draft")  # draft | approved
+    # corridor: khối hành lang nạp từ GeoJSON; area: vùng bay khu vực do khách khai khi đặt lịch (b1.area), chỉ dùng trong
+    # khung giờ đã khai [valid_from, valid_to).
+    kind: Mapped[str] = mapped_column(String(10), default="corridor", server_default="corridor")
+    valid_from: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    valid_to: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 

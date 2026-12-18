@@ -156,7 +156,8 @@ class UssService:
                 raise ValueError(f"không có khối {bid}")
             g = b["geometry"]
             ring = g["coordinates"][0] if g["type"] == "Polygon" else g["coordinates"][0][0]
-            pts = geo.inset_ring(ring, self.s.uss_inset_m)
+            # Khối hành lang liền nhau chung cạnh nên co vào trong; vùng bay khu vực đứng riêng, có thể lõm: giữ nguyên ranh khai.
+            pts = geo.open_ring(ring) if b.get("kind") == "area" else geo.inset_ring(ring, self.s.uss_inset_m)
             out.append({"volume": {"outline_polygon": {"vertices": [{"lat": round(la, 7), "lng": round(lo, 7)} for lo, la in pts]},
                                    "altitude_lower": {"value": round(self.to_w84(b["floor_m"], b["floor_ref"]), 1), "reference": "W84",
                                                       "units": "M"},

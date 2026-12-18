@@ -44,3 +44,5 @@ trong nhật ký truy vết. Chạy lại trên bản sao số ở bước 2e.
    quốc phòng (F-08, bước 5) huỷ hoặc dời hàng loạt.
 6. **Chuyến trong tầm nhìn:** Đặc tả chỉ giới hạn 1 chuyến ngoài tầm nhìn mỗi khối; bản này áp 1 chuyến mỗi khối cho mọi
    chuyến cho an toàn, nới bằng thông số khi có quy tắc.
+
+Bay khu vực ngoài hành lang (phạm vi và giờ tự khai, cùng kỳ xếp lịch): xem [area-operations.md](area-operations.md).

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from b1.airspace.models import is_area_block
 from b1.audit.service import Actor, AuditService
 from b1.notify.service import NotifyService
 from b1.operations.service import OperationsService
@@ -39,7 +40,16 @@ class RequestError(ValueError):
 @dataclass
 class ItemIn:
     day: dt.date
-    slot: int
+    slot: int  # -1: bay khu vực, giờ tự khai ở starts_at, ends_at
+    starts_at: dt.datetime | None = None
+    ends_at: dt.datetime | None = None
+
+
+def item_label(i) -> str:
+    """"khung 2" (hành lang) hoặc "08:00–10:30" (bay khu vực, giờ tự khai)."""
+    if i.slot < 0:
+        return f"{i.starts_at.astimezone(TZ):%H:%M}–{i.ends_at.astimezone(TZ):%H:%M}"
+    return f"khung {i.slot + 1}"
 
 
 def _now() -> dt.datetime:
@@ -59,6 +69,7 @@ class SchedulingService:
         self.mission_conflict = None
         self.segment_lock = None  # Mục 8.4 L2: trả lý do khi khối của yêu cầu đang khoá do mất trạm RIS
         self.weather = None  # dự báo thời tiết: "không bay" chỉ cảnh báo, không chặn xếp lịch (Vu chốt 2026-12-03)
+        self.area = None  # b1.area: tách biệt 4 chiều với vùng bay khu vực, tạo khối loại area khi xếp lịch
 
     def _tell(self, r: FlightRequest, kind: str, title: str, body: str, dedup: str | None = None) -> None:
         if self.notify:
@@ -75,7 +86,7 @@ class SchedulingService:
         if a.get("decision") != "no_go":
             return None
         why = "; ".join(str(x) for x in a.get("deciding", [])[:3])
-        self._tell(r, "weather_warning", f"Cảnh báo thời tiết khung {i.day} khung {i.slot + 1} ({r.queue_no})",
+        self._tell(r, "weather_warning", f"Cảnh báo thời tiết {i.day} {item_label(i)} ({r.queue_no})",
                    f"Dự báo cho khung giờ đã xếp vượt giới hạn bay ({why}). Lịch vẫn giữ; trước giờ bay B1 kiểm lại thời tiết "
                    "và chỉ cho phép cất cánh khi đạt.", dedup=f"wx:{i.id}")
         return {"decision": a["decision"], "deciding": a.get("deciding", [])[:3]}
@@ -117,6 +128,11 @@ class SchedulingService:
         row.last += 1
         return f"{key}-{row.last:04d}"
 
+    @staticmethod
+    def _prefix(r: FlightRequest) -> str:
+        """Số chính thức: HL-… bay hành lang, KV-… bay khu vực ngoài hành lang."""
+        return "KV" if r.kind == "area" else "HL"
+
     # --- kiểm hồ sơ -------------------------------------------------------------------------------------------------
     def _check(self, r: FlightRequest, items: list[RequestItem], stage: str = "request"):
         start, end = min(i.starts_at for i in items), max(i.ends_at for i in items)
@@ -137,7 +153,10 @@ class SchedulingService:
 
     # --- nhận yêu cầu -----------------------------------------------------------------------------------------------
     def submit(self, actor: Actor, customer_id: uuid.UUID, *, aircraft_id: uuid.UUID, pilot_id: uuid.UUID, priority_group: int,
-               bvlos: bool, block_ids: list[str], items: list[ItemIn], now: dt.datetime | None = None) -> tuple[FlightRequest, list]:
+               bvlos: bool, block_ids: list[str], items: list[ItemIn], now: dt.datetime | None = None,
+               kind: str = "corridor") -> tuple[FlightRequest, list]:
+        """Nộp yêu cầu. `kind="area"` (bay khu vực, gọi từ b1.area sau khi đã kiểm vùng và giờ): mỗi khung là giờ tự khai
+        (slot −1), khối là mã KV-… của vùng, không xét khung trong ngày và khối đang mở của hành lang."""
         now = now or _now()
         p = self.params()
         today = now.astimezone(TZ).date()
@@ -149,12 +168,18 @@ class SchedulingService:
             problems.append(f"một yêu cầu tối đa {p.max_request_days} ngày liên tục")
         if any(i.day <= today or (i.day - today).days > p.booking_window_days for i in items):
             problems.append(f"khung bay phải từ ngày mai đến {p.booking_window_days} ngày tới")
-        if any(not 0 <= i.slot < len(p.slot_starts) for i in items):
-            problems.append(f"khung trong ngày từ 0 đến {len(p.slot_starts) - 1}")
-        if len({(i.day, i.slot) for i in items}) != len(items):
-            problems.append("khung bay bị lặp")
-        if not block_ids or any(b not in p.open_blocks for b in block_ids):
-            problems.append(f"khối đang mở: {', '.join(p.open_blocks)}")
+        if kind == "area":
+            if any(i.slot != -1 or i.starts_at is None or i.ends_at is None for i in items):
+                problems.append("bay khu vực: mỗi khung là giờ tự khai")
+            if len(block_ids) != 1 or not is_area_block(block_ids[0]):
+                problems.append("bay khu vực: đúng một vùng bay")
+        else:
+            if any(not 0 <= i.slot < len(p.slot_starts) for i in items):
+                problems.append(f"khung trong ngày từ 0 đến {len(p.slot_starts) - 1}")
+            if len({(i.day, i.slot) for i in items}) != len(items):
+                problems.append("khung bay bị lặp")
+            if not block_ids or any(b not in p.open_blocks for b in block_ids):
+                problems.append(f"khối đang mở: {', '.join(p.open_blocks)}")
         if not 1 <= priority_group <= 4:
             problems.append("nhóm ưu tiên từ 1 đến 4")
         with self.sm() as s:
@@ -169,15 +194,15 @@ class SchedulingService:
         with self.sm() as s:
             r = FlightRequest(queue_at=now, customer_id=cu.id, customer_tier=cu.tier, aircraft_id=ac.id, uas_id=ac.uas_id,
                               pilot_id=pilot_id, priority_group=priority_group, bvlos=bvlos, block_ids=sorted(block_ids),
-                              created_by=actor.id, provisional=True, status="provisional", queue_no="")
+                              created_by=actor.id, provisional=True, status="provisional", queue_no="", kind=kind)
             its = []
-            for i in sorted(items, key=lambda x: (x.day, x.slot)):
-                st, en = slot_window(i.day, i.slot, p)
+            for i in sorted(items, key=lambda x: (x.day, x.slot, x.starts_at or now)):
+                st, en = (i.starts_at, i.ends_at) if kind == "area" else slot_window(i.day, i.slot, p)
                 its.append(RequestItem(day=i.day, slot=i.slot, starts_at=st, ends_at=en))
             elig = self._check(r, its)
             if elig.eligible:
                 r.provisional, r.status, r.complete_at = False, "queued", now
-                r.queue_no = self._next_no(s, "HL", now)
+                r.queue_no = self._next_no(s, self._prefix(r), now)
             else:
                 r.hold_until = add_workdays(now, p.provisional_hold_workdays, p).astimezone(dt.timezone.utc)
                 r.queue_no = self._next_no(s, "TAM", now)
@@ -213,7 +238,7 @@ class SchedulingService:
             if elig.eligible:
                 before = {"queue_no": r.queue_no, "status": r.status}
                 r.provisional, r.status, r.complete_at = False, "queued", now
-                r.queue_no = self._next_no(s, "HL", r.queue_at)
+                r.queue_no = self._next_no(s, self._prefix(r), r.queue_at)
                 s.commit()
                 self.audit.record(actor, "scheduling.request.complete", target_type="flight_request", target_id=r.id,
                                   before=before, after={"queue_no": r.queue_no, "status": r.status})
@@ -259,7 +284,7 @@ class SchedulingService:
                 if not r.rebook_right_until or r.rebook_right_until < rebook_until:
                     r.rebook_right_until = rebook_until
                 done.append(r.queue_no)
-                self._tell(r, "mission_cancelled", f"Lịch {i.day:%d/%m/%Y} khung {i.slot + 1} ({r.queue_no}) bị huỷ vì nhiệm vụ",
+                self._tell(r, "mission_cancelled", f"Lịch {i.day:%d/%m/%Y} {item_label(i)} ({r.queue_no}) bị huỷ vì nhiệm vụ",
                            f"Hành lang phục vụ nhiệm vụ an ninh – quốc phòng {mission_ref}. Yêu cầu của quý khách được quyền đặt lại "
                            f"(xếp trước khi trùng khung) đến {rebook_until.astimezone(TZ):%H:%M %d/%m/%Y}.", dedup=f"mission:{i.id}")
             s.commit()
@@ -287,7 +312,7 @@ class SchedulingService:
                 elig = self._check(r, its)
                 if elig.eligible:
                     r.provisional, r.status, r.complete_at = False, "queued", now
-                    r.queue_no = self._next_no(s, "HL", r.queue_at)
+                    r.queue_no = self._next_no(s, self._prefix(r), r.queue_at)
                 else:
                     self._log_block(s, actor, r, "run", elig.missing, run_id=run_id)
                     decisions.append({"queue_no": r.queue_no, "decision": "blocked", "reason": [m.rule for m in elig.missing]})
@@ -324,30 +349,56 @@ class SchedulingService:
                                       "decision": "blocked", "reason": [m.rule for m in elig.missing]})
 
             # 4. Chiếm chỗ hiện có, rồi xếp theo thứ tự ưu tiên.
+            #    Hành lang: theo khung và khối (1 chuyến mỗi khối, 2 chuyến toàn hành lang). Bay khu vực: theo giờ tự khai, tách
+            #    biệt 4 chiều với mọi chuyến đã xếp (b1.area). Chuyến hành lang cũng không được trùng giờ với vùng khu vực chạm khối.
             occupied: dict[tuple[dt.date, int], list[set]] = defaultdict(list)
+            placed: list[dict] = []  # mọi khung đã xếp: {queue_no, kind, block_ids, starts_at, ends_at}
             for i in s.scalars(select(RequestItem).where(RequestItem.status == "scheduled", RequestItem.day >= tomorrow)).all():
                 rr = reqs.get(i.request_id) or s.get(FlightRequest, i.request_id)
-                occupied[(i.day, i.slot)].append(set(rr.block_ids))
-            eligible_items.sort(key=lambda i: (order_key(reqs[i.request_id], now), i.day, i.slot))
+                if i.slot >= 0:
+                    occupied[(i.day, i.slot)].append(set(rr.block_ids))
+                placed.append({"queue_no": rr.queue_no, "kind": rr.kind, "block_ids": rr.block_ids, "starts_at": i.starts_at,
+                               "ends_at": i.ends_at})
+            eligible_items.sort(key=lambda i: (order_key(reqs[i.request_id], now), i.day, i.slot, i.starts_at))
             inputs = [[reqs[i.request_id].queue_no, str(i.day), i.slot] for i in eligible_items]
             for i in eligible_items:
                 r = reqs[i.request_id]
                 blocks = set(r.block_ids)
                 here = occupied[(i.day, i.slot)]
-                mission = self.mission_conflict(r.block_ids, i.starts_at, i.ends_at) if self.mission_conflict else None
-                lock = self.segment_lock(r.block_ids, i.starts_at, i.ends_at) if self.segment_lock else None
-                if mission:
-                    reason = "MISSION_MODE"
-                elif lock:
-                    reason = "STATION_DOWN"
-                elif not blocks <= set(p.open_blocks):
-                    reason = "BLOCK_CLOSED"
-                elif len(here) >= p.max_concurrent_corridor:
-                    reason = "CORRIDOR_FULL"
-                elif any(sum(b in o for o in here) >= p.max_flights_per_block for b in blocks):
-                    reason = "BLOCK_TAKEN"
+                lock = conflict = None
+                if r.kind == "area":
+                    touched = self.area.corridor_blocks_touching(r.block_ids, p) if self.area else []
+                    mission = self.mission_conflict(touched, i.starts_at, i.ends_at) if self.mission_conflict and touched else None
+                    same_time = [x for x in placed if x["kind"] == "area" and x["starts_at"] < i.ends_at and x["ends_at"] > i.starts_at]
+                    conflict = self.area.conflict(r.block_ids, i.starts_at, i.ends_at, placed, p) if self.area else None
+                    if self.area is None:
+                        reason = "AREA_DISABLED"
+                    elif mission:
+                        reason = "MISSION_MODE"
+                    elif len(same_time) >= p.area_max_concurrent:
+                        reason = "AREA_FULL"
+                    elif conflict:
+                        reason = "AIRSPACE_TAKEN"
+                    else:
+                        reason = None
                 else:
-                    reason = None
+                    mission = self.mission_conflict(r.block_ids, i.starts_at, i.ends_at) if self.mission_conflict else None
+                    lock = self.segment_lock(r.block_ids, i.starts_at, i.ends_at) if self.segment_lock else None
+                    if mission:
+                        reason = "MISSION_MODE"
+                    elif lock:
+                        reason = "STATION_DOWN"
+                    elif not blocks <= set(p.open_blocks):
+                        reason = "BLOCK_CLOSED"
+                    elif len(here) >= p.max_concurrent_corridor:
+                        reason = "CORRIDOR_FULL"
+                    elif any(sum(b in o for o in here) >= p.max_flights_per_block for b in blocks):
+                        reason = "BLOCK_TAKEN"
+                    elif self.area and (conflict := self.area.conflict(
+                            r.block_ids, i.starts_at, i.ends_at, [x for x in placed if x["kind"] == "area"], p)):
+                        reason = "AREA_TAKEN"
+                    else:
+                        reason = None
                 if reason == "STATION_DOWN" and i.day > tomorrow:  # còn kỳ xếp lịch sau: giữ chờ, trạm có thể hoạt động lại
                     i.last_reason = reason
                     decisions.append({"queue_no": r.queue_no, "item_id": str(i.id), "day": str(i.day), "slot": i.slot,
@@ -355,22 +406,37 @@ class SchedulingService:
                     continue
                 if reason:
                     i.status, i.last_reason, i.decided_in_run = "not_scheduled", reason, run_id
-                    self._tell(r, "not_scheduled", f"Không xếp được khung {i.day} khung {i.slot + 1} ({r.queue_no})",
+                    self._tell(r, "not_scheduled", f"Không xếp được {i.day} {item_label(i)} ({r.queue_no})",
                                {"MISSION_MODE": "Hành lang đang phục vụ nhiệm vụ an ninh – quốc phòng trong vùng và khung giờ này.",
                                 "BLOCK_CLOSED": "Khối chưa mở.", "CORRIDOR_FULL": "Hành lang đã đủ 2 chuyến trong khung này.",
                                 "BLOCK_TAKEN": "Khối đã được xếp cho yêu cầu ưu tiên hơn.",
-                                "STATION_DOWN": f"{lock}. Không còn kỳ xếp lịch nào trước khung này."}[reason],
+                                "STATION_DOWN": f"{lock}. Không còn kỳ xếp lịch nào trước khung này.",
+                                "AREA_TAKEN": f"Khối trùng giờ với vùng bay khu vực đã xếp cho yêu cầu ưu tiên hơn ({conflict}).",
+                                "AREA_FULL": f"Đã đủ {p.area_max_concurrent} chuyến bay khu vực đồng thời trong khung giờ này.",
+                                "AIRSPACE_TAKEN": f"Vùng bay không tách biệt với chuyến đã xếp cho yêu cầu ưu tiên hơn ({conflict}): "
+                                                  f"cần cách ngang ít nhất {p.area_separation_m:g} m hoặc cách tầng "
+                                                  f"{p.area_vertical_sep_m:g} m. Có thể chọn vùng hoặc giờ khác.",
+                                "AREA_DISABLED": "Bay khu vực chưa được bật trên hệ thống."}[reason],
                                dedup=f"ns:{i.id}")
-                    decisions.append({"queue_no": r.queue_no, "item_id": str(i.id), "day": str(i.day), "slot": i.slot,
-                                      "decision": "not_scheduled", "reason": reason})
+                    d = {"queue_no": r.queue_no, "item_id": str(i.id), "day": str(i.day), "slot": i.slot,
+                         "decision": "not_scheduled", "reason": reason}
+                    if conflict:
+                        d["conflict_with"] = conflict
+                    decisions.append(d)
                     continue
+                if r.kind == "area":
+                    self.area.materialize(actor, r.block_ids[0], i.starts_at, i.ends_at)
                 i.flight_id = self.ops.create_flight(request_ref=r.queue_no, uas_id=r.uas_id, customer_id=r.customer_id,
                                                      starts_at=i.starts_at, ends_at=i.ends_at, block_ids=r.block_ids, bvlos=r.bvlos)
                 i.status, i.last_reason, i.decided_in_run = "scheduled", None, run_id
-                here.append(blocks)
-                self._tell(r, "scheduled", f"Đã xếp lịch {i.day} khung {i.slot + 1} ({r.queue_no})",
+                if i.slot >= 0:
+                    here.append(blocks)
+                placed.append({"queue_no": r.queue_no, "kind": r.kind, "block_ids": r.block_ids, "starts_at": i.starts_at,
+                               "ends_at": i.ends_at})
+                where = (f"vùng bay {r.block_ids[0]}" if r.kind == "area" else ", ".join(r.block_ids))
+                self._tell(r, "scheduled", f"Đã xếp lịch {i.day} {item_label(i)} ({r.queue_no})",
                            f"Từ {i.starts_at.astimezone(TZ):%H:%M} đến {i.ends_at.astimezone(TZ):%H:%M} ngày {i.day:%d/%m/%Y}, "
-                           f"{', '.join(r.block_ids)}. Đây là lịch bay nội bộ của hành lang, không phải phép bay.", dedup=f"sch:{i.id}")
+                           f"{where}. Đây là lịch bay nội bộ của hành lang, không phải phép bay.", dedup=f"sch:{i.id}")
                 d = {"queue_no": r.queue_no, "item_id": str(i.id), "day": str(i.day), "slot": i.slot,
                      "decision": "scheduled", "flight_id": str(i.flight_id)}
                 warn = self._weather_warning(r, i)
@@ -400,7 +466,7 @@ class SchedulingService:
                 r = reqs.get(i.request_id) or s.get(FlightRequest, i.request_id)
                 for k in (1, 3, 7):  # mốc gần nhất đã tới
                     if (i.day - today).days <= k:
-                        self._tell(r, f"reminder_t{k}", f"Nhắc lịch bay T − {k}: {i.day:%d/%m/%Y} khung {i.slot + 1} ({r.queue_no})",
+                        self._tell(r, f"reminder_t{k}", f"Nhắc lịch bay T − {k}: {i.day:%d/%m/%Y} {item_label(i)} ({r.queue_no})",
                                    "Kiểm tra lại hồ sơ, bảo hiểm và phương tiện." + (" Hồ sơ được xác nhận lần cuối ở mốc T − 3 ngày làm việc."
                                                                                     if k == 7 else ""), dedup=f"rem{k}:{i.id}")
                         break  # mỗi kỳ chỉ nhắc mốc gần nhất

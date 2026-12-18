@@ -25,6 +25,7 @@ LABEL = {"go": "được bay", "caution": "thận trọng", "no_go": "không bay
 KIND_LABEL = {"measured": "số đo", "interpolated": "nội suy", "extrapolated": "ngoại suy", "forecast": "dự báo"}
 
 STATION_MARGIN_KM = 3.0
+AREA_STATION_KM = 15.0  # vùng bay khu vực: trạm quan trắc trong bán kính này quanh trọng tâm vùng mới coi là đại diện [đề xuất]
 STALE_S = 15 * 60
 CAUTION_MARGIN = 0.2
 
@@ -99,6 +100,17 @@ class WeatherService:
         self.airspace, self.surveillance, self.registry = airspace, surveillance, registry
         st = json.loads((corridor_path(corridor_dir) / "ris_stations.geojson").read_text(encoding="utf-8"))["features"]
         self.station_km = {f["properties"]["name"]: float(f["properties"].get("km_on_centerline", 0.0)) for f in st}
+        self.station_pos = {f["properties"]["name"]: tuple(f["geometry"]["coordinates"][:2]) for f in st}
+
+    def stations_near(self, p: tuple[float, float]) -> tuple[list[str], float]:
+        """Vùng bay khu vực: các trạm trong AREA_STATION_KM quanh trọng tâm vùng; không có thì trạm gần nhất.
+        Trả (trạm, khoảng cách tới trạm gần nhất, km)."""
+        from b1 import geo
+        d = {s: geo.distance_m(p, xy) / 1000.0 for s, xy in self.station_pos.items()}
+        if not d:
+            return [], float("inf")
+        near = sorted(s for s, km in d.items() if km <= AREA_STATION_KM)
+        return near or [min(d, key=d.get)], min(d.values())
 
     def stations_for(self, km_start: float, km_end: float) -> list[str]:
         lo, hi = min(km_start, km_end) - STATION_MARGIN_KM, max(km_start, km_end) + STATION_MARGIN_KM
@@ -120,13 +132,21 @@ class WeatherService:
             if b is None:
                 segments.append({"block_id": bid, "decision": "caution", "params": [], "why": "không có khối"})
                 continue
-            stations = self.stations_for(b["km_start"], b["km_end"])
+            far_km = None
+            if b.get("kind") == "area" and b.get("centroid"):
+                stations, far_km = self.stations_near(tuple(b["centroid"]))
+            else:
+                stations = self.stations_for(b["km_start"], b["km_end"])
             layer = (b["floor_m"] + b["ceiling_m"]) / 2
             # Đang trong khung giờ bay (hoặc sắp bay trong 30 phút): xét số đo mới nhất; còn xa: xét dự báo cho khung giờ.
             use_obs = start - dt.timedelta(minutes=30) <= now <= end
             recs = self.surveillance.weather_records(stations, layer_agl_m=layer, start=start, end=end, now=now, observed=use_obs)
             decision, params = assess_records(recs, limits, now)
-            segments.append({"block_id": bid, "km": [b["km_start"], b["km_end"]], "stations": stations, "layer_agl_m": layer,
+            if far_km is not None and far_km > AREA_STATION_KM and decision == "go":
+                decision = "caution"  # trạm gần nhất ở xa vùng bay: số liệu không đại diện
+                params = [*params, {"name": "station_distance_km", "value": round(far_km, 1), "limit": AREA_STATION_KM,
+                                    "status": "caution", "why": "trạm quan trắc gần nhất ở xa vùng bay"}]
+            segments.append({"block_id": bid, "km": None if far_km is not None else [b["km_start"], b["km_end"]], "stations": stations, "layer_agl_m": layer,
                              "basis": "observed" if use_obs else "forecast", "decision": decision, "params": params})
         decision = worst(*(s["decision"] for s in segments)) if segments else "caution"
         deciding = [f"{s['block_id']}: {p['name']} {p['value']} ({p['why']}, giới hạn {p['limit']})"

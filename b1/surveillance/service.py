@@ -197,7 +197,7 @@ class SurveillanceService:
     def corridor(self) -> list[dict]:
         if self._corridor is None:
             with self.airspace.sm() as s:
-                self._corridor = [b.geometry for b in self.airspace.blocks(s)]
+                self._corridor = [b.geometry for b in self.airspace.blocks(s, areas=False)]
         return self._corridor
 
     def _known_flight(self, uas: str) -> uuid.UUID | None:

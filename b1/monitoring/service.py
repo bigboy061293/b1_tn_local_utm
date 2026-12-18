@@ -24,6 +24,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from b1 import geo
+from b1.airspace.models import is_area_block
 from b1.audit.service import Actor, AuditService
 from b1.monitoring import rules
 from b1.monitoring.models import Alert, MonitorEvent
@@ -96,7 +97,8 @@ class MonitorService:
                 keep.append({"block_id": p["block_id"], "geometry": f["geometry"], "ceiling": p["ceiling"]})
             elif p["kind"] == "hard_geofence":
                 hard.append({"id": f["id"], "geometry": f["geometry"]})
-        return rules.FlightContext(self.centerline, keep, env, hard)
+        area = bool(block_ids) and all(is_area_block(b) for b in block_ids)
+        return rules.FlightContext(self.centerline, keep, env, hard, area=area)
 
     def nearest_station(self, lon: float, lat: float) -> tuple[str, float]:
         sid, sp = min(self.stations.items(), key=lambda kv: geo.distance_m((lon, lat), kv[1]))

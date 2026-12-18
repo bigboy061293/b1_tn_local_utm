@@ -53,10 +53,13 @@ def _iso(t: dt.datetime) -> str:
 def build(activation, block, envelope: list[dict]) -> dict:
     """Nội dung chuẩn của gói. `envelope`: các trần bao từ ràng buộc vùng trời chạm khối."""
     ring = _ring_ccw([list(map(float, p)) for p in block.geometry["coordinates"][0]])
+    b = {"id": block.id, "name": block.name, "km_start": block.km_start, "km_end": block.km_end,
+         "data_status": block.data_status, "source": block.source}
+    if getattr(block, "kind", "corridor") == "area":  # chỉ thêm với vùng khu vực: giữ nguyên mã băm gói của khối hành lang
+        b = {"id": block.id, "name": block.name, "kind": "area", "data_status": block.data_status, "source": block.source}
     return {
         "package_id": str(activation.id),
-        "block": {"id": block.id, "name": block.name, "km_start": block.km_start, "km_end": block.km_end,
-                  "data_status": block.data_status, "source": block.source},
+        "block": b,
         "vertical": {"floor_m": activation.floor_m, "floor_ref": activation.floor_ref,
                      "ceiling_m": activation.ceiling_m, "ceiling_ref": activation.ceiling_ref, "envelope": envelope},
         "window": {"start": _iso(activation.starts_at), "end": _iso(activation.ends_at), "tz_display": "Asia/Ho_Chi_Minh"},
@@ -86,13 +89,15 @@ def as_text(c: dict) -> str:
         f"Mã gói: {c['package_id']}",
         f"Mã băm SHA-256: {sha256(c)}",
         "",
-        f"1. Khối: {c['block']['name']}, từ Km {_vn(c['block']['km_start'])} đến Km {_vn(c['block']['km_end'])} trên tim tuyến hành lang.",
+        (f"1. Vùng bay khu vực ngoài hành lang: {c['block']['name']}, ranh giới theo toạ độ đỉnh ở mục 4 (khách hàng khai khi đặt lịch)."
+         if c["block"].get("kind") == "area" else
+         f"1. Khối: {c['block']['name']}, từ Km {_vn(c['block']['km_start'])} đến Km {_vn(c['block']['km_end'])} trên tim tuyến hành lang."),
         f"2. Tầng độ cao khai thác: {_layer(v)}.",
     ]
     if v["envelope"]:
         env = "; ".join(f"{e['name']}: {'dưới' if not e.get('inclusive', True) else 'đến'} {e['value']:g} m {_ref(e['reference'])}"
                         for e in v["envelope"])
-        lines.append(f"   Trần bao của hành lang trong khối: {env}.")
+        lines.append(f"   Trần bao {'của vùng trời chạm vùng bay' if c['block'].get('kind') == 'area' else 'của hành lang trong khối'}: {env}.")
     lines += [
         f"3. Khung giờ: từ {st:%H:%M} ngày {st:%d/%m/%Y} đến {en:%H:%M} ngày {en:%d/%m/%Y} (giờ Việt Nam, UTC+7);"
         f" UTC: {c['window']['start']} – {c['window']['end']}.",
@@ -114,7 +119,9 @@ def as_text(c: dict) -> str:
         "",
         f"Đơn vị lập: {c['authority']}.",
         "Ghi chú: \"Phê duyệt\" trên B1 là phê duyệt lịch bay nội bộ, không phải phép bay. "
-        + ("Hình học khối là dự thảo theo KML hành lang, chưa phải vùng trời đã phê duyệt." if c["block"]["data_status"] != "approved" else ""),
+        + ("Vùng bay do khách hàng khai, B1 đã kiểm với ràng buộc vùng trời đang nạp; cần cơ quan điều hành bay chấp thuận."
+           if c["block"].get("kind") == "area" else
+           "Hình học khối là dự thảo theo KML hành lang, chưa phải vùng trời đã phê duyệt." if c["block"]["data_status"] != "approved" else ""),
     ]
     return "\n".join(lines).rstrip() + "\n"
 

@@ -7,6 +7,9 @@ Ngưỡng mặc định (D6 demo, chờ phương án an toàn được duyệt):
 - độ cao trên trần của kế hoạch kích hoạt hoặc trần bao của hành lang: vượt trần (nguy cấp);
 - đường truyền điều khiển suy giảm (cảnh báo), mất (nguy cấp); pin < 25% (cảnh báo), < 15% (nguy cấp);
 - mỗi cờ an toàn đang bật là một cảnh báo riêng (CT-5).
+
+Chuyến bay khu vực ngoài hành lang (b1.area): bỏ quy tắc lệch tim tuyến và trần bao theo Km; ranh, sắp chạm ranh và trần
+lấy từ vùng bay khách đã khai (khối loại area), ra ngoài vùng là vượt ranh (nguy cấp, ý định F3548 chuyển Contingent).
 """
 from __future__ import annotations
 
@@ -46,6 +49,8 @@ class FlightContext:
     keep_in: list[dict]            # [{"block_id", "geometry", "ceiling": {"value","reference"}}]
     envelope: list[dict]           # [{"id", "km_start", "km_end", "value", "reference", "inclusive"}]
     hard_geofences: list[dict] = field(default_factory=list)  # [{"id", "geometry"}]
+    # Bay khu vực ngoài hành lang (b1.area): không xét lệch tim tuyến và trần bao theo Km; ranh và trần lấy từ vùng khách khai.
+    area: bool = False
 
 
 def _outer(geometry: dict) -> list:
@@ -58,7 +63,9 @@ def _over(alt: float | None, limit: float, inclusive: bool) -> bool:
 
 def _spatial(row: dict, ctx: FlightContext, th: Thresholds, p, lateral: float, km: float, m: dict) -> list[Condition]:
     out: list[Condition] = []
-    if lateral > th.contingency_half_width_m:
+    if ctx.area:
+        pass
+    elif lateral > th.contingency_half_width_m:
         out.append(Condition("LATERAL_DEVIATION", "critical",
                              f"Vào vùng dự phòng: lệch {lateral:.0f} m khỏi tim tuyến (ngưỡng {th.contingency_half_width_m:.0f} m)",
                              data={**m, "zone": "contingency", "conformance": "nonconforming"}))
@@ -99,7 +106,7 @@ def _spatial(row: dict, ctx: FlightContext, th: Thresholds, p, lateral: float, k
                                  data={**m, "limit": c, "source": k["block_id"]}))
             break
     else:
-        for e in ctx.envelope:
+        for e in ([] if ctx.area else ctx.envelope):
             if e["km_start"] <= km < e["km_end"] or (km >= e["km_end"] == ctx.centerline.length_m / 1000.0):
                 alt = row.get("alt_agl") if e["reference"] == "AGL" else row.get("alt_amsl")
                 if _over(alt, e["value"], e.get("inclusive", True)):

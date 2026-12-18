@@ -10,6 +10,8 @@ from fastapi.staticfiles import StaticFiles
 
 from b1.airspace.api import router as airspace_router
 from b1.airspace.service import AirspaceService
+from b1.area.api import router as area_router
+from b1.area.service import AreaService
 from b1.audit.api import router as audit_router
 from b1.audit.service import AuditService
 from b1.auth import TokenVerifier
@@ -141,6 +143,12 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
                                app.state.records.tick, app.state.reports.tick, app.state.datagov.tick,
                                app.state.period_reports.tick]
     app.state.scheduling.mission_conflict = app.state.control.mission_conflict
+    # Bay khu vực ngoài hành lang: thừa kế xếp lịch, vùng trời, giám sát; nhiệm vụ trên khối hành lang áp cả vùng khu vực chạm khối
+    app.state.area = AreaService(app.state.sessionmaker, settings, airspace=app.state.airspace, scheduling=app.state.scheduling,
+                                 audit=app.state.audit)
+    app.state.area.monitor = app.state.monitor
+    app.state.scheduling.area = app.state.area
+    app.state.control.area_touching = app.state.area.area_blocks_touching
     from b1.monitoring.weather import WeatherService
     app.state.weather = WeatherService(settings.corridor_dir, airspace=app.state.airspace, surveillance=app.state.surveillance,
                                        registry=app.state.registry)
@@ -170,6 +178,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.include_router(audit_router)
     app.include_router(registry_router)
     app.include_router(scheduling_router)
+    app.include_router(area_router)
     app.include_router(notify_router)
     app.include_router(gateway_router)
     app.include_router(portal_router)
