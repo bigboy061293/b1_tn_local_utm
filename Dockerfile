@@ -6,6 +6,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY b1 ./b1
 COPY config ./config
+# Hợp đồng giao diện: B1 kiểm bản ghi I-06, mẫu I-07 theo lược đồ trong các tệp này
+COPY api ./api
 RUN useradd -r b1 && chown -R b1 /app
 USER b1
 EXPOSE 8000

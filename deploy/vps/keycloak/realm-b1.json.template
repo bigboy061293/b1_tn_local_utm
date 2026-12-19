@@ -1,0 +1,108 @@
+{
+ "realm": "b1",
+ "enabled": true,
+ "displayName": "B1 Tây Ninh Local UTM",
+ "displayNameHtml": "B1 Tây Ninh Local UTM",
+ "sslRequired": "all",
+ "accessTokenLifespan": 900,
+ "ssoSessionIdleTimeout": 1800,
+ "ssoSessionMaxLifespan": 36000,
+ "internationalizationEnabled": true,
+ "supportedLocales": [
+  "vi",
+  "en"
+ ],
+ "defaultLocale": "vi",
+ "registrationAllowed": true,
+ "registrationEmailAsUsername": false,
+ "verifyEmail": false,
+ "resetPasswordAllowed": false,
+ "loginWithEmailAllowed": true,
+ "bruteForceProtected": true,
+ "failureFactor": 5,
+ "permanentLockout": false,
+ "passwordPolicy": "length(12) and notUsername and notEmail",
+ "otpPolicyType": "totp",
+ "otpPolicyAlgorithm": "HmacSHA1",
+ "otpPolicyDigits": 6,
+ "otpPolicyPeriod": 30,
+ "requiredActions": [
+  {
+   "alias": "CONFIGURE_TOTP",
+   "name": "Configure OTP",
+   "providerId": "CONFIGURE_TOTP",
+   "enabled": true,
+   "defaultAction": true,
+   "priority": 10,
+   "config": {}
+  },
+  {
+   "alias": "UPDATE_PASSWORD",
+   "name": "Update Password",
+   "providerId": "UPDATE_PASSWORD",
+   "enabled": true,
+   "defaultAction": false,
+   "priority": 30,
+   "config": {}
+  },
+  {
+   "alias": "UPDATE_PROFILE",
+   "name": "Update Profile",
+   "providerId": "UPDATE_PROFILE",
+   "enabled": true,
+   "defaultAction": false,
+   "priority": 40,
+   "config": {}
+  },
+  {
+   "alias": "VERIFY_EMAIL",
+   "name": "Verify Email",
+   "providerId": "VERIFY_EMAIL",
+   "enabled": true,
+   "defaultAction": false,
+   "priority": 50,
+   "config": {}
+  }
+ ],
+ "clients": [
+  {
+   "clientId": "b1-portal",
+   "name": "Cổng B1",
+   "publicClient": true,
+   "standardFlowEnabled": true,
+   "directAccessGrantsEnabled": false,
+   "redirectUris": [
+    "https://__B1_DOMAIN__/portal/*",
+    "https://__B1_DOMAIN__/ops/*"
+   ],
+   "webOrigins": [
+    "https://__B1_DOMAIN__"
+   ],
+   "attributes": {
+    "pkce.code.challenge.method": "S256",
+    "post.logout.redirect.uris": "https://__B1_DOMAIN__/portal/*##https://__B1_DOMAIN__/ops/*"
+   },
+   "protocolMappers": [
+    {
+     "name": "audience b1-api",
+     "protocol": "openid-connect",
+     "protocolMapper": "oidc-audience-mapper",
+     "config": {
+      "included.custom.audience": "b1-api",
+      "access.token.claim": "true",
+      "id.token.claim": "false"
+     }
+    },
+    {
+     "name": "amr",
+     "protocol": "openid-connect",
+     "protocolMapper": "oidc-amr-mapper",
+     "config": {
+      "access.token.claim": "true",
+      "id.token.claim": "true"
+     }
+    }
+   ]
+  }
+ ]
+}

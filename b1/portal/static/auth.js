@@ -30,19 +30,37 @@ export async function init() {
     sessionStorage.removeItem(KEY + ".pkce");
     if (q.get("state") !== st.state) throw new Error("state không khớp, thử đăng nhập lại");
     await tokenRequest({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: redirectUri(), code_verifier: st.verifier });
+    // Lần đăng nhập đầu, người dùng vừa cài mã OTP: token chưa ghi bước OTP (amr) nên B1 từ chối khi bắt buộc MFA.
+    // Đăng nhập lại một lần với prompt=login để bên cấp danh tính hỏi mật khẩu và mã OTP.
+    if (cfg.require_mfa && !hasMfa(session.access) && !sessionStorage.getItem(KEY + ".mfa-retry")) {
+      sessionStorage.setItem(KEY + ".mfa-retry", "1");
+      sessionStorage.removeItem(KEY);
+      session = null;
+      history.replaceState(null, "", `${st.path || BASE}${st.hash || ""}`);
+      await login({ prompt: "login" });
+      return new Promise(() => {});
+    }
+    sessionStorage.removeItem(KEY + ".mfa-retry");
     if (st.path && st.path !== location.pathname) { location.replace(`${st.path}${st.hash || ""}`); return new Promise(() => {}); }
     history.replaceState(null, "", `${BASE}${st.hash || ""}`);
   }
   return !!session;
 }
 
-export async function login() {
+function hasMfa(token) {
+  try {
+    const c = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return (c.amr || []).some((m) => (cfg.mfa_amr || []).includes(m));
+  } catch { return true; }  // không đọc được thì để B1 quyết
+}
+
+export async function login(extra = {}) {
   const verifier = rand(48), state = rand(16);
   const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   sessionStorage.setItem(KEY + ".pkce", JSON.stringify({ verifier, state, hash: location.hash, path: location.pathname }));
   const u = new URL(meta.authorization_endpoint);
   Object.entries({ response_type: "code", client_id: cfg.client_id, redirect_uri: redirectUri(), scope: "openid profile",
-                   state, code_challenge: challenge, code_challenge_method: "S256", ui_locales: "vi" })
+                   state, code_challenge: challenge, code_challenge_method: "S256", ui_locales: "vi", ...extra })
     .forEach(([k, v]) => u.searchParams.set(k, v));
   location.assign(u);
 }

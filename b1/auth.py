@@ -81,6 +81,21 @@ def verified_claims(request: Request) -> dict:
         raise _deny(request, Actor(None, "anonymous", (), ip), "auth.authenticate", f"token không hợp lệ: {e}", 401)
 
 
+MACHINE_ROLES = frozenset({Role.RIS_STATION, Role.PROVINCE_PORTAL})
+
+
+def _machine_with_client_cert(request: Request, p: Principal) -> bool:
+    """Tài khoản máy (trạm RIS, thiết bị telemetry của khách) không nhập được mã OTP. Yếu tố thứ hai của nó là chứng chỉ
+    máy khách mà cổng vào đã kiểm (cổng 8443, 9443): chỉ tin khi yêu cầu đến từ cổng vào được tin và token là token máy
+    (client_credentials, không có phiên đăng nhập của người)."""
+    from b1.telemetry.api import tls_info  # tránh vòng nhập
+
+    if tls_info(request).get("client_cert_verified") != "SUCCESS":
+        return False
+    machine_token = "session_state" not in p.claims and "sid" not in p.claims
+    return machine_token and (bool(p.roles & MACHINE_ROLES) or "telemetry:write" in str(p.claims.get("scope", "")).split())
+
+
 def current_principal(request: Request) -> Principal:
     ip = _client_ip(request)
     claims = verified_claims(request)
@@ -100,7 +115,7 @@ def current_principal(request: Request) -> Principal:
     mfa = any(m in request.app.state.settings.mfa_amr_values for m in amr)
     p = Principal(user.id, label, user.display_name, user.org_id, frozenset(Role(r) for r in rows if r in Role._value2member_map_),
                   mfa, ip, claims)
-    if request.app.state.settings.require_mfa_all and not p.mfa:
+    if request.app.state.settings.require_mfa_all and not p.mfa and not _machine_with_client_cert(request, p):
         raise _deny(request, p.actor(), "auth.authenticate", "truy cập phải xác thực đa yếu tố", 403)
     return p
 

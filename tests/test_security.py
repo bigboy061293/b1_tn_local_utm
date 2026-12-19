@@ -130,3 +130,24 @@ def test_security_findings_metric(client, app):
 
     m = scrape(client)
     assert val(m, "b1_security_findings", level="critical") == sum(f.level == "critical" for f in app.state.security_findings) > 0
+
+
+def test_machine_accounts_use_client_certificate_as_second_factor(client, app, make_user, monkeypatch):
+    """Khi bắt buộc MFA (vận hành), tài khoản máy không nhập được OTP: chứng chỉ máy khách cổng vào đã kiểm là yếu tố thứ hai.
+    Chỉ tin khi yêu cầu đến từ cổng vào, và chỉ cho token máy (không có phiên đăng nhập của người)."""
+    from b1.identity.roles import Role
+
+    monkeypatch.setattr(app.state.settings, "require_mfa_all", True)
+    monkeypatch.setattr(app.state.settings, "trusted_proxies", ["testclient"])
+    url = "/ris/v1/stations/RIS-2/policy"
+    cert = {"x-b1-client-verify": "SUCCESS", "x-b1-tls-version": "TLSv1.3"}
+    _, h = make_user(Role.RIS_STATION, mfa=False, station_id="RIS-2")
+    assert client.get(url, headers=h).status_code == 403                    # không có chứng chỉ
+    assert client.get(url, headers={**h, **cert}).status_code == 200        # chứng chỉ trạm đã kiểm ở cổng 9443
+    assert client.get(url, headers={**h, "x-b1-client-verify": "FAILED:x"}).status_code == 403
+    _, hs = make_user(Role.RIS_STATION, mfa=False, station_id="RIS-2", sid="phien-nguoi-dung")
+    assert client.get(url, headers={**hs, **cert}).status_code == 403       # token có phiên đăng nhập của người
+    _, hp = make_user(Role.CORRIDOR_HEAD, mfa=False)
+    assert client.get("/v1/me", headers={**hp, **cert}).status_code == 403  # cán bộ vẫn phải có OTP
+    monkeypatch.setattr(app.state.settings, "trusted_proxies", [])
+    assert client.get(url, headers={**h, **cert}).status_code == 403        # tiêu đề không đến từ cổng vào
