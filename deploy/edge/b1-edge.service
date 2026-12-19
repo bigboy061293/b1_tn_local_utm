@@ -1,0 +1,22 @@
+# Phần mềm tại trạm RIS (lớp L1): lưu và chuyển tiếp, chính sách cắt giảm, màn hình tối thiểu. Cài bằng deploy/edge/install.sh.
+[Unit]
+Description=B1 phan mem tram RIS (edge)
+After=network-online.target chrony.service
+Wants=network-online.target
+
+[Service]
+User=b1edge
+Group=b1edge
+ExecStart=/opt/b1-edge/venv/bin/python -m edge run --config /etc/b1-edge/station.toml
+WorkingDirectory=/opt/b1-edge
+Restart=always
+RestartSec=3
+# Hạn chế quyền: chỉ ghi thư mục dữ liệu của trạm
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/b1-edge
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

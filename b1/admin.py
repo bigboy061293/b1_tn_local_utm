@@ -1,6 +1,7 @@
 """Lệnh quản trị. Tạo tài khoản quản trị đầu tiên (kỹ sư CNTT), có ghi nhật ký với tác nhân "system":
 
     python -m b1.admin bootstrap --issuer https://idp.b1.local/realms/b1 --subject <sub> --name "Họ tên"
+    python -m b1.admin machine-account --issuer … --subject <sub tài khoản dịch vụ> --name "Trạm RIS-1" --role ris_station
     python -m b1.admin verify-audit
     python -m b1.admin security-check [--json]   # kiểm cấu hình an ninh (Mục 8.3); mã thoát 1 khi còn mục nghiêm trọng
     B1_ALLOW_TWIN_TOOLS=1 python -m b1.admin twin-flight --uas-id SIM… --block block-1 --start-in-min 10
@@ -35,6 +36,12 @@ def main() -> int:
     va = sub.add_parser("verify-audit")
     va.add_argument("--anchor", help="SEQ:HASH đã công bố trước đó (python -m b1.admin audit-anchor)")
     sub.add_parser("audit-anchor")
+    ma = sub.add_parser("machine-account", help="tài khoản máy: trạm RIS, cổng tỉnh, thiết bị telemetry của khách")
+    ma.add_argument("--issuer", required=True)
+    ma.add_argument("--subject", required=True, help="sub của tài khoản dịch vụ ở bên cấp danh tính")
+    ma.add_argument("--name", required=True)
+    ma.add_argument("--role", required=True, choices=["ris_station", "province_portal", "customer_operator", "customer_training"])
+    ma.add_argument("--org", help="mã tổ chức của khách (vai trò customer_*)")
     ds = sub.add_parser("db-setup", help="chạy bằng tài khoản chủ sở hữu CSDL: tạo lược đồ, cấp quyền cho tài khoản ứng dụng")
     ds.add_argument("--app-role", required=True)
     sc = sub.add_parser("security-check")
@@ -104,17 +111,23 @@ def main() -> int:
             r = audit.verify_chain()
         print(json.dumps(r, ensure_ascii=False))
         return 0 if r["ok"] else 1
+    role = Role(a.role) if a.cmd == "machine-account" else Role.IT_ENGINEER
+    org = uuid.UUID(a.org) if a.cmd == "machine-account" and a.org else None
+    if role in (Role.CUSTOMER_OPERATOR, Role.CUSTOMER_TRAINING) and org is None:
+        print("vai trò của khách cần --org")
+        return 2
     with sm() as s:
         if s.scalar(select(UserAccount).where(UserAccount.issuer == a.issuer, UserAccount.subject == a.subject)):
             print("tài khoản đã có")
             return 1
-        u = UserAccount(issuer=a.issuer, subject=a.subject, display_name=a.name)
+        u = UserAccount(issuer=a.issuer, subject=a.subject, display_name=a.name, org_id=org)
         s.add(u)
         s.flush()
-        s.add(RoleAssignment(user_id=u.id, role=Role.IT_ENGINEER.value))
+        s.add(RoleAssignment(user_id=u.id, role=role.value))
         s.commit()
-    audit.record(SYSTEM, "identity.bootstrap", target_type="user", target_id=u.id,
-                 after={"subject": a.subject, "display_name": a.name, "roles": [Role.IT_ENGINEER.value]})
+    audit.record(SYSTEM, "identity.bootstrap" if a.cmd == "bootstrap" else "identity.machine_account", target_type="user",
+                 target_id=u.id, after={"subject": a.subject, "display_name": a.name, "roles": [role.value],
+                                        "org_id": str(org) if org else None})
     print(u.id)
     return 0
 

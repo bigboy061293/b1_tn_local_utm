@@ -1,0 +1,127 @@
+# Cổng vào TLS của trung tâm B1 trên một máy (deploy/vps). Dựa trên deploy/ingress/b1-ingress.conf.template, thêm:
+#   - /idp/          bên cấp danh tính (Keycloak), cùng tên miền với B1
+#   - dss.<miền>     DSS hành lang (InterUSS), cho USS của B1 và USS của khách
+#   - /.well-known/acme-challenge/  gia hạn chứng chỉ Let's Encrypt
+# Chứng chỉ ở /certs: server.pem, server.key (tên miền), customer-ca.pem, station-ca.pem (CA nội bộ, xem b1ctl.sh pki-init).
+# B1 nhận yêu cầu từ địa chỉ 172.31.1.10 của cổng vào: chỉ địa chỉ này được tin để gắn tiêu đề X-B1-* (B1_TRUSTED_PROXIES).
+
+server_tokens off;
+ssl_protocols TLSv1.3;
+ssl_prefer_server_ciphers off;
+ssl_session_tickets off;
+ssl_session_cache shared:b1tls:10m;
+ssl_session_timeout 1h;
+ssl_conf_command Ciphersuites TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256;
+ssl_ecdh_curve X25519:prime256v1:secp384r1;
+
+resolver 127.0.0.11 valid=30s;
+limit_req_zone $binary_remote_addr zone=b1api:10m rate=50r/s;
+map $http_upgrade $b1_conn { default ""; }
+
+upstream b1_api  { server 172.31.1.20:8000; keepalive 16; }
+# Keycloak, DSS gọi qua biến để cổng vào vẫn chạy khi hai dịch vụ này chưa lên (tên được phân giải lúc có yêu cầu)
+map $host $b1_idp { default http://keycloak:8080; }
+map $host $b1_dss { default http://dss:8082; }
+
+server {
+    listen 80 default_server;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl default_server;
+    http2 on;
+    server_name ${B1_DOMAIN};
+    ssl_certificate     /certs/server.pem;
+    ssl_certificate_key /certs/server.key;
+    client_max_body_size 25m;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    location ~ ^/(telemetry/v1|ris/v1|v1/ct-sessions)/ { return 404; }
+    location = /metrics { return 404; }
+
+    # Bên cấp danh tính. Bảng quản trị và realm master không mở ra ngoài: dùng đường hầm SSH tới 127.0.0.1:8180.
+    location ~ ^/idp/(admin|realms/master)(/|$) { return 404; }
+    location /idp/ {
+        proxy_pass $b1_idp;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_buffer_size 64k;
+        proxy_buffers 8 64k;
+    }
+
+    location ~ /stream$ {
+        proxy_pass http://b1_api;
+        proxy_http_version 1.1;
+        proxy_set_header Connection $b1_conn;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        include /etc/nginx/b1-proxy-headers.inc;
+    }
+    location / {
+        limit_req zone=b1api burst=100 nodelay;
+        proxy_pass http://b1_api;
+        proxy_http_version 1.1;
+        proxy_set_header Connection $b1_conn;
+        include /etc/nginx/b1-proxy-headers.inc;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name dss.${B1_DOMAIN};
+    ssl_certificate     /certs/server.pem;
+    ssl_certificate_key /certs/server.key;
+    client_max_body_size 1m;
+
+    location ~ ^/(healthy|aux/v1/|dss/v1/|rid/v2/dss/|rid/v1/dss/) {
+        limit_req zone=b1api burst=100 nodelay;
+        proxy_pass $b1_dss;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+    location / { return 404; }
+}
+
+server {
+    listen 8443 ssl;
+    ssl_certificate        /certs/server.pem;
+    ssl_certificate_key    /certs/server.key;
+    ssl_client_certificate /certs/customer-ca.pem;
+    ssl_verify_client      on;
+    ssl_verify_depth       2;
+    client_max_body_size   1m;
+
+    location ~ ^/(telemetry/v1|v1/ct-sessions)/ {
+        proxy_pass http://b1_api;
+        proxy_http_version 1.1;
+        proxy_set_header Connection $b1_conn;
+        proxy_read_timeout 70s;
+        include /etc/nginx/b1-proxy-headers.inc;
+    }
+    location / { return 404; }
+}
+
+server {
+    listen 9443 ssl;
+    ssl_certificate        /certs/server.pem;
+    ssl_certificate_key    /certs/server.key;
+    ssl_client_certificate /certs/station-ca.pem;
+    ssl_verify_client      on;
+    ssl_verify_depth       2;
+    client_max_body_size   4m;
+
+    location /ris/v1/ {
+        proxy_pass http://b1_api;
+        proxy_http_version 1.1;
+        proxy_set_header Connection $b1_conn;
+        include /etc/nginx/b1-proxy-headers.inc;
+    }
+    location / { return 404; }
+}
