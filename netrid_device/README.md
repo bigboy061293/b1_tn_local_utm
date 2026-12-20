@@ -1,9 +1,27 @@
-# Thiết bị Network Remote ID (I-10) trên Raspberry Pi
+# Thiết bị Network Remote ID (I-10): bản tham chiếu cho Linux nhúng
 
-Giao thức I-10 đang là bản tạm của B1 (chờ Phụ lục 07). Chưa có thiết bị bán sẵn chạy giao thức này, nên dùng một
-Raspberry Pi gắn trên phương tiện bay làm thiết bị cấu hình giám hộ (guardian).
+Giao thức I-10 đang là bản tạm của B1 (chờ Phụ lục 07), mô tả trong `api/i10-netrid-device.openapi.yaml`. Thiết bị I-10
+**không bắt buộc là Raspberry Pi**: bất kỳ hệ thống nhúng nào gắn trên phương tiện, có đường dữ liệu di động và nói được
+MAVLink với bộ điều khiển bay đều dùng được, ví dụ ESP32/MCU + module LTE, máy tính nhúng + module LTE, Pi + 4G.
+Thư mục này là **bản tham chiếu bằng Python** cho thiết bị chạy Linux (Pi, máy tính nhúng). Thiết bị MCU tự cài giao thức
+theo các yêu cầu dưới đây.
 
-## Phần cứng
+## Yêu cầu tối thiểu cho mọi thiết bị I-10
+
+- HTTPS với TLS 1.3 tới cổng 443 của trung tâm, tin CA của trung tâm; đồng hồ đồng bộ (NTP hoặc GNSS) sai ≤1 s.
+- Khoá riêng ES256 (P-256) sinh và giữ trên thiết bị; khoá công khai được Trưởng bộ phận duyệt khi đăng ký thiết bị.
+- Ký mỗi yêu cầu: header `Authorization: Device <JWS ES256>` với các claim `htm`, `htu`, `bsha` (SHA-256 thân yêu cầu).
+- Gửi heartbeat có vị trí 1 Hz; hỏi vòng dài lấy can thiệp (`GET …/interventions?after=&wait=`).
+- Kiểm chữ ký JWS của can thiệp bằng khoá ký của B1 (`/v1/signing-keys`), `typ` = `b1.i10.intervention`, `aud` = mã
+  thiết bị, `seq` tăng dần; sai bất kỳ điều nào thì từ chối và ack `rejected`.
+- Chuyển LAND / RTL / HOLD sang bộ điều khiển bay (MAVLink: `MAV_CMD_NAV_LAND`, `MAV_CMD_NAV_RETURN_TO_LAUNCH`, chế độ
+  LOITER) rồi ack `accepted` hoặc `rejected` kèm lý do.
+- Đường di động tách khỏi liên kết điều khiển của khách (SIM riêng, khác nhà mạng nếu được).
+
+Ca kiểm cho mọi loại thiết bị: TC-NR-01..04 trong kế hoạch kiểm thử (LAND tới FC thật khi tháo cánh, từ chối lệnh giả
+100%, mất mạng 60 s, nguồn và nhiệt).
+
+## Phần cứng (bản tham chiếu Pi)
 
 - Raspberry Pi 4 hoặc 5 (hay Pi Zero 2 W cho phương tiện nhỏ), thẻ nhớ 16 GB, nguồn 5 V từ bộ nguồn của phương tiện.
 - Modem 4G/5G (HAT hoặc USB) với **SIM riêng, khác nhà mạng nếu được** so với liên kết điều khiển của khách.
