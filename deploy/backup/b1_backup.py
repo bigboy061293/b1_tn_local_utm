@@ -23,7 +23,9 @@ Biến môi trường:
                             (ví dụ "docker exec -u postgres b1-db"); B1_PG_USER (mặc định b1)
     B1_RECORDS_DIR          thư mục kho gói hồ sơ (records_dir của B1)
     B1_RESTIC_REPO          kho restic ngoài nơi đặt (ví dụ s3:https://…/b1); RESTIC_PASSWORD_FILE, AWS_ACCESS_KEY_ID,
-                            AWS_SECRET_ACCESS_KEY; B1_RESTIC_ARGS tham số thêm (chỉ ở bản sao số, ví dụ "--insecure-tls")
+                            AWS_SECRET_ACCESS_KEY; B1_RESTIC_ARGS tham số thêm (chỉ ở bản sao số, ví dụ "--insecure-tls").
+                            Để trống: chế độ chỉ kho cục bộ (tạm, khi chưa có kho ngoài): bỏ các bước restic
+    B1_KEEP_FULLS           số chuỗi bản sao giữ ở kho cục bộ (mặc định 2); WAL cũ hơn chuỗi giữ lại bị dọn
 Mã thoát khác 0 khi có bước lỗi; lỗi được ghi vào tệp tình trạng để B1 cảnh báo.
 """
 from __future__ import annotations
@@ -99,6 +101,10 @@ def restic(*args: str) -> list[str]:
     return ["restic", "-r", env("B1_RESTIC_REPO"), *shlex.split(os.environ.get("B1_RESTIC_ARGS", "")), *args]
 
 
+def offsite_enabled() -> bool:
+    return bool(os.environ.get("B1_RESTIC_REPO"))
+
+
 def local_dir() -> pathlib.Path:
     return pathlib.Path(env("B1_BACKUP_DIR"))
 
@@ -135,6 +141,8 @@ def start_wal(label: str) -> str | None:
 
 def push_offsite(what: str) -> bool:
     """Chụp toàn bộ kho cục bộ (bản sao CSDL, WAL, gói hồ sơ) vào kho ngoài nơi đặt."""
+    if not offsite_enabled():
+        return True  # chế độ chỉ kho cục bộ: tệp tình trạng không có mục offsite, B1 vẫn cảnh báo thiếu bản ngoài nơi đặt
     r = run(restic("backup", str(local_dir()), "--tag", "b1", "--json", "--quiet"))
     if r.returncode:
         for kind in ("db", "wal", "files"):
@@ -157,10 +165,11 @@ def push_offsite(what: str) -> bool:
 
 
 def cmd_init(a) -> int:
-    r = run(restic("init"))
-    if r.returncode and "already" not in (r.stderr + r.stdout):
-        sys.stderr.write(r.stderr)
-        return 1
+    if offsite_enabled():
+        r = run(restic("init"))
+        if r.returncode and "already" not in (r.stderr + r.stdout):
+            sys.stderr.write(r.stderr)
+            return 1
     (local_dir() / "base").mkdir(parents=True, exist_ok=True)
     (local_dir() / "records").mkdir(parents=True, exist_ok=True)
     return 0
@@ -224,8 +233,9 @@ def cmd_verify(a) -> int:
         v = run(pg("pg_verifybackup", "-n", f"{db_dir()}/base/{c[0]['label']}"))
         rc |= v.returncode != 0
         sys.stderr.write(v.stdout + v.stderr)
-    r = run(restic("check"))
-    rc |= r.returncode != 0
+    if offsite_enabled():
+        r = run(restic("check"))
+        rc |= r.returncode != 0
     with status() as st:
         st["verify"] = {"at": now(), "ok": rc == 0, "full": c[0]["label"] if c else None}
     return int(rc)
@@ -234,13 +244,16 @@ def cmd_verify(a) -> int:
 def cmd_prune(a) -> int:
     items = bases()
     fulls = [i for i, b in enumerate(items) if b["type"] == "full"]
-    if len(fulls) > 2:
-        keep_from = fulls[-2]
+    keep = max(1, int(os.environ.get("B1_KEEP_FULLS", "2")))
+    if len(fulls) > keep:
+        keep_from = fulls[-keep]
         for b in items[:keep_from]:
             shutil.rmtree(local_dir() / "base" / b["label"])
         oldest = start_wal(items[keep_from]["label"])
         if oldest:
             run(pg("pg_archivecleanup", f"{db_dir()}/wal", oldest))
+    if not offsite_enabled():
+        return 0
     r = run(restic("forget", "--tag", "b1", "--keep-within", "35d", "--prune"))
     return int(r.returncode != 0)
 

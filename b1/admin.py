@@ -42,6 +42,15 @@ def main() -> int:
     ma.add_argument("--name", required=True)
     ma.add_argument("--role", required=True, choices=["ris_station", "province_portal", "customer_operator", "customer_training"])
     ma.add_argument("--org", help="mã tổ chức của khách (vai trò customer_*)")
+    us = sub.add_parser("user", help="tài khoản người với vai trò bất kỳ (chạy lại được: thêm vai trò còn thiếu)")
+    us.add_argument("--issuer", required=True)
+    us.add_argument("--subject", required=True)
+    us.add_argument("--name", required=True)
+    us.add_argument("--role", action="append", required=True, choices=[r.value for r in Role])
+    us.add_argument("--org-name", help="đơn vị; chưa có thì tạo")
+    us.add_argument("--org-kind", choices=["corridor", "customer", "regulator", "auditor"], default="customer")
+    us.add_argument("--customer-profile", choices=["operator", "training"],
+                    help="tạo luôn hồ sơ khách hàng (registry) cho đơn vị khách, để thử nghiệm")
     ds = sub.add_parser("db-setup", help="chạy bằng tài khoản chủ sở hữu CSDL: tạo lược đồ, cấp quyền cho tài khoản ứng dụng")
     ds.add_argument("--app-role", required=True)
     sc = sub.add_parser("security-check")
@@ -111,6 +120,8 @@ def main() -> int:
             r = audit.verify_chain()
         print(json.dumps(r, ensure_ascii=False))
         return 0 if r["ok"] else 1
+    if a.cmd == "user":
+        return _user(a, sm, audit)
     role = Role(a.role) if a.cmd == "machine-account" else Role.IT_ENGINEER
     org = uuid.UUID(a.org) if a.cmd == "machine-account" and a.org else None
     if role in (Role.CUSTOMER_OPERATOR, Role.CUSTOMER_TRAINING) and org is None:
@@ -129,6 +140,43 @@ def main() -> int:
                  target_id=u.id, after={"subject": a.subject, "display_name": a.name, "roles": [role.value],
                                         "org_id": str(org) if org else None})
     print(u.id)
+    return 0
+
+
+def _user(a, sm, audit) -> int:
+    from b1.identity.models import Organization
+    from b1.registry.models import Customer
+
+    roles = [Role(r) for r in a.role]
+    if any(r in (Role.CUSTOMER_OPERATOR, Role.CUSTOMER_TRAINING) for r in roles) and not a.org_name:
+        print("vai trò của khách cần --org-name")
+        return 2
+    with sm() as s:
+        org = None
+        if a.org_name:
+            org = s.scalar(select(Organization).where(Organization.name == a.org_name))
+            if org is None:
+                org = Organization(name=a.org_name, kind=a.org_kind)
+                s.add(org)
+                s.flush()
+            if a.customer_profile and not s.scalar(select(Customer).where(Customer.org_id == org.id)):
+                s.add(Customer(org_id=org.id, name=a.org_name, kind=a.customer_profile))
+        u = s.scalar(select(UserAccount).where(UserAccount.issuer == a.issuer, UserAccount.subject == a.subject))
+        created = u is None
+        if created:
+            u = UserAccount(issuer=a.issuer, subject=a.subject, display_name=a.name, org_id=org.id if org else None)
+            s.add(u)
+            s.flush()
+        have = {r.role for r in s.scalars(select(RoleAssignment).where(RoleAssignment.user_id == u.id, RoleAssignment.valid_to.is_(None)))}
+        added = [r.value for r in roles if r.value not in have]
+        s.add_all(RoleAssignment(user_id=u.id, role=r) for r in added)
+        s.commit()
+        uid, oid = u.id, (org.id if org else None)
+    if created or added:
+        audit.record(SYSTEM, "identity.user.create" if created else "identity.role.grant", target_type="user", target_id=uid,
+                     after={"subject": a.subject, "display_name": a.name, "roles_added": added,
+                            "org_id": str(oid) if oid else None})
+    print(uid)
     return 0
 
 

@@ -8,10 +8,13 @@
 #   sudo deploy/vps/b1ctl.sh customer kh-abc [--org <mã tổ chức B1>]            # chứng chỉ, tài khoản máy telemetry của khách
 #   sudo deploy/vps/b1ctl.sh wg-peer gcs-kh-abc                                  # cấu hình WireGuard cho trạm điều khiển (MAVLink)
 #   sudo deploy/vps/b1ctl.sh uss-client uss-kh-abc uss.kh-abc.vn                 # USS của khách gọi DSS và USS của B1
-#   sudo deploy/vps/b1ctl.sh backup-setup --repo s3:https://… --key-id … --secret-file …
+#   sudo deploy/vps/b1ctl.sh backup-setup --repo s3:https://… --key-id … --secret-file …   # hoặc --local (tạm, chỉ trên máy)
+#   sudo deploy/vps/b1ctl.sh user kh.a "Họ tên" --role customer_operator --org "Công ty A" [--customer-profile operator]
+#   sudo deploy/vps/b1ctl.sh test-users                                         # mỗi vai trò một tài khoản thử, mật khẩu ở /etc/b1/out/users.tsv
+#   sudo deploy/vps/b1ctl.sh mfa off | on                                       # tạm cho đăng nhập chỉ bằng mật khẩu / bật lại OTP
 #   sudo deploy/vps/b1ctl.sh status | up | down | logs [dịch vụ] | update
 #
-# Bí mật nằm ở /etc/b1 (quyền 700), không bao giờ trong kho mã. Lệnh nào cũng chạy lại được (không tạo trùng).
+# Bí mật nằm ở /etc/b1 (vps.env, secrets/ chỉ root đọc), không bao giờ trong kho mã. Lệnh nào cũng chạy lại được (không tạo trùng).
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -317,11 +320,25 @@ cmd_install() {
   log "chạy CSDL, Keycloak, cổng vào"
   compose up -d db keycloak ingress mosquitto
   kc_setup
+  monitoring_setup
   log "chạy toàn bộ"
   compose up -d
   install_cron
   cmd_status
   log "xong. Tạo tài khoản quản trị: sudo $0 admin-user <tên đăng nhập> \"Họ tên\""
+}
+
+# ---------------------------------------------------------------- giám sát (Prometheus, Alertmanager, Grafana)
+monitoring_setup() {
+  local m="$ETC/monitoring"
+  install -d -m 755 "$m"
+  [ -n "$(envget B1_GRAFANA_ADMIN_PASSWORD)" ] || envset B1_GRAFANA_ADMIN_PASSWORD "$(rand)"
+  # Prometheus và Alertmanager chạy với uid 65534 (nobody)
+  (umask 077; printf '%s' "$(envget B1_METRICS_TOKEN)" > "$m/b1-metrics.token")
+  [ -f "$m/alertmanager.yml" ] || cp "$REPO/deploy/monitoring/alertmanager.yml" "$m/alertmanager.yml"
+  [ -f "$m/smtp.pass" ] || : > "$m/smtp.pass"
+  chown 65534:65534 "$m/b1-metrics.token" "$m/smtp.pass" "$m/alertmanager.yml"
+  chmod 600 "$m/b1-metrics.token" "$m/smtp.pass"; chmod 644 "$m/alertmanager.yml"
 }
 
 install_cron() {
@@ -346,6 +363,53 @@ cmd_admin_user() {
   issuer="https://$(envget B1_DOMAIN)/idp/realms/b1"
   b1admin bootstrap --issuer "$issuer" --subject "$sub" --name "$name" || true
   log "đăng nhập: https://$(envget B1_DOMAIN)/ops/ ; tài khoản có vai trò Kỹ sư CNTT, cấp vai trò khác trong B1"
+}
+
+# ---------------------------------------------------------------- tài khoản người dùng (vai trò bất kỳ), bộ tài khoản thử
+kc_user() {  # kc_user <tên đăng nhập> <mật khẩu|""> : tạo người dùng realm b1 nếu chưa có, in sub
+  local user=$1 pw=$2
+  if ! kc get users -r b1 -q username="$user" -q exact=true --fields id | grep -q '"id"'; then
+    local ra='["CONFIGURE_TOTP"]'   # MFA bật: cài OTP ở lần đăng nhập đầu; `mfa off`: không bắt cài
+    case "$(envget B1_MFA_AMR_VALUES)" in *pwd*) ra='[]';; esac
+    kc create users -r b1 -s username="$user" -s enabled=true -s "requiredActions=$ra" >/dev/null 2>&1
+    [ -z "$pw" ] || kc set-password -r b1 --username "$user" --new-password "$pw" >/dev/null 2>&1
+  fi
+  kc get users -r b1 -q username="$user" -q exact=true --fields id | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["id"])'
+}
+
+cmd_user() {  # user <tên đăng nhập> "Họ tên" --role r [--role r2] [--org "Tên đơn vị" [--org-kind k] [--customer-profile operator|training]]
+  need_root
+  local user=$1 name=$2; shift 2
+  local args=() pw sub
+  while [ $# -gt 0 ]; do case $1 in
+    --role) args+=(--role "$2"); shift 2;; --org) args+=(--org-name "$2"); shift 2;;
+    --org-kind) args+=(--org-kind "$2"); shift 2;; --customer-profile) args+=(--customer-profile "$2"); shift 2;;
+    *) die "tham số lạ $1";; esac; done
+  kc_login 2>/dev/null
+  pw=""
+  kc get users -r b1 -q username="$user" -q exact=true --fields id | grep -q '"id"' || pw=$(rand 14)
+  sub=$(kc_user "$user" "$pw")
+  b1admin user --issuer "https://$(envget B1_DOMAIN)/idp/realms/b1" --subject "$sub" --name "$name" "${args[@]}" >/dev/null
+  [ -z "$pw" ] || { printf '%s\t%s\t%s\n' "$user" "$pw" "$name" >> "$OUT/users.tsv"; chmod 600 "$OUT/users.tsv"; }
+  if [ -n "$pw" ]; then log "$user: tạo mới, mật khẩu $pw"; else log "$user: đã có, chỉ thêm vai trò còn thiếu"; fi
+}
+
+cmd_test_users() {  # bộ tài khoản thử, mỗi vai trò một người; mật khẩu ghi vào $OUT/users.tsv
+  need_root
+  local hl="Ban quản lý hành lang Tây Ninh (thử)"
+  cmd_user tp.hanhlang "Trưởng bộ phận hành lang (thử)" --role corridor_head --org "$hl" --org-kind corridor
+  cmd_user cb.antoan "Cán bộ an toàn bay trực ban (thử)" --role duty_safety_officer --org "$hl" --org-kind corridor
+  cmd_user ks.vtm "Kỹ sư vô tuyến và mạng (thử)" --role radio_network_engineer --org "$hl" --org-kind corridor
+  cmd_user ks.cntt "Kỹ sư công nghệ thông tin (thử)" --role it_engineer --org "$hl" --org-kind corridor
+  cmd_user ktv.baythu "Kỹ thuật viên bay thử (thử)" --role flight_test_technician --org "$hl" --org-kind corridor
+  cmd_user dp.tamthap "Điều phối bay tầm thấp (thử)" --role low_altitude_coordination --org "Bộ phận điều phối bay tầm thấp (thử)" --org-kind regulator
+  cmd_user qp.giamsat "Cán bộ Bộ Quốc phòng (thử)" --role regulator --org "Bộ Quốc phòng (thử)" --org-kind regulator
+  cmd_user ca.giamsat "Cán bộ Bộ Công an (thử)" --role regulator --org "Bộ Công an (thử)" --org-kind regulator
+  cmd_user kt.kiemtoan "Kiểm toán viên (thử)" --role auditor --org "Đơn vị kiểm toán (thử)" --org-kind auditor
+  cmd_user kh.khaithac "Nhà khai thác bay A (thử)" --role customer_operator --org "Công ty bay thử A" --customer-profile operator
+  cmd_user kh.khaithac2 "Nhà khai thác bay B (thử)" --role customer_operator --org "Công ty bay thử B" --customer-profile operator
+  cmd_user kh.daotao "Trường đào tạo bay C (thử)" --role customer_training --org "Trường đào tạo bay C" --customer-profile training
+  log "mật khẩu: $OUT/users.tsv (chỉ root đọc). Đăng nhập: https://$(envget B1_DOMAIN)/ops/ (cán bộ), /portal/ (khách)"
 }
 
 cmd_station() {
@@ -425,12 +489,15 @@ cmd_uss_client() {
   log "USS $id: token https://$d/idp/realms/utm/protocol/openid-connect/token, client_id $id, secret $secret, DSS https://dss.$d"
 }
 
-cmd_backup_setup() {
+cmd_backup_setup() {  # --repo s3:… --key-id … --secret-file …  |  --local (tạm: chỉ kho cục bộ, chưa có bản ngoài máy)
   need_root
-  local repo="" kid="" sfile=""
+  local repo="" kid="" sfile="" local_only=0
   while [ $# -gt 0 ]; do case $1 in --repo) repo=$2; shift 2;; --key-id) kid=$2; shift 2;; --secret-file) sfile=$2; shift 2;;
-    *) die "tham số lạ $1";; esac; done
-  [ -n "$repo" ] && [ -n "$kid" ] && [ -f "$sfile" ] || die "cần --repo s3:https://… --key-id … --secret-file tệp-chứa-secret"
+    --local) local_only=1; shift;; *) die "tham số lạ $1";; esac; done
+  if [ $local_only = 0 ]; then
+    [ -n "$repo" ] && [ -n "$kid" ] && [ -f "$sfile" ] || die "cần --repo s3:https://… --key-id … --secret-file tệp-chứa-secret (hoặc --local)"
+    command -v restic >/dev/null || die "chưa có restic (apt install restic)"
+  fi
   [ -f "$ETC/restic.pass" ] || (umask 077; rand 40 > "$ETC/restic.pass")
   umask 077
   cat > "$ETC/backup.env" <<EOF
@@ -440,18 +507,61 @@ B1_BACKUP_DIR_DB=/backup
 B1_PG_EXEC="docker exec -u postgres b1-db"
 B1_PG_USER=b1
 B1_RECORDS_DIR=/srv/b1/records
+EOF
+  if [ $local_only = 0 ]; then
+    cat >> "$ETC/backup.env" <<EOF
 B1_RESTIC_REPO=$repo
 RESTIC_PASSWORD_FILE=$ETC/restic.pass
 AWS_ACCESS_KEY_ID=$kid
 AWS_SECRET_ACCESS_KEY=$(cat "$sfile")
 EOF
+  fi
   umask 022
   set -a; . "$ETC/backup.env"; set +a
   python3 "$REPO/deploy/backup/b1_backup.py" init || true
-  sed -e "s|/opt/b1/deploy/backup/b1_backup.py|python3 $REPO/deploy/backup/b1_backup.py|" -e 's/^\(\S\+ \S\+ \S\+ \S\+ \S\+\)  b1 /\1  root /' \
+  sed -e "s|/opt/b1/deploy/backup/b1_backup.py|python3 $REPO/deploy/backup/b1_backup.py|" -E -e 's/^((\S+\s+){5})b1 /\1root /' \
       -e "s|/etc/b1/backup.env|$ETC/backup.env|g" "$REPO/deploy/backup/b1-backup.cron" > /etc/cron.d/b1-backup
+  if [ $local_only = 1 ]; then
+    # Chỉ kho cục bộ trên cùng ổ: bản đầy đủ mỗi ngày, giữ 2 chuỗi, nên WAL chỉ còn khoảng 2 ngày (không đầy đĩa)
+    sed -i -e 's/^15 1 \* \* 0 /15 1 * * * /' -e '/db --type incr/d' /etc/cron.d/b1-backup
+  fi
   python3 "$REPO/deploy/backup/b1_backup.py" db --type full
-  log "sao lưu đã chạy lần đầu; lịch ở /etc/cron.d/b1-backup. Giữ một bản $ETC/restic.pass ngoài máy chủ"
+  python3 "$REPO/deploy/backup/b1_backup.py" prune || true
+  if [ $local_only = 1 ]; then
+    log "sao lưu CHỈ CỤC BỘ (chưa có bản ngoài máy): mất VPS là mất dữ liệu. Chạy lại với --repo khi có kho S3"
+  else
+    log "sao lưu đã chạy lần đầu; lịch ở /etc/cron.d/b1-backup. Giữ một bản $ETC/restic.pass ngoài máy chủ"
+  fi
+}
+
+# ---------------------------------------------------------------- tạm tắt / bật lại OTP
+cmd_mfa() {  # mfa off|on: giữ nguyên mã OTP người dùng đã cài
+  need_root
+  local req
+  case ${1:-} in
+    off) envset B1_MFA_AMR_VALUES '["pwd","mfa","otp","hwk","swk"]'; req=DISABLED;;
+    on) sed -i '/^B1_MFA_AMR_VALUES=/d' "$ENVF"; req=CONDITIONAL;;
+    *) die "mfa off|on";;
+  esac
+  kc_login
+  kc get authentication/flows/browser/executions -r b1 | python3 -c '
+import json,sys
+for e in json.load(sys.stdin):
+    if e.get("authenticationFlow") and any(k in e.get("displayName", "") for k in ("2FA", "OTP")): print(e["id"])' | while read -r ex; do
+    kc update authentication/flows/browser/executions -r b1 -b "{\"id\":\"$ex\",\"requirement\":\"$req\"}" >/dev/null
+  done
+  if [ "$1" = off ]; then
+    kc get users -r b1 --fields id,requiredActions -l 1000 | python3 -c '
+import json,sys
+for u in json.load(sys.stdin):
+    if "CONFIGURE_TOTP" in u.get("requiredActions", []):
+        print(u["id"], json.dumps([a for a in u["requiredActions"] if a != "CONFIGURE_TOTP"]))' | while read -r id ra; do
+      kc update "users/$id" -r b1 -s "requiredActions=$ra" >/dev/null
+    done
+  fi
+  kc update authentication/required-actions/CONFIGURE_TOTP -r b1 -s "defaultAction=$([ "$1" = on ] && echo true || echo false)" >/dev/null
+  compose up -d api
+  log "MFA $1 (bước OTP của Keycloak: $req)"
 }
 
 cmd_status() {
@@ -464,8 +574,10 @@ cmd_status() {
 
 cmd_update() {
   need_root
-  git -C "$REPO" pull --ff-only
+  if [ -d "$REPO/.git" ]; then git -C "$REPO" pull --ff-only
+  else log "$REPO không phải bản git: dùng mã đang có (chép bản mới vào đây trước khi update)"; fi
   docker build -q -t "b1-api:$(envget B1_VERSION)" "$REPO" >/dev/null
+  monitoring_setup
   compose up -d
 }
 
@@ -483,5 +595,8 @@ case ${1:-} in
   down) compose down;;
   logs) shift; compose logs -f --tail 200 "$@";;
   update) cmd_update;;
+  mfa) cmd_mfa "${2:-}";;
+  user) [ $# -ge 5 ] || die "user <tên đăng nhập> \"Họ tên\" --role <vai trò> [--org \"Tên đơn vị\"]"; shift; cmd_user "$@";;
+  test-users) cmd_test_users;;
   *) sed -n '2,15p' "$0"; exit 1;;
 esac

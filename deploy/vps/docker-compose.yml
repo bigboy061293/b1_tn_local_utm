@@ -4,7 +4,7 @@
 # Ba vùng mạng của Mục 8.3 trên một máy:
 #   dmz  : nginx (443, 8443, 9443), Mosquitto (8883), cổng MAVLink của B1 (UDP 14560, chỉ trên địa chỉ WireGuard)
 #   ops  : B1 API, PostgreSQL, Keycloak, DSS + YugabyteDB (không mở cổng ra ngoài)
-#   it   : Prometheus, Alertmanager, Grafana (tuỳ chọn: deploy/monitoring, chỉ nghe 127.0.0.1)
+#   it   : Prometheus, Alertmanager, Grafana (chỉ nghe 127.0.0.1: vào qua đường hầm SSH, xem README)
 # Tường lửa của máy (ufw) chỉ mở 22, 80, 443, 8443, 9443, 8883, UDP 51820.
 name: b1
 
@@ -16,6 +16,8 @@ x-b1-env: &b1env
   B1_JWKS_URL: https://${B1_DOMAIN}/idp/realms/b1/protocol/openid-connect/certs
   B1_PORTAL_CLIENT_ID: b1-portal
   B1_REQUIRE_MFA_ALL: "true"
+  # `b1ctl.sh mfa off` thêm pwd vào đây để tạm cho đăng nhập chỉ bằng mật khẩu; `mfa on` trả về mặc định
+  B1_MFA_AMR_VALUES: '${B1_MFA_AMR_VALUES:-["mfa","otp","hwk","swk"]}'
   B1_SIGNING_KEY_FILE: /run/b1/signing_key.pem
   B1_TRUSTED_PROXIES: '["172.31.1.10"]'
   B1_I02_CONNECTOR: manual
@@ -220,6 +222,59 @@ services:
       ops:
     restart: unless-stopped
 
+  # ---------------------------------------------------------------- giám sát hệ thống (Mục 8.1)
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: b1-prometheus
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=${B1_PROM_RETENTION:-90d}"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../monitoring/rules:/etc/prometheus/rules:ro
+      - ./rules:/etc/prometheus/rules-host:ro
+      - /etc/b1/monitoring/b1-metrics.token:/etc/prometheus/b1-metrics.token:ro
+      - promdata:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [ops]
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: b1-node-exporter
+    command: ["--path.rootfs=/host", "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)"]
+    pid: host
+    volumes:
+      - /:/host:ro
+    networks: [ops]
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: b1-alertmanager
+    volumes:
+      - /etc/b1/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - /etc/b1/monitoring/smtp.pass:/etc/alertmanager/smtp.pass:ro
+    ports: ["127.0.0.1:9093:9093"]
+    networks: [ops]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    container_name: b1-grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${B1_GRAFANA_ADMIN_PASSWORD}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+    networks: [ops]
+    restart: unless-stopped
+
 networks:
   ops:
     internal: false   # cần ra Internet: ảnh bản đồ, Keycloak gửi thư; không mở cổng nào vào
@@ -232,3 +287,5 @@ volumes:
   pgdata:
   ybdata:
   mqdata:
+  promdata:
+  grafanadata:
