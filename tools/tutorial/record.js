@@ -275,7 +275,7 @@ const VIDEOS = {
     await v.say("Chi tiết yêu cầu ghi rõ “Lịch sử chặn”: từng quy tắc chưa đạt (đăng ký, tình trạng kỹ thuật, CT-1…8, giấy phép…) và thời điểm kiểm.", 6000);
     // cán bộ xác nhận trên màn hình Hồ sơ
     const reqUrl = new URL(v.p.url());
-    await v.say("Trưởng bộ phận không có nút “duyệt yêu cầu bay”: việc của Trưởng bộ phận là làm cho hồ sơ đủ, trên màn hình Hồ sơ /ops/registry.", 3000);
+    await v.say("Trưởng bộ phận xử lý yêu cầu trên màn hình Hồ sơ /ops/registry: làm cho hồ sơ đủ, rồi duyệt (xếp lịch ngay) hoặc từ chối.", 3000);
     await v.as("head", "Trưởng bộ phận");
     await v.go("/ops/registry", "#pane table");
     await v.ring("#pane .card:first-child table", 600);

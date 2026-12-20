@@ -1,6 +1,6 @@
-// Duyệt hồ sơ (F-01) cho cán bộ: Trưởng bộ phận xác nhận giấy tờ, thiết bị quản lý hoạt động bay, lập hồ sơ khách hàng và xem
-// yêu cầu bay còn thiếu gì; Kỹ thuật viên bay thử ghi kết quả CT-1…8. Không có nút "duyệt yêu cầu bay": yêu cầu đủ hồ sơ được kỳ
-// xếp lịch tự xếp, việc của cán bộ là làm cho hồ sơ đủ (hoặc từ chối giấy tờ sai). Mọi thao tác ghi cần MFA, có nhật ký.
+// Duyệt hồ sơ (F-01) cho cán bộ: Trưởng bộ phận xác nhận giấy tờ, thiết bị quản lý hoạt động bay, lập hồ sơ khách hàng, xem
+// yêu cầu bay còn thiếu gì, duyệt (xếp ngay) hoặc từ chối yêu cầu đủ hồ sơ; Kỹ thuật viên bay thử ghi kết quả CT-1…8.
+// Yêu cầu không được duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp. Mọi thao tác ghi cần MFA, có nhật ký.
 import { accessToken, init, login, logout } from "./auth.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -64,14 +64,16 @@ async function todo() {
   $("#ntodo").textContent = n; $("#ntodo").hidden = !n;
   $("#pane").innerHTML = `
     <div class="card"><h2 style="margin-top:0">Yêu cầu bay đang chờ</h2>
-      <p class="muted">Không có nút duyệt yêu cầu bay. Yêu cầu đủ hồ sơ được kỳ xếp lịch tự động (16:00 các ngày làm việc) xếp theo thứ tự ưu tiên.
-        Việc của Trưởng bộ phận: xác nhận giấy tờ và thiết bị ở hai bảng dưới, để cột "Hồ sơ còn thiếu" trống. Kết quả CT-1…8 do Kỹ thuật viên bay thử ghi.</p>
-      ${reqs.length ? `<table class="acts"><tr><th>Số thứ tự</th><th>Khách hàng</th><th>Phương tiện</th><th>Khung bay</th><th>Khối</th><th>Trạng thái</th><th>Hồ sơ còn thiếu</th></tr>
+      <p class="muted">Hồ sơ còn thiếu: xác nhận giấy tờ và thiết bị ở hai bảng dưới (kết quả CT-1…8 do Kỹ thuật viên bay thử ghi).
+        Hồ sơ đủ: bấm <strong>Duyệt</strong> để xếp lịch ngay, không chờ kỳ 16:00; khung đã có người giữ thì không xếp được (ai duyệt trước được khung trước).
+        Yêu cầu không duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp theo thứ tự ưu tiên.</p>
+      ${reqs.length ? `<table class="acts"><tr><th>Số thứ tự</th><th>Khách hàng</th><th>Phương tiện</th><th>Khung bay</th><th>Khối</th><th>Trạng thái</th><th>Hồ sơ còn thiếu</th>${head ? "<th></th>" : ""}</tr>
         ${reqs.map((r) => { const ds = [...new Set(r.items.map((i) => i.day))].sort();
           return `<tr class="link" data-cust="${r.customer_id}"><td class="mono">${esc(r.queue_no)}</td><td>${esc(r.customer_name || "")}</td><td class="mono">${esc(r.uas_id)}</td>
           <td>${dayStr(ds[0])}${ds.length > 1 ? ` – ${dayStr(ds.at(-1))}` : ""} · ${r.items.length} khung</td><td>${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")}</td>
           <td>${badge(r.status)}${r.provisional && r.hold_until ? `<br><small class="muted">giữ chỗ đến ${when(r.hold_until)}</small>` : ""}</td>
-          <td>${r.missing.length ? `<ul class="miss">${r.missing.map((m) => `<li>${esc(RULE[m.rule] || m.rule)}${m.detail ? `: <span class="muted">${esc(m.detail)}</span>` : ""}</li>`).join("")}</ul>` : `<span class="badge ok">Đủ</span>`}</td></tr>`; }).join("")}
+          <td>${r.missing.length ? `<ul class="miss">${r.missing.map((m) => `<li>${esc(RULE[m.rule] || m.rule)}${m.detail ? `: <span class="muted">${esc(m.detail)}</span>` : ""}</li>`).join("")}</ul>` : `<span class="badge ok">Đủ</span>`}</td>
+          ${head ? `<td><div class="row">${r.missing.length ? "" : `<button class="primary" data-approve="${r.id}">Duyệt…</button>`}<button class="danger" data-rejectreq="${r.id}">Từ chối…</button></div></td>` : ""}</tr>`; }).join("")}
         </table><p class="muted">Bấm một dòng để mở hồ sơ khách hàng.</p>` : `<p class="muted">Không có yêu cầu bay nào đang chờ.</p>`}
     </div>
     <div class="card"><h2 style="margin-top:0">Giấy tờ chờ xác nhận <span class="badge ${rv.documents.length ? "warn" : ""}">${rv.documents.length}</span></h2>${docTable(rv.documents, true)}</div>
@@ -83,6 +85,55 @@ async function todo() {
     </div>`;
   $("#pane").querySelectorAll("tr.link").forEach((tr) => tr.addEventListener("click", () => { location.hash = `#/customers/${tr.dataset.cust}`; }));
   wireDocs(rv.documents); wireDevices();
+  $("#pane").querySelectorAll("[data-approve]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); approveDlg(reqs.find((r) => r.id === b.dataset.approve)); }));
+  $("#pane").querySelectorAll("[data-rejectreq]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); rejectReqDlg(reqs.find((r) => r.id === b.dataset.rejectreq)); }));
+}
+
+const ITEM_REASON = { BLOCK_TAKEN: "khối đã có chuyến", CORRIDOR_FULL: "hành lang đủ 2 chuyến", BLOCK_CLOSED: "khối chưa mở",
+  STATION_DOWN: "mất trạm RIS", MISSION_MODE: "nhiệm vụ an ninh – quốc phòng", AREA_TAKEN: "trùng vùng bay khu vực",
+  AREA_FULL: "đủ chuyến khu vực", AIRSPACE_TAKEN: "vùng không tách biệt", SLOT_PASSED: "đã qua giờ" };
+const slotText = (i) => `${dayStr(i.day)} ${new Date(i.starts_at).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" })}`;
+
+function approveDlg(r) {
+  const open = r.items.filter((i) => i.status === "requested");
+  dlg.innerHTML = `<form method="dialog" id="apf"><h2 style="margin-top:0">Duyệt yêu cầu <span class="mono">${esc(r.queue_no)}</span></h2>
+    <p>${esc(r.customer_name || "")} · <span class="mono">${esc(r.uas_id)}</span> · ${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")} · nhóm ưu tiên ${r.priority_group}</p>
+    <p>Khung sẽ xếp ngay: ${open.map((i) => esc(slotText(i))).join("; ")}.</p>
+    <p class="muted">B1 kiểm lại hồ sơ và giới hạn (1 chuyến mỗi khối, 2 chuyến toàn hành lang mỗi khung, nhiệm vụ, trạm RIS). Khung còn chỗ được xếp,
+      tạo chuyến "đã xếp lịch" và báo khách; khung đã có người giữ thì "Không xếp được". Không đẩy lịch đã xếp của người khác.</p>
+    <div id="aperr"></div>
+    <div class="inline" style="justify-content:flex-end;margin-top:12px"><button type="button" id="apc">Huỷ</button><button class="primary" id="apok" type="submit">Duyệt và xếp lịch</button></div></form>`;
+  $("#apc").addEventListener("click", () => dlg.close());
+  $("#apf").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    $("#apok").disabled = true;
+    try {
+      const x = await api(`/v1/scheduling/requests/${r.id}/approve`, { method: "POST" });
+      const ok = x.items.filter((i) => i.status === "scheduled").length;
+      const bad = x.items.filter((i) => i.status === "not_scheduled" && open.some((o) => o.id === i.id));
+      dlg.close();
+      toast(`${x.queue_no}: xếp được ${ok} khung${bad.length ? `; không xếp được ${bad.map((i) => `${slotText(i)} (${ITEM_REASON[i.last_reason] || i.last_reason})`).join(", ")}` : ""}`);
+      reload();
+    } catch (e) { $("#aperr").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; $("#apok").disabled = false; }
+  });
+  dlg.showModal();
+}
+
+function rejectReqDlg(r) {
+  dlg.innerHTML = `<form method="dialog" id="rqf"><h2 style="margin-top:0">Từ chối yêu cầu <span class="mono">${esc(r.queue_no)}</span></h2>
+    <p>${esc(r.customer_name || "")} · <span class="mono">${esc(r.uas_id)}</span>. Các khung chưa bay bị huỷ; khách nhận thông báo kèm lý do.</p>
+    <label for="rqn">Lý do (khách đọc được) *</label><textarea id="rqn" rows="3" minlength="5" maxlength="300" style="width:100%" required></textarea>
+    <div id="rqerr"></div>
+    <div class="inline" style="justify-content:flex-end;margin-top:12px"><button type="button" id="rqc">Huỷ</button><button class="danger" id="rqok" type="submit">Từ chối yêu cầu</button></div></form>`;
+  $("#rqc").addEventListener("click", () => dlg.close());
+  $("#rqf").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const note = $("#rqn").value.trim();
+    if (note.length < 5) { $("#rqerr").innerHTML = `<div class="alert bad">Ghi lý do (ít nhất 5 ký tự).</div>`; return; }
+    try { await api(`/v1/scheduling/requests/${r.id}/reject`, { method: "POST", body: { note } }); dlg.close(); toast(`Đã từ chối ${r.queue_no}`); reload(); }
+    catch (e) { $("#rqerr").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+  });
+  dlg.showModal();
 }
 
 function docTable(docs, withCustomer) {

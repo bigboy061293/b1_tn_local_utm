@@ -22,6 +22,9 @@ H=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json")
 # Trưởng bộ phận: việc chờ (giấy tờ, thiết bị chưa xác nhận), yêu cầu đang chờ kèm hồ sơ còn thiếu
 curl "${H[@]}" $B1/v1/registry/review
 curl "${H[@]}" "$B1/v1/scheduling/requests?status=provisional,queued,partial&with_missing=true"
+# Trưởng bộ phận: duyệt (xếp ngay) hoặc từ chối một yêu cầu
+curl "${H[@]}" -X POST $B1/v1/scheduling/requests/<mã yêu cầu>/approve
+curl "${H[@]}" -X POST $B1/v1/scheduling/requests/<mã yêu cầu>/reject -d '{"note":"Ngoài phạm vi đợt thử"}'
 
 # Trưởng bộ phận: lập hồ sơ khách hàng (tổ chức và tài khoản do kỹ sư CNTT tạo trước)
 curl "${H[@]}" -X POST $B1/v1/registry/customers -d '{"org_id":"<mã tổ chức>","name":"Công ty …","tier":"B"}'

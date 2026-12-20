@@ -202,3 +202,61 @@ def test_staff_request_list_with_missing(client, onboard):
     # khách hàng không nhận phần thiếu của người khác, chỉ thấy yêu cầu của mình
     mine = client.get("/v1/scheduling/requests", params={"with_missing": "true"}, headers=thin["customer"]).json()["items"]
     assert len(mine) == 1 and "missing" not in mine[0]
+
+
+def approve(client, o, rid, headers=None):
+    return client.post(f"/v1/scheduling/requests/{rid}/approve", headers=headers or o["staff"])
+
+
+def test_head_approves_request_and_it_is_scheduled_at_once(client, onboard):
+    o = onboard()
+    rid = submit(client, o, days=(1, 2)).json()["id"]  # cả khung ngày mai: duyệt không chờ kỳ 16:00
+    r = approve(client, o, rid)
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["status"] == "scheduled" and all(i["status"] == "scheduled" and i["flight_id"] for i in j["items"])
+    assert j["run"]["kind"] == "approval" and j["run"]["summary"]["scheduled"] == 2
+    flight = client.get(f"/v1/flights/{j['items'][0]['flight_id']}", headers=o["staff"]).json()
+    assert flight["state"] == "scheduled"
+    assert approve(client, o, rid).status_code == 409  # không còn khung chờ
+
+
+def test_first_approved_gets_the_slot(client, onboard):
+    a, b = onboard(tier="A"), onboard(tier="C")
+    ra = submit(client, a, days=(10,), group=1).json()["id"]  # ưu tiên cao hơn, đến trước
+    rb = submit(client, b, days=(10,), group=4).json()["id"]
+    assert approve(client, b, rb).json()["status"] == "scheduled"   # duyệt trước thì được khung trước
+    j = approve(client, a, ra).json()
+    assert j["status"] == "not_scheduled" and j["items"][0]["last_reason"] == "BLOCK_TAKEN"
+
+
+def test_approve_needs_complete_profile_and_corridor_head(client, onboard, make_user):
+    from b1.identity.roles import Role
+    thin = onboard(skip={"device"})
+    rid = submit(client, thin, days=(10,)).json()["id"]
+    r = approve(client, thin, rid)
+    assert r.status_code == 409 and "FLIGHT_MGMT_DEVICE" in r.text
+    o = onboard()
+    rid = submit(client, o, days=(11,)).json()["id"]
+    assert approve(client, o, rid, headers=o["customer"]).status_code == 403
+    _, dso = make_user(Role.DUTY_SAFETY_OFFICER)
+    assert approve(client, o, rid, headers=dso).status_code == 403
+    _, head_nomfa = make_user(Role.CORRIDOR_HEAD, mfa=False)
+    assert approve(client, o, rid, headers=head_nomfa).status_code == 403
+    # yêu cầu chưa duyệt vẫn được kỳ 16:00 xếp như cũ
+    assert run(client, o)["summary"].get("scheduled") == 1
+
+
+def test_head_rejects_with_reason(client, app, onboard):
+    o = onboard()
+    rid = submit(client, o, days=(10,)).json()["id"]
+    assert client.post(f"/v1/scheduling/requests/{rid}/reject", json={"note": "x"}, headers=o["staff"]).status_code == 422
+    assert client.post(f"/v1/scheduling/requests/{rid}/reject", json={"note": "Ngoài phạm vi thử nghiệm"},
+                       headers=o["customer"]).status_code == 403
+    r = client.post(f"/v1/scheduling/requests/{rid}/reject", json={"note": "Ngoài phạm vi thử nghiệm"}, headers=o["staff"])
+    assert r.status_code == 200, r.text
+    j = get(client, o, rid)
+    assert j["status"] == "rejected" and j["items"][0]["status"] == "cancelled" and j["items"][0]["last_reason"] == "REJECTED"
+    assert any(b["rule"] == "REJECTED" and b["detail"] == "Ngoài phạm vi thử nghiệm" for b in j["block_reasons"])
+    assert client.post(f"/v1/scheduling/requests/{rid}/cancel", headers=o["customer"]).status_code == 409
+    assert approve(client, o, rid).status_code == 409

@@ -62,12 +62,12 @@ Vào **Giấy tờ**, chọn loại, chọn giấy tờ của ai (khách hàng, 
 
 ![Năm giấy tờ đã nộp, chờ xác nhận](../huong-dan-su-dung/img/portal-giay-to.jpg)
 
-**Trưởng bộ phận làm gì khi có yêu cầu bay mới.** Trên B1 **không có nút duyệt yêu cầu bay**. Yêu cầu đủ hồ sơ nhận số chính
-thức và được kỳ xếp lịch 16:00 tự xếp ([Mục 3.5](#35-kỳ-xếp-lịch-và-xung-đột-lịch)); yêu cầu thiếu hồ sơ nhận số tạm `TAM-…` và chờ bổ sung. Việc của Trưởng bộ
-phận là làm cho hồ sơ đủ hoặc từ chối giấy tờ sai, trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA để thao tác):
+**Trưởng bộ phận làm gì khi có yêu cầu bay mới.** Yêu cầu đủ hồ sơ nhận số chính thức; yêu cầu thiếu hồ sơ nhận số tạm `TAM-…`
+và chờ bổ sung. Trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA để thao tác), Trưởng bộ phận làm cho hồ sơ đủ, rồi **duyệt**
+(xếp lịch ngay) hoặc **từ chối** yêu cầu. Yêu cầu không được duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp ([Mục 3.5](#35-kỳ-xếp-lịch-và-xung-đột-lịch)).
 
 1. Thẻ **Việc cần làm**, bảng **Yêu cầu bay đang chờ**: mỗi yêu cầu số tạm hoặc đang chờ xếp, kèm khách hàng, phương tiện, khung
-   bay, khối và cột **Hồ sơ còn thiếu** (cùng quy tắc kỳ xếp lịch dùng, mã ở bảng [Mục 3.4](#34-đặt-lịch-bay-khách-hàng)). Cột trống ("Đủ") là xong việc.
+   bay, khối và cột **Hồ sơ còn thiếu** (cùng quy tắc kỳ xếp lịch dùng, mã ở bảng [Mục 3.4](#34-đặt-lịch-bay-khách-hàng)). Cột ghi "Đủ" thì duyệt được (bước 6).
 2. Bảng **Giấy tờ chờ xác nhận**: bấm **Xem và xác nhận…**, đối chiếu số, hiệu lực, chủ giấy tờ, tệp đính kèm với bản khách gửi;
    bấm **Xác nhận đúng**, hoặc **Từ chối** kèm lý do (khách đọc được, nộp lại). Với giấy phép bay, giấy phép thử nghiệm, ghi hoặc sửa
    **phạm vi được phép bay** theo bản giấy phép (cần cho bay khu vực, [Mục 3.6](#36-bay-khu-vực-ngoài-hành-lang-khách-hàng-trưởng-bộ-phận)).
@@ -79,11 +79,23 @@ phận là làm cho hồ sơ đủ hoặc từ chối giấy tờ sai, trên mà
    (`/v1/ct-sessions`, official) tự ghi kết quả, không cần ghi tay.
 5. Khách bấm **Kiểm lại hồ sơ** trên Cổng để số tạm đổi thành số chính thức ngay; nếu khách không bấm, kỳ xếp lịch 16:00 vẫn kiểm
    lại mọi số tạm còn hạn giữ chỗ.
+6. **Duyệt.** Yêu cầu đủ hồ sơ có nút **Duyệt…**. Hộp thoại nhắc lại khách, phương tiện, khối và các khung sẽ xếp; bấm **Duyệt và
+   xếp lịch**. B1 kiểm lại hồ sơ (số tạm đủ thì lên số chính thức) rồi **xếp ngay** từng khung còn chờ, kể cả khung ngày mai sau
+   giờ chốt hay khung chiều nay chưa tới giờ, theo cùng giới hạn của kỳ 16:00: khối đang mở, **1 chuyến mỗi khối, 2 chuyến toàn
+   hành lang mỗi khung**, nhiệm vụ an ninh – quốc phòng, trạm RIS, vùng bay khu vực. Khung còn chỗ thành "Đã xếp lịch", có chuyến
+   bay chờ cho phép cất cánh, khách nhận thông báo; khung đã có chuyến khác thì "Không xếp được" kèm lý do. **Ai duyệt trước được
+   khung trước**: duyệt không xét nhóm ưu tiên, hạng khách, và không đẩy lịch đã xếp của người khác. Hồ sơ chưa đủ thì B1 từ chối
+   duyệt và nêu mục còn thiếu.
+7. **Từ chối.** Nút **Từ chối…** có ở mọi yêu cầu đang chờ; phải ghi lý do (ít nhất 5 ký tự). Yêu cầu chuyển "Bị từ chối", các
+   khung chưa bay bị huỷ, khách nhận thông báo kèm lý do; lý do hiện trong "Lịch sử chặn" trên Cổng. Khách muốn bay thì nộp yêu
+   cầu mới.
 
 Bấm một dòng yêu cầu để mở **hồ sơ khách hàng**: phương tiện (thiết bị, số bài CT còn hiệu lực trên 8), người điều khiển, mọi giấy
 tờ và trạng thái. Cán bộ khác và cơ quan quản lý mở được màn hình này nhưng chỉ xem.
 
 ![Màn hình Hồ sơ: yêu cầu đang chờ và hồ sơ còn thiếu, giấy tờ và thiết bị chờ xác nhận](../huong-dan-su-dung/img/hs-viec-can-lam.jpg)
+
+![Duyệt yêu cầu: xếp lịch ngay](../huong-dan-su-dung/img/hs-duyet-yeu-cau.jpg)
 
 ![Xem và xác nhận một giấy tờ](../huong-dan-su-dung/img/hs-xac-nhan-giay-to.jpg)
 
@@ -132,7 +144,9 @@ chỗ thì yêu cầu hết hiệu lực. Nút **Huỷ yêu cầu** huỷ các k
 
 ### 3.5 Kỳ xếp lịch và xung đột lịch
 
-**Kỳ xếp lịch 16:00** các ngày làm việc (tự chạy; Trưởng bộ phận chạy tay được bằng `POST /v1/scheduling/runs`):
+**Kỳ xếp lịch 16:00** các ngày làm việc (tự chạy; Trưởng bộ phận chạy tay được bằng `POST /v1/scheduling/runs`) xếp mọi yêu cầu
+chưa được duyệt tay. Yêu cầu Trưởng bộ phận đã duyệt ([Mục 3.3](#33-nộp-giấy-tờ-khách-hàng-và-xác-nhận-trưởng-bộ-phận), bước 6) được xếp ngay lúc duyệt, kỳ 16:00 không xếp lại; khung đã
+xếp bằng duyệt chiếm chỗ như mọi khung đã xếp khác.
 
 1. Kiểm lại mọi số tạm và yêu cầu đang chờ; thiếu thì chặn và ghi lý do.
 2. Xếp theo thứ tự: **nhóm ưu tiên → quyền đặt lại còn hạn → hạng khách hàng A, B, C → thời điểm đến**.
@@ -152,6 +166,7 @@ lại khung đã xếp cho người khác; chỉ nhiệm vụ an ninh – quốc
 | Hồ sơ chưa đủ (`INELIGIBLE`) | Một mã chặn ở [Mục 3.4](#34-đặt-lịch-bay-khách-hàng) | Bổ sung, bấm "Kiểm lại hồ sơ" |
 | Không qua xác nhận cuối T − 3 (`FINAL_CHECK_FAILED`) | Thiếu bảo hiểm hoặc hồ sơ hết hạn | Bổ sung, đặt lại |
 | Đã qua khung (`SLOT_PASSED`) | Không còn kỳ xếp lịch nào trước ngày bay (đặt sau giờ chốt, [Mục 3.4](#34-đặt-lịch-bay-khách-hàng)) | Đặt ngày khác, hoặc nhờ Trưởng bộ phận chạy kỳ xếp lịch bằng tay |
+| Trưởng bộ phận từ chối (`REJECTED`) | Yêu cầu bị từ chối, lý do ở "Lịch sử chặn" | Sửa theo lý do, nộp yêu cầu mới |
 | Trạm RIS mất (`STATION_DOWN`) | Khối bị khoá do trạm giáp khối mất ([Mục 7](07-Suy-giam-he-thong.md)) | Chờ kỳ sau |
 | Chế độ nhiệm vụ (`MISSION_MODE`) | Vùng, khung giờ thuộc nhiệm vụ an ninh – quốc phòng | Đặt lại (có quyền ưu tiên) |
 

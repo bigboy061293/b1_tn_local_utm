@@ -2086,6 +2086,108 @@
     }
    }
   },
+  "/v1/scheduling/requests/{request_id}/approve": {
+   "post": {
+    "tags": [
+     "Xếp lịch"
+    ],
+    "summary": "Approve",
+    "description": "Trưởng bộ phận duyệt yêu cầu đủ hồ sơ: xếp ngay các khung còn chờ (cùng giới hạn khối, hành lang như kỳ 16:00), tạo\nchuyến \"đã xếp lịch\" và báo khách. Ai duyệt trước được khung trước. Hồ sơ chưa đủ hoặc không còn khung chờ: 409.",
+    "operationId": "approve_v1_scheduling_requests__request_id__approve_post",
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Request Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Approve V1 Scheduling Requests  Request Id  Approve Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/scheduling/requests/{request_id}/reject": {
+   "post": {
+    "tags": [
+     "Xếp lịch"
+    ],
+    "summary": "Reject",
+    "description": "Trưởng bộ phận từ chối yêu cầu, ghi lý do: huỷ các khung chưa bay (và chuyến đã xếp), báo khách.",
+    "operationId": "reject_v1_scheduling_requests__request_id__reject_post",
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Request Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RejectBody"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Reject V1 Scheduling Requests  Request Id  Reject Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/scheduling/availability": {
    "get": {
     "tags": [
@@ -10377,6 +10479,22 @@
      "reason"
     ],
     "title": "RegistrationIn"
+   },
+   "RejectBody": {
+    "properties": {
+     "note": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 5,
+      "title": "Note",
+      "description": "Lý do, khách hàng đọc được"
+     }
+    },
+    "type": "object",
+    "required": [
+     "note"
+    ],
+    "title": "RejectBody"
    },
    "RejectIn": {
     "properties": {
