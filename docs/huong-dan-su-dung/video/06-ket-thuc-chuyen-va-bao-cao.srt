@@ -1,0 +1,47 @@
+1
+00:00:06,165 --> 00:00:23,155
+Chuyến TWIN-20261211-6496 hoàn thành nhiệm vụ bay: người điều khiển cho phương tiện hạ cánh tại điểm cuối (chế độ LAND).
+
+2
+00:00:23,155 --> 00:00:40,195
+Phương tiện tắt động cơ liên tục 10 giây: B1 chuyển chuyến sang “đã hạ cánh”, chuyến rời bảng đang bay, ý định bay trên DSS kết thúc.
+
+3
+00:00:40,195 --> 00:00:44,097
+Trưởng bộ phận đóng Khối 1 khi đã hạ cánh hết. B1 từ chối đóng khi còn chuyến đã cho phép hoặc đang bay trong khối.
+
+4
+00:00:44,097 --> 00:00:47,858
+Bấm lần nữa trong 4 giây để xác nhận (không dùng hộp thoại của trình duyệt).
+
+5
+00:00:47,858 --> 00:00:51,013
+Khối 1 về màu xám, kế hoạch chuyển sang “Đã xong”.
+
+6
+00:00:51,013 --> 00:00:57,063
+Báo cáo kết quả bay thử: B1 lập nháp ngay sau khi có gói hồ sơ, gồm 11 nhóm nội dung tính từ dữ liệu bay, kèm hạn ký.
+
+7
+00:00:57,063 --> 00:01:07,878
+Các nhóm số liệu (cất, hạ cánh, quãng đường, tuân thủ tuyến, cảnh báo, lệnh, đường truyền…) do B1 tính, người dùng không sửa; chỉ viết mục tiêu, kết luận, ghi chú.
+
+8
+00:01:07,878 --> 00:01:13,494
+Trưởng bộ phận đánh dấu đã đọc và “Ký báo cáo”. B1 lưu PDF, chữ ký và mã băm; báo cáo đã ký không sửa được.
+
+9
+00:01:13,494 --> 00:01:16,668
+Có liên kết tải “PDF đã ký” và “Phát lại đúng gói này”.
+
+10
+00:01:16,668 --> 00:01:21,282
+Phát lại: chọn chuyến, B1 mở gói hồ sơ (telemetry, Remote ID, ADS-B, cảnh báo, lệnh) đã niêm phong bằng mã băm.
+
+11
+00:01:21,282 --> 00:01:29,286
+Phát 10×, kéo thanh thời gian, nhảy tới từng sự kiện để giải trình sau chuyến bay.
+
+12
+00:01:29,286 --> 00:01:34,292
+Hết phần hướng dẫn. Chi tiết từng bước, phân quyền và câu hỏi thường gặp: xem tài liệu “Hướng dẫn sử dụng B1”.

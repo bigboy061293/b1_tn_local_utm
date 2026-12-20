@@ -1,0 +1,51 @@
+1
+00:00:07,863 --> 00:00:15,410
+Trang vận hành /ops/ “Vùng trời”: bản đồ 4 khối của hành lang, tô màu theo trạng thái, cập nhật trực tiếp theo luồng sự kiện.
+
+2
+00:00:15,410 --> 00:00:21,918
+Xanh: đang kích hoạt. Vàng: đã hiệp đồng, chờ kích hoạt. Xám: chưa kích hoạt. Đỏ: rào địa lý cứng. Khối 2–4 đã kích hoạt; Khối 1 thì chưa.
+
+3
+00:00:21,918 --> 00:00:28,197
+Trưởng bộ phận lập kế hoạch: “Lập theo lịch đã xếp” gom mọi chuyến trong một ngày; ở đây lập thủ công Khối 1 cho khung giờ bay hôm nay.
+
+4
+00:00:28,197 --> 00:00:34,741
+Kế hoạch mới ở trạng thái “Đã lập”, chụp lại tầng độ cao 20–150 m so với mặt đất và danh sách chuyến.
+
+5
+00:00:34,741 --> 00:00:42,269
+“Gói dữ liệu”: mã khối, tầng, khung giờ, toạ độ đỉnh WGS84, thông tin chuyến. Tải được dạng văn bản (đưa vào công văn), GeoJSON và ED-269, cùng một mã băm SHA-256.
+
+6
+00:00:42,269 --> 00:00:50,094
+Sau khi gửi gói cho cơ quan điều hành bay, ghi kết quả hiệp đồng: số công văn, cơ quan; kết quả gắn với mã băm của đúng gói đã gửi.
+
+7
+00:00:50,094 --> 00:00:54,693
+Khối 1 chuyển vàng: đã hiệp đồng. Kích hoạt được sớm nhất 60 phút trước giờ bắt đầu.
+
+8
+00:00:54,693 --> 00:00:59,774
+Khối 1 chuyển xanh ngay trên bản đồ. Rào địa lý theo ranh khối đang kích hoạt tự áp dụng và không tắt được.
+
+9
+00:00:59,774 --> 00:01:08,798
+Thao tác qua API · Cho phép cất cánh (F-04)
+
+10
+00:01:08,798 --> 00:01:15,305
+Thiếu điều kiện nào B1 trả 409 kèm danh sách: ngoài danh mục, B1 tự kiểm khung giờ, khối đang kích hoạt, Trưởng bộ phận đang trực, người ký đăng nhập lại trong 10 phút.
+
+11
+00:01:15,398 --> 00:01:24,416
+Thao tác qua API · Cho phép cất cánh: đủ điều kiện
+
+12
+00:01:24,775 --> 00:01:30,776
+Chuyến TWIN-20261211-6496 cất cánh: B1 nhận telemetry, chuyển chuyến sang “đang bay” và hiện trên “Bản đồ trực tiếp”.
+
+13
+00:01:30,776 --> 00:01:35,160
+Ghi chú về bản demo: chuyến bay ở đây được tạo bằng công cụ bản sao số để bay ngay hôm nay; khi vận hành, chuyến đến từ kỳ xếp lịch.

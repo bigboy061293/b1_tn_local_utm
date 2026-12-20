@@ -1,0 +1,35 @@
+1
+00:00:06,742 --> 00:00:13,252
+Mức trạm: L0 bình thường; L1 đường truyền 4G/5G; L2 mất trạm; L4 chạy lưu điện. (L3 là máy chủ trung tâm hỏng: trạm tự lưu và có màn hình tối thiểu tại trạm.)
+
+2
+00:00:13,252 --> 00:00:15,925
+RIS-3 mất cáp quang, chuyển sang 4G/5G.
+
+3
+00:00:15,925 --> 00:00:22,432
+RIS-3 hiện “L1 4G/5G”: B1 gửi chính sách cắt giảm, trạm hạ video xuống 1080p ≤ 2 Mbit/s và giữ nguyên dữ liệu an toàn (ADS-B, Remote ID, telemetry).
+
+4
+00:00:22,432 --> 00:00:25,105
+RIS-1 mất điện lưới, chạy lưu điện còn khoảng 15 phút.
+
+5
+00:00:25,105 --> 00:00:32,111
+L4: trạm tắt camera và giám sát phổ để kéo dài thời gian lưu điện. Thời gian lưu điện ít hơn thời gian bay còn lại của chuyến trong chặng thì có cảnh báo “Chặng suy giảm”.
+
+6
+00:00:32,111 --> 00:00:37,271
+RIS-2 mất hẳn (không gửi trạng thái quá 5 giây).
+
+7
+00:00:37,271 --> 00:00:44,286
+L2: các khối giáp RIS-2 bị khoá xếp lịch chuyến mới; chuyến đang bay trong các khối đó có cảnh báo “Chặng suy giảm”. Cân nhắc cho hạ cánh nếu không còn giám sát.
+
+8
+00:00:44,286 --> 00:00:52,295
+Khi trạm hoạt động lại, B1 tự gỡ khoá và đóng cảnh báo; trạm gửi bù dữ liệu đã lưu (giữ nhãn thời gian gốc).
+
+9
+00:00:52,295 --> 00:00:59,298
+Lỗi của chính hệ thống (máy chủ, CSDL, sao lưu) do Prometheus, Alertmanager và Grafana giám sát, gửi cho bộ phận CNTT; màn hình vận hành chỉ hiện cảnh báo an toàn bay.

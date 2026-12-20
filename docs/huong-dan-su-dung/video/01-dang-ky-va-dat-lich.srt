@@ -1,0 +1,95 @@
+1
+00:00:05,866 --> 00:00:11,427
+Khách hàng đăng nhập Cổng khách hàng B1 tại /portal/ bằng tài khoản do bộ phận quản lý hành lang cấp.
+
+2
+00:00:11,427 --> 00:00:18,418
+Trang đầu cho biết hạng khách hàng, số yêu cầu đang theo dõi và thông báo chưa đọc. Bốn tuyên bố cố định luôn hiện ở đầu trang.
+
+3
+00:00:18,418 --> 00:00:21,873
+Bước 1: khai phương tiện bay. Chọn mục “Phương tiện bay”.
+
+4
+00:00:21,873 --> 00:00:28,024
+Nhập UAS ID theo số sê-ri ANSI/CTA-2063-A, số đăng ký Việt Nam, mẫu, khối lượng cất cánh tối đa và tốc độ lớn nhất.
+
+5
+00:00:28,024 --> 00:00:32,451
+Ghi mã thiết bị quản lý hoạt động bay và phiên bản phần mềm, cấu hình vô tuyến. Đổi cấu hình sau khi thử CT-1…8 sẽ làm kết quả cũ mất hiệu lực.
+
+6
+00:00:32,451 --> 00:00:38,725
+Phương tiện đã vào danh sách. Nút “Tra I-02” đối chiếu số đăng ký với cơ sở dữ liệu của Bộ Công an khi có kết nối.
+
+7
+00:00:38,725 --> 00:00:44,417
+Bước 2: khai người điều khiển.
+
+8
+00:00:44,417 --> 00:00:46,625
+Người điều khiển đã được thêm.
+
+9
+00:00:46,625 --> 00:01:05,759
+Bước 3: nộp giấy tờ. Mỗi giấy tờ gắn với khách hàng, phương tiện hoặc người điều khiển, kèm số và thời hạn hiệu lực.
+
+10
+00:01:05,759 --> 00:01:12,764
+Năm giấy tờ đã nộp, đang ở trạng thái “Đã nộp, chờ xác nhận”. Chỉ giấy tờ đã được Trưởng bộ phận xác nhận và còn hiệu lực mới được tính.
+
+11
+00:01:12,764 --> 00:01:18,761
+Bước 4: đặt lịch bay. Chọn phương tiện, người điều khiển, nhóm ưu tiên, khối và ngày bay.
+
+12
+00:01:18,761 --> 00:01:22,884
+Bảng khung bay: mỗi ngày 4 khung 2 giờ; ô “Còn trống” bấm được, ô xám là khối đã kín. Chọn khung 1 và khung 2.
+
+13
+00:01:22,884 --> 00:01:31,114
+Trước khi gửi, Cổng xem trước điều kiện hồ sơ. Giấy tờ chưa được xác nhận nên Cổng báo còn thiếu, vẫn gửi được và nhận số tạm, giữ chỗ 3 ngày làm việc.
+
+14
+00:01:31,114 --> 00:01:37,706
+Yêu cầu được nhận với số tạm TAM-…, kèm hạn bổ sung hồ sơ và danh sách mục còn thiếu.
+
+15
+00:01:37,706 --> 00:01:44,505
+Chi tiết yêu cầu ghi rõ “Lịch sử chặn”: từng quy tắc chưa đạt (đăng ký, tình trạng kỹ thuật, CT-1…8, giấy phép…) và thời điểm kiểm.
+
+16
+00:01:44,505 --> 00:01:53,528
+Thao tác qua API · Trưởng bộ phận xác nhận hồ sơ
+
+17
+00:01:53,528 --> 00:01:59,035
+Trưởng bộ phận xác nhận từng giấy tờ, xác nhận thiết bị quản lý hoạt động bay; kỹ thuật viên ghi kết quả thử CT-1…8 còn hiệu lực 12 tháng.
+
+18
+00:01:59,037 --> 00:02:02,500
+Quay lại Cổng: khách bấm “Kiểm lại hồ sơ” để đổi số tạm thành số chính thức, giữ nguyên thời điểm đến.
+
+19
+00:02:02,500 --> 00:02:05,812
+Yêu cầu nhận số chính thức HL-… và vị trí trong hàng chờ.
+
+20
+00:02:05,812 --> 00:02:16,831
+Xung đột lịch: hai yêu cầu cùng khung 1, Khối 1
+
+21
+00:02:16,831 --> 00:02:21,839
+Mỗi khối 1 chuyến mỗi khung, toàn hành lang tối đa 2 chuyến mỗi khung. Mọi quyết định và lý do được lưu để giải trình.
+
+22
+00:02:22,791 --> 00:02:30,805
+Kết quả trên Cổng: “Xếp được một phần”. Khung 1 không xếp được vì “Khối đã xếp cho yêu cầu ưu tiên hơn”; khung 2 đã xếp lịch.
+
+23
+00:02:30,805 --> 00:02:37,309
+Thông báo trên Cổng: đã nhận yêu cầu, hồ sơ chưa đủ, kết quả xếp lịch; sau này có nhắc lịch T − 7, T − 3, T − 1. Bấm vào thông báo để đánh dấu đã đọc.
+
+24
+00:02:37,309 --> 00:02:43,316
+Lưu ý: ở lần xác nhận cuối T − 3 ngày làm việc, B1 kiểm lại hồ sơ kèm bảo hiểm; thiếu thì khung bị huỷ và khách được báo.

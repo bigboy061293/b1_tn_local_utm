@@ -7,7 +7,7 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
 | Phiên bản tài liệu | 1.0, ngày 12/12/2026 |
 | Áp dụng cho | B1 phiên bản đầu tiên (v1), nhánh `main` sau PR #37 |
 | Đối tượng | Khách hàng (nhà khai thác bay, bộ phận đào tạo), Trưởng bộ phận quản lý hành lang, Cán bộ an toàn bay trực ban, Kỹ thuật viên bay thử, cơ quan quản lý (chỉ đọc), kỹ sư công nghệ thông tin |
-| Video kèm theo | 6 video, mỗi video 1–3 phút (tổng khoảng 11 phút), phụ đề tiếng Việt (xem Mục 1.3) |
+| Video kèm theo | 6 video, mỗi video 1–3 phút (tổng khoảng 11 phút), phụ đề tiếng Việt, trong thư mục `video/` (xem Mục 1.3) |
 
 > **Bốn tuyên bố cố định** luôn hiện ở đầu mọi màn hình B1 và không tắt được:
 > B1 không thay thế hệ thống quản lý bay quốc gia; B1 không phải sản phẩm tin tức hàng không, không thay AIP, NOTAM;
@@ -554,7 +554,8 @@ B1_DATABASE_URL=… B1_JWKS_FILE=.dev/jwks.json B1_OIDC_ISSUER=https://idp.b1.lo
 python tools/tutorial/world.py --base http://localhost:8011 &       # thế giới mô phỏng, máy chủ kịch bản :9100
 curl localhost:9100/setup                                            # tài khoản, trạm RIS ảo, khối 2–4
 node tools/tutorial/record.js http://localhost:8011 out/             # 6 tệp .webm + phụ đề (khoảng 20 phút)
-python tools/tutorial/encode.py out/ mp4/                            # .mp4 H.264, tua nhanh đoạn chờ, phụ đề .srt khớp
+python tools/tutorial/encode.py out/ docs/huong-dan-su-dung/video/   # .mp4 H.264, tua nhanh đoạn chờ, phụ đề .srt khớp
 python tools/tutorial/frames.py out/ docs/huong-dan-su-dung/img      # ảnh minh hoạ cho tài liệu này
 sh tools/tutorial/build_pdf.sh Huong-dan-su-dung-B1.pdf              # bản PDF (cần pandoc)
+python tools/tutorial/build_wiki.py                                 # tách tài liệu này thành các trang docs/wiki/
 ```

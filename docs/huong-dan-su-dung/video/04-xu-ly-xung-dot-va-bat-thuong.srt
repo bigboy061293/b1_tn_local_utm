@@ -1,0 +1,67 @@
+1
+00:00:07,035 --> 00:00:23,859
+Tình huống 1: chuyến ở Khối 3 bay dọc tuyến về phía Khối 4, sắp ra khỏi khối được phép.
+
+2
+00:00:23,859 --> 00:00:34,994
+Còn 200 m tới ranh: cảnh báo “Sắp chạm ranh”, để người điều khiển kịp xử lý.
+
+3
+00:00:34,994 --> 00:00:41,998
+Vượt ranh khối: cảnh báo nguy cấp, và B1 TỰ gửi lệnh hạ cánh (nguồn “rào địa lý”), ký điện tử, qua kênh của trạm điều khiển. Rào địa lý không tắt được.
+
+4
+00:00:41,998 --> 00:00:49,711
+Bảng “Lệnh tới phương tiện” theo dõi: đã gửi → đã xác nhận → đang thi hành → đã xong. Quá 5 giây chưa xác nhận hoặc 30 giây chưa thi hành thì có cảnh báo để gọi điện cho người điều khiển.
+
+5
+00:00:49,711 --> 00:00:56,459
+Tình huống 2: cần dừng ngay chuyến TWIN-20261211-3323. Bấm “Dừng” trên dòng chuyến trong bảng chuyến đang bay (thang dừng cấp 1).
+
+6
+00:00:56,459 --> 00:01:03,701
+Bảng xác nhận ngay trên trang: chọn hành động (hạ cánh tại chỗ, quay về điểm cất cánh, dừng tại chỗ), ghi lý do, rồi “Ra lệnh dừng”.
+
+7
+00:01:03,701 --> 00:01:10,206
+Lệnh HOLD đã tới phương tiện, được xác nhận và thi hành trong chưa tới 1 giây; phương tiện dừng lơ lửng tại chỗ chờ xử lý.
+
+8
+00:01:10,206 --> 00:01:19,386
+Cấp 2 dừng cả một khối: chọn khối rồi “Dừng khối”. Ví dụ dừng Khối 3 vì thời tiết xấu cục bộ.
+
+9
+00:01:19,386 --> 00:01:26,890
+Lệnh dừng khối đang hiệu lực: mọi phương tiện trong khối nhận lệnh, chuyến đã cho phép mà chưa bay bị rút cho phép, không cho cất cánh mới. Cấp 3 dừng toàn hành lang, cùng cách làm.
+
+10
+00:01:26,890 --> 00:01:36,413
+Gỡ dừng cần văn bản xác nhận của Ban công tác liên ngành. Thiếu văn bản thì trang chặn ngay.
+
+11
+00:01:36,413 --> 00:01:40,589
+Đã gỡ lệnh dừng; số văn bản và người xác nhận ghi vào nhật ký.
+
+12
+00:01:40,589 --> 00:01:51,628
+Mỗi sự cố (lệnh dừng, vượt ranh…) B1 tự lập báo cáo nháp, đếm ngược hạn nộp. Cán bộ trực viết tường thuật, đánh dấu xác nhận và ký.
+
+13
+00:01:51,628 --> 00:01:55,277
+Báo cáo đã ký thì không sửa được.
+
+14
+00:01:55,277 --> 00:02:02,159
+Tình huống 3: có văn bản yêu cầu phục vụ nhiệm vụ an ninh – quốc phòng ở Khối 2. Chỉ Trưởng bộ phận kích hoạt.
+
+15
+00:02:02,159 --> 00:02:14,975
+Kích hoạt sẽ huỷ mọi lịch trong vùng và khung giờ, ra lệnh hạ cánh cho mọi phương tiện đang bay trong vùng, chặn xếp lịch mới; khách được báo và có quyền đặt lại.
+
+16
+00:02:14,975 --> 00:02:24,509
+Nhiệm vụ đang hiệu lực; phương tiện trong Khối 2 nhận lệnh hạ cánh (nguồn “nhiệm vụ”).
+
+17
+00:02:24,509 --> 00:02:30,513
+Kết thúc nhiệm vụ cũng cần văn bản xác nhận. Xung đột với USS khác (ASTM F3548) được xử lý trước khi bay: xem tài liệu hướng dẫn, mục Xung đột.

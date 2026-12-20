@@ -5,6 +5,8 @@ B1 không cấp phép bay, không điều hành bay, không thay AIP/NOTAM; "ph�
 
 Kế hoạch phiên bản đầu tiên: xem tài liệu kế hoạch của dự án. Repo này đang ở **bước 2** (danh tính, đăng ký, xếp lịch).
 
+**Hướng dẫn sử dụng (wiki):** [docs/wiki/Home.md](docs/wiki/Home.md) — quy trình từ đăng ký, đặt lịch, cho phép cất cánh, theo dõi, xử lý xung đột tới kết thúc chuyến, kèm 6 video.
+
 ## Cấu trúc
 
 | Thư mục | Nội dung |
