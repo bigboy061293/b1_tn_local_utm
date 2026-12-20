@@ -1,0 +1,59 @@
+1
+00:00:06,007 --> 00:00:13,208
+Bản đồ trực tiếp /ops/live. Dải xanh nhạt: vùng bình thường ±500 m; dải ngoài: vùng dự phòng ±750 m quanh tim tuyến (giá trị demo, D6).
+
+2
+00:00:13,208 --> 00:00:20,381
+Bảng “Chuyến đang bay”: km trên tuyến, độ lệch ngang, độ cao so với mặt đất, pin, đường truyền điều khiển, trạm phủ và tuổi mẫu.
+
+3
+00:00:20,381 --> 00:00:24,390
+Trạm RIS: mức suy giảm của từng trạm (L0 bình thường) và thời tiết đo tại trạm.
+
+4
+00:00:24,390 --> 00:00:37,454
+Tình huống 1: một tàu bay có người lái (ADS-B) bay qua gần chuyến của khách hàng.
+
+5
+00:00:37,454 --> 00:00:43,959
+Cảnh báo NGUY CẤP “Tàu bay có người lái” hiện ngay ở đầu danh sách, kèm khoảng cách ngang và đứng. Vết ADS-B là hình thoi trên bản đồ.
+
+6
+00:00:43,959 --> 00:00:47,387
+Cán bộ trực liên lạc với người điều khiển theo phương án, rồi bấm “Xác nhận” để ghi nhận đã xử lý cảnh báo.
+
+7
+00:00:47,387 --> 00:00:51,395
+Cảnh báo chuyển “Đã xác nhận”. Khi tàu bay đi xa, B1 tự đóng cảnh báo.
+
+8
+00:00:51,395 --> 00:00:54,070
+Tình huống 2: trạm RIS thu được Remote ID của một phương tiện không thuộc chuyến nào đang bay.
+
+9
+00:00:54,070 --> 00:01:00,583
+Cảnh báo “Remote ID lạ” với mã UAS ID thu được; chấm Remote ID lạ hiện trên bản đồ. Báo lực lượng chức năng theo quy chế phối hợp.
+
+10
+00:01:00,583 --> 00:01:03,157
+Tình huống 3: một chuyến lệch khỏi tim tuyến.
+
+11
+00:01:03,157 --> 00:01:20,652
+Theo dõi cột “Lệch” trong bảng chuyến đang bay: độ lệch ngang tăng dần khi phương tiện trôi sang phải.
+
+12
+00:01:20,652 --> 00:01:28,052
+Ra khỏi vùng bình thường ±500 m: cảnh báo “Lệch tuyến”. Vượt vùng dự phòng ±750 m thì thành nguy cấp và chuyến bị đánh dấu không tuân thủ.
+
+13
+00:01:28,052 --> 00:01:44,053
+Cán bộ trực xác nhận và yêu cầu người điều khiển đưa phương tiện về tuyến. Khi cần, dùng thang dừng (video 4).
+
+14
+00:01:44,053 --> 00:01:48,163
+Phương tiện đã về tuyến. Sau khi xử lý xong, bấm “Đóng” để đóng cảnh báo; mọi thao tác ghi vào nhật ký kiểm toán.
+
+15
+00:01:48,163 --> 00:01:56,414
+Cơ quan quản lý (Bộ Quốc phòng, Bộ Công an, Sở…) có tài khoản chỉ đọc: thấy cùng bản đồ và cảnh báo, không có nút thao tác.
