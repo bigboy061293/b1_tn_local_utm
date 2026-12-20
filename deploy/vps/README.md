@@ -1,0 +1,97 @@
+# Trung tâm B1 trên một VPS (giai đoạn thí điểm)
+
+Gói này dựng toàn bộ trung tâm B1 trên một máy chủ Ubuntu bằng một lệnh. Dùng cho thí điểm và bay thử. Khi vận hành chính
+thức nên chuyển về trung tâm dữ liệu của tỉnh, hoặc tối thiểu tách hai máy (B1 + CSDL, DSS), xem mục cuối.
+
+## Trên máy có gì
+
+| Dịch vụ | Vùng | Cổng ra ngoài | Ghi chú |
+|---|---|---|---|
+| nginx (`b1-ingress`) | DMZ | 80, 443, 8443, 9443 | 443: cán bộ, khách, Keycloak `/idp`, DSS `dss.<miền>`. 8443: telemetry khách, chứng chỉ khách. 9443: trạm RIS, chứng chỉ trạm |
+| Mosquitto (`b1-mosquitto`) | DMZ | 8883 | MQTT 5, TLS 1.3, chứng chỉ khách |
+| B1 API (`b1-api`) | vận hành | UDP 14560 chỉ trên WireGuard | ảnh dựng từ `Dockerfile` của kho, chạy `B1_DEPLOYMENT=production` |
+| PostgreSQL 17 + PostGIS (`b1-db`) | vận hành | không | B1 dùng tài khoản `b1_app` (không sửa được nhật ký); WAL lưu vào `/mnt/b1-backup` |
+| Keycloak (`b1-keycloak`) | vận hành | 127.0.0.1:8180 | hai realm: `b1` (người dùng, trạm, thiết bị) và `utm` (máy chủ cấp quyền cho DSS, USS) |
+| InterUSS DSS v0.24.0 + YugabyteDB (`b1-dss`, `b1-ybdb`) | vận hành | không (qua nginx) | kiểm token bằng khoá của realm `utm` |
+| WireGuard `wg0` | máy chủ | UDP 51820 | đường hầm cho MAVLink của khách và quản trị |
+
+Tường lửa (ufw) chỉ mở 22, 80, 443, 8443, 9443, 8883 và UDP 51820.
+
+## Chuẩn bị
+
+- VPS Ubuntu 24.04 (hoặc 22.04), 8 vCPU, 16 GB RAM trở lên, SSD 200 GB, IPv4 tĩnh. Nên gắn thêm một ổ riêng vào
+  `/mnt/b1-backup` (kho sao lưu cục bộ).
+- Tên miền: hai bản ghi A, `<miền>` và `dss.<miền>`, trỏ về IP của VPS. Chưa có tên miền thì dùng `--self-signed`.
+- Kho S3 ở nhà cung cấp khác cho bản sao lưu ngoài nơi đặt (có thể làm sau).
+
+## Cài
+
+```bash
+sudo apt-get install -y git
+sudo git clone https://github.com/bigboy061293/b1_tn_local_utm /opt/b1
+sudo /opt/b1/deploy/vps/b1ctl.sh install --domain b1.vidu.vn --email it@vidu.vn
+# chưa có tên miền:  sudo /opt/b1/deploy/vps/b1ctl.sh install --domain b1.thu.local --self-signed
+```
+
+Lệnh cài: Docker, WireGuard, ufw, certbot, restic; sinh mật khẩu và khoá vào `/etc/b1` (thư mục 711 để container đi qua được; `vps.env` và `secrets/` chỉ root đọc); dựng 3 CA nội bộ
+(máy chủ MQTT, khách, trạm); xin chứng chỉ Let's Encrypt; khoá ký ES256 của B1; nạp realm Keycloak; chạy tất cả; in kết quả
+`security-check` (phải là 0 mục nghiêm trọng). Thử trên máy sạch: khoảng 2 phút sau khi đã có ảnh Docker.
+
+**Giữ một bản `/etc/b1/vps.env` và `/etc/b1/pki/` ngoài máy chủ** (két, ổ mã hoá). Mất là mất mật khẩu CSDL và CA.
+
+## Sau khi cài
+
+1. Tài khoản quản trị B1 đầu tiên (Kỹ sư CNTT):
+   ```bash
+   sudo /opt/b1/deploy/vps/b1ctl.sh admin-user ks-cntt "Nguyễn Văn A"
+   ```
+   In mật khẩu tạm. Lần đăng nhập đầu ở `https://<miền>/ops/`: đổi mật khẩu, cài mã OTP (Google Authenticator, Microsoft
+   Authenticator…), rồi trang tự đăng nhập lại một lần để B1 thấy bước OTP. Mọi tài khoản người đều phải có OTP.
+   Các vai trò khác cấp trong B1 (trang Tài khoản). Người khác tự đăng ký ở trang đăng nhập rồi gửi yêu cầu tài khoản B1.
+2. Trạm RIS: `sudo b1ctl.sh station RIS-1` tạo `/etc/b1/out/RIS-1.tar.gz`: chứng chỉ trạm, tài khoản máy, `station.toml`
+   đã điền địa chỉ. Chép sang máy trạm, giải nén vào `/etc/b1-edge`, chạy theo `docs/field-test-ris.md`.
+3. Khách hàng gửi telemetry:
+   - Lập hồ sơ khách trong B1 trước (có mã tổ chức).
+   - `sudo b1ctl.sh customer kh-abc --org <mã tổ chức>` tạo gói chứng chỉ khách cho 8443 và MQTT 8883, kèm tài khoản máy
+     có phạm vi `telemetry:write`.
+   - MAVLink: `sudo b1ctl.sh wg-peer gcs-kh-abc` in cấu hình WireGuard (kèm mã QR) cho trạm điều khiển. Trạm gửi MAVLink v2
+     tới `udp://10.8.0.1:14560`.
+4. USS của khách: `sudo b1ctl.sh uss-client uss-kh-abc uss.kh-abc.vn` tạo tài khoản ở realm `utm`, có các phạm vi F3548 và
+   F3411. USS đó gọi DSS ở `https://dss.<miền>`.
+5. Sao lưu ra ngoài nơi đặt:
+   ```bash
+   sudo b1ctl.sh backup-setup --repo s3:https://s3.nha-cung-cap.vn/b1-backup --key-id AKIA… --secret-file /root/s3-secret
+   ```
+   Lịch: WAL liên tục, kho cục bộ ra S3 mỗi 5 phút, bản đầy đủ Chủ nhật, gia tăng hằng ngày (`deploy/backup`,
+   `docs/backup-restore.md`). Giữ một bản `/etc/b1/restic.pass` ngoài máy chủ.
+
+## Vận hành hằng ngày
+
+```bash
+sudo b1ctl.sh status          # trạng thái dịch vụ, security-check, /readyz, DSS
+sudo b1ctl.sh logs api        # nhật ký một dịch vụ
+sudo b1ctl.sh update          # git pull, dựng lại ảnh, chạy lại (db-setup tự cấp lại quyền sau nâng cấp lược đồ)
+ssh -L 8180:127.0.0.1:8180 <vps>   # rồi mở http://localhost:8180/idp/admin (tài khoản kcadmin trong vps.env)
+```
+
+Chứng chỉ Let's Encrypt tự gia hạn (`/etc/cron.d/b1-vps`). Mốc nhật ký truy vết đóng hằng tháng vào `/var/log/b1/audit-anchor.log`:
+gửi giá trị này ra ngoài B1 (thư, văn bản) để sau kiểm được nhật ký không bị sửa.
+
+## Giới hạn của bản một máy
+
+- Ba vùng mạng chỉ tách bằng mạng Docker và tường lửa của máy, chưa phải VLAN riêng (Mục 8.3). Đơn vị đánh giá an ninh có
+  thể không chấp nhận khi vận hành chính thức.
+- Máy hỏng là mức suy giảm L3: trạm RIS vẫn ghi 72 giờ và gửi bù, mỗi khu bay có màn hình tối thiểu ở máy trạm.
+  Khôi phục từ bản sao ngoài nơi đặt theo `docs/backup-restore.md`.
+- DSS chạy YugabyteDB một nút: đủ cho thí điểm, vận hành chính thức nên 3 nút.
+- ACL MQTT của khách đang cho đăng lên chủ đề của mọi chuyến (B1 vẫn kiểm chuyến, mã UAS, trạng thái). ACL theo chuyến
+  là mục O5 trong `docs/security-assessment.md`.
+- Cổng tỉnh (I-01) chưa có chứng chỉ máy khách nên chưa dùng được khi bắt buộc MFA: chờ định nghĩa I-01.
+- Bản đồ vệ tinh lấy ảnh Esri qua Internet. Có máy chủ ảnh riêng thì đặt `B1_MAP_SATELLITE_URL` trong `/etc/b1/vps.env`.
+
+## Tài khoản máy và MFA
+
+Khi vận hành (`B1_REQUIRE_MFA_ALL=true`) mọi token phải có bước OTP. Trạm RIS và thiết bị telemetry của khách không nhập
+được OTP: yếu tố thứ hai của chúng là chứng chỉ máy khách mà nginx đã kiểm ở cổng 9443, 8443. B1 chỉ chấp nhận khi
+yêu cầu đến từ nginx (`B1_TRUSTED_PROXIES`), chứng chỉ hợp lệ và token là token máy (client credentials, không có phiên
+đăng nhập của người). Tài khoản người vẫn luôn cần OTP.

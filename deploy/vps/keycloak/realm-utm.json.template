@@ -1,0 +1,41 @@
+{
+ "realm": "utm",
+ "enabled": true,
+ "displayName": "Hệ sinh thái UTM hành lang Tây Ninh (máy chủ cấp quyền cho DSS, USS)",
+ "sslRequired": "all",
+ "accessTokenLifespan": 3600,
+ "registrationAllowed": false,
+ "clients": [
+  {
+   "clientId": "b1-uss",
+   "name": "USS hành lang B1",
+   "publicClient": false,
+   "secret": "__B1_USS_SECRET__",
+   "serviceAccountsEnabled": true,
+   "standardFlowEnabled": false,
+   "directAccessGrantsEnabled": false,
+   "protocolMappers": [
+    {
+     "name": "audience dss",
+     "protocol": "openid-connect",
+     "protocolMapper": "oidc-audience-mapper",
+     "config": {
+      "included.custom.audience": "dss.__B1_DOMAIN__",
+      "access.token.claim": "true",
+      "id.token.claim": "false"
+     }
+    },
+    {
+     "name": "audience b1-uss",
+     "protocol": "openid-connect",
+     "protocolMapper": "oidc-audience-mapper",
+     "config": {
+      "included.custom.audience": "__B1_DOMAIN__",
+      "access.token.claim": "true",
+      "id.token.claim": "false"
+     }
+    }
+   ]
+  }
+ ]
+}

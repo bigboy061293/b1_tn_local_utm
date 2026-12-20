@@ -1,0 +1,14 @@
+# Cấu hình thiết bị Network Remote ID (python -m netrid_device run --config /etc/b1-rid/device.toml)
+
+[device]
+id = "RID-0001"                    # số sê-ri, trùng với mã đã đăng ký trong B1
+uas_id = "VN-UAS-0001"             # UAS ID của phương tiện gắn thiết bị
+key = "/etc/b1-rid/device.pem"     # khoá riêng (python -m netrid_device keygen)
+
+[b1]
+url = "https://b1.vidu.vn"         # cổng 443 của B1, đi bằng 4G/5G (SIM riêng, khác SIM liên kết điều khiển)
+# ca = "/etc/b1-rid/ca.pem"        # chỉ khi B1 dùng chứng chỉ tự ký
+
+[flight_controller]
+url = "/dev/serial0"               # cổng TELEM2 của bộ điều khiển bay; hoặc "udpin:0.0.0.0:14550"
+baud = 57600

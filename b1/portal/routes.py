@@ -71,4 +71,5 @@ def ops_accounts() -> FileResponse:
 def portal_config(request: Request) -> dict:
     s = request.app.state.settings
     return {"issuer": s.oidc_issuer, "client_id": s.portal_client_id, "api": "",
+            "require_mfa": s.require_mfa_all, "mfa_amr": s.mfa_amr_values,
             "map": {"satellite": s.map_satellite_url, "boundaries": s.map_boundaries_url, "attribution": s.map_attribution}}

@@ -1,0 +1,19 @@
+# Thiết bị Network Remote ID (I-10) trên Raspberry Pi. Xem netrid_device/README.md.
+[Unit]
+Description=B1 Network Remote ID (I-10)
+After=network-online.target ModemManager.service
+Wants=network-online.target
+
+[Service]
+User=b1rid
+Group=dialout
+ExecStart=/opt/b1-rid/venv/bin/python -m netrid_device run --config /etc/b1-rid/device.toml
+WorkingDirectory=/opt/b1-rid
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,234 @@
+# Trung tâm B1 trên một máy chủ (VPS) cho giai đoạn thí điểm. Hướng dẫn: deploy/vps/README.md.
+# Không chạy tay tệp này: `deploy/vps/b1ctl.sh install` sinh /etc/b1/vps.env và các tệp cấu hình rồi gọi compose.
+#
+# Ba vùng mạng của Mục 8.3 trên một máy:
+#   dmz  : nginx (443, 8443, 9443), Mosquitto (8883), cổng MAVLink của B1 (UDP 14560, chỉ trên địa chỉ WireGuard)
+#   ops  : B1 API, PostgreSQL, Keycloak, DSS + YugabyteDB (không mở cổng ra ngoài)
+#   it   : Prometheus, Alertmanager, Grafana (tuỳ chọn: deploy/monitoring, chỉ nghe 127.0.0.1)
+# Tường lửa của máy (ufw) chỉ mở 22, 80, 443, 8443, 9443, 8883, UDP 51820.
+name: b1
+
+x-b1-env: &b1env
+  B1_DEPLOYMENT: production
+  B1_DATABASE_URL: postgresql+psycopg://b1_app:${B1_APP_DB_PASSWORD}@db:5432/b1
+  B1_DB_MANAGE_SCHEMA: "false"
+  B1_OIDC_ISSUER: https://${B1_DOMAIN}/idp/realms/b1
+  B1_JWKS_URL: https://${B1_DOMAIN}/idp/realms/b1/protocol/openid-connect/certs
+  B1_PORTAL_CLIENT_ID: b1-portal
+  B1_REQUIRE_MFA_ALL: "true"
+  B1_SIGNING_KEY_FILE: /run/b1/signing_key.pem
+  B1_TRUSTED_PROXIES: '["172.31.1.10"]'
+  B1_I02_CONNECTOR: manual
+  B1_RECORDS_STORE: file
+  B1_RECORDS_DIR: /srv/b1/records
+  B1_BACKUP_STATUS_FILE: /var/lib/b1/backup-status.json
+  B1_METRICS_TOKEN: ${B1_METRICS_TOKEN}
+  B1_MAVLINK_UDP_PORT: "14560"
+  B1_MQTT_URL: mqtts://mosquitto:8883
+  B1_MQTT_CA_FILE: /run/b1/pki/server-ca.pem
+  B1_MQTT_CERT_FILE: /run/b1/pki/b1-telemetry-bridge.pem
+  B1_MQTT_KEY_FILE: /run/b1/pki/b1-telemetry-bridge.key
+  B1_USS_ENABLED: "true"
+  B1_DSS_URL: https://dss.${B1_DOMAIN}
+  B1_DSS_AUDIENCE: dss.${B1_DOMAIN}
+  B1_USS_BASE_URL: https://${B1_DOMAIN}
+  B1_USS_AUTH_KIND: oauth2
+  B1_USS_TOKEN_URL: https://${B1_DOMAIN}/idp/realms/utm/protocol/openid-connect/token
+  B1_USS_CLIENT_ID: b1-uss
+  B1_USS_CLIENT_SECRET_FILE: /run/b1/uss_client_secret
+  B1_USS_JWKS_URL: https://${B1_DOMAIN}/idp/realms/utm/protocol/openid-connect/certs
+  B1_USS_AUDIENCES: '["${B1_DOMAIN}"]'
+  # Bản đồ nền: mặc định ảnh Esri qua Internet; có máy chủ ảnh riêng thì đặt B1_MAP_SATELLITE_URL trong vps.env
+  B1_MAP_SATELLITE_URL: ${B1_MAP_SATELLITE_URL:-https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}}
+  # Kho CA hệ thống, thêm CA tự ký ở chế độ thử (chưa có tên miền), để B1 gọi Keycloak, DSS qua https
+  SSL_CERT_FILE: /run/b1/ca-bundle.pem
+
+services:
+  db:
+    image: postgis/postgis:17-3.5-alpine
+    container_name: b1-db
+    environment:
+      POSTGRES_USER: b1
+      POSTGRES_PASSWORD: ${B1_OWNER_DB_PASSWORD}
+      POSTGRES_DB: b1
+      KEYCLOAK_DB_PASSWORD: ${B1_KEYCLOAK_DB_PASSWORD}
+      APP_DB_PASSWORD: ${B1_APP_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - /mnt/b1-backup:/backup
+      - ../backup/postgresql-backup.conf:/etc/postgresql/postgresql-backup.conf:ro
+      - ../backup/b1-archive-wal:/usr/local/bin/b1-archive-wal:ro
+      - ../backup/50-backup.sh:/docker-entrypoint-initdb.d/50-backup.sh:ro
+      - ./db/60-roles.sh:/docker-entrypoint-initdb.d/60-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U b1"]
+      interval: 3s
+      retries: 40
+    networks: [ops]
+    restart: unless-stopped
+
+  db-setup:
+    # Chạy bằng tài khoản chủ sở hữu: tạo lược đồ, cấp quyền cho b1_app (chỉ INSERT, SELECT trên nhật ký truy vết).
+    image: b1-api:${B1_VERSION:-local}
+    environment:
+      B1_DATABASE_URL: postgresql+psycopg://b1:${B1_OWNER_DB_PASSWORD}@db:5432/b1
+    command: ["python", "-m", "b1.admin", "db-setup", "--app-role", "b1_app"]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [ops]
+    restart: "no"
+
+  api:
+    image: b1-api:${B1_VERSION:-local}
+    container_name: b1-api
+    environment: *b1env
+    volumes:
+      - /etc/b1/secrets:/run/b1:ro
+      - /srv/b1/records:/srv/b1/records
+      - /var/lib/b1:/var/lib/b1
+    ports:
+      - "${B1_WG_ADDR:-10.8.0.1}:14560:14560/udp"   # MAVLink chỉ qua WireGuard
+    depends_on:
+      db-setup: { condition: service_completed_successfully }
+      keycloak: { condition: service_healthy }
+      mosquitto: { condition: service_started }
+    networks:
+      ops:
+      dmz:
+        ipv4_address: 172.31.1.20
+    restart: unless-stopped
+
+  keycloak:
+    image: keycloak/keycloak:26.4
+    container_name: b1-keycloak
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${B1_KEYCLOAK_DB_PASSWORD}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /idp
+      KC_HOSTNAME: https://${B1_DOMAIN}/idp
+      KC_HOSTNAME_ADMIN: http://localhost:8180/idp
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: kcadmin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${B1_KEYCLOAK_ADMIN_PASSWORD}
+    volumes:
+      - /etc/b1/keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "127.0.0.1:8180:8080"   # bảng quản trị chỉ qua đường hầm SSH: ssh -L 8180:127.0.0.1:8180
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /idp/health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      retries: 60
+    networks: [ops]
+    restart: unless-stopped
+
+  ybdb:
+    image: yugabytedb/yugabyte:2.25.2.0-b359
+    container_name: b1-ybdb
+    command: ["bin/yugabyted", "start", "--background=false", "--base_dir=/home/yugabyte/var",
+              "--tserver_flags=ysql_output_buffer_size=1048576"]
+    volumes:
+      - ybdata:/home/yugabyte/var
+    healthcheck:
+      test: ["CMD", "/home/yugabyte/postgres/bin/pg_isready", "-h", "ybdb"]
+      interval: 5s
+      retries: 60
+    networks: [ops]
+    restart: unless-stopped
+
+  dss-migrate:
+    image: interuss/dss:v0.24.0
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        for s in rid scd aux_; do
+        /usr/bin/db-manager migrate --schemas_dir=/db-schemas/yugabyte/$$s --db_version latest
+        --datastore_host ybdb --datastore_user yugabyte --datastore_port 5433 || exit 1; done
+    depends_on:
+      ybdb: { condition: service_healthy }
+    networks: [ops]
+    restart: "no"
+
+  dss:
+    image: interuss/dss:v0.24.0
+    container_name: b1-dss
+    entrypoint: ["/usr/bin/core-service"]
+    command:
+      - -datastore_host=ybdb
+      - -datastore_user=yugabyte
+      - -datastore_port=5433
+      - -addr=:8082
+      - -enable_scd
+      - -locality=b1-tayninh
+      - -public_endpoint=https://dss.${B1_DOMAIN}
+      - -jwks_endpoint=https://${B1_DOMAIN}/idp/realms/utm/protocol/openid-connect/certs
+      - -jwks_key_ids=${B1_UTM_JWKS_KID}
+      - -accepted_jwt_audiences=dss.${B1_DOMAIN}
+      - -log_format=json
+    environment:
+      SSL_CERT_FILE: /run/b1/ca-bundle.pem
+    volumes:
+      - /etc/b1/secrets/ca-bundle.pem:/run/b1/ca-bundle.pem:ro
+    depends_on:
+      dss-migrate: { condition: service_completed_successfully }
+      ingress: { condition: service_started }
+    # healthcheck của ảnh gốc gọi :8080; DSS ở đây nghe :8082
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8082/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [ops, dmz]
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    container_name: b1-mosquitto
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - /etc/b1/mqtt/acl:/mosquitto/config/acl:ro
+      - /etc/b1/mqtt/certs:/mosquitto/certs:ro
+      - mqdata:/mosquitto/data
+    ports: ["8883:8883"]
+    networks:
+      dmz:
+        aliases: ["mq.${B1_DOMAIN}"]
+    restart: unless-stopped
+
+  ingress:
+    image: nginx:1.25
+    container_name: b1-ingress
+    environment:
+      B1_DOMAIN: ${B1_DOMAIN}
+      NGINX_ENVSUBST_FILTER: "^B1_"
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ../ingress/b1-proxy-headers.inc:/etc/nginx/b1-proxy-headers.inc:ro
+      - /etc/b1/tls:/certs:ro
+      - /var/www/certbot:/var/www/certbot:ro
+    ports: ["80:80", "443:443", "8443:8443", "9443:9443"]
+    networks:
+      dmz:
+        ipv4_address: 172.31.1.10
+        aliases: ["${B1_DOMAIN}", "dss.${B1_DOMAIN}"]
+      ops:
+    restart: unless-stopped
+
+networks:
+  ops:
+    internal: false   # cần ra Internet: ảnh bản đồ, Keycloak gửi thư; không mở cổng nào vào
+  dmz:
+    ipam:
+      config:
+        - subnet: 172.31.1.0/24
+
+volumes:
+  pgdata:
+  ybdata:
+  mqdata:
