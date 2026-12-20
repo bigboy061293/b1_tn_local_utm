@@ -65,6 +65,7 @@ async function todo() {
   $("#pane").innerHTML = `
     <div class="card"><h2 style="margin-top:0">Yêu cầu bay đang chờ</h2>
       <p class="muted">Hồ sơ còn thiếu: xác nhận giấy tờ và thiết bị ở hai bảng dưới (kết quả CT-1…8 do Kỹ thuật viên bay thử ghi).
+        Cột "Hồ sơ còn thiếu" chia theo người phải làm: chờ bạn xác nhận, chờ Kỹ thuật viên, hay chờ khách nộp.
         Hồ sơ đủ: bấm <strong>Duyệt</strong> để xếp lịch ngay, không chờ kỳ 16:00; khung đã có người giữ thì không xếp được (ai duyệt trước được khung trước).
         Yêu cầu không duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp theo thứ tự ưu tiên.</p>
       ${reqs.length ? `<table class="acts"><tr><th>Số thứ tự</th><th>Khách hàng</th><th>Phương tiện</th><th>Khung bay</th><th>Khối</th><th>Trạng thái</th><th>Hồ sơ còn thiếu</th>${head ? "<th></th>" : ""}</tr>
@@ -72,8 +73,9 @@ async function todo() {
           return `<tr class="link" data-cust="${r.customer_id}"><td class="mono">${esc(r.queue_no)}</td><td>${esc(r.customer_name || "")}</td><td class="mono">${esc(r.uas_id)}</td>
           <td>${dayStr(ds[0])}${ds.length > 1 ? ` – ${dayStr(ds.at(-1))}` : ""} · ${r.items.length} khung</td><td>${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")}</td>
           <td>${badge(r.status)}${r.provisional && r.hold_until ? `<br><small class="muted">giữ chỗ đến ${when(r.hold_until)}</small>` : ""}</td>
-          <td>${r.missing.length ? `<ul class="miss">${r.missing.map((m) => `<li>${esc(RULE[m.rule] || m.rule)}${m.detail ? `: <span class="muted">${esc(m.detail)}</span>` : ""}</li>`).join("")}</ul>` : `<span class="badge ok">Đủ</span>`}</td>
-          ${head ? `<td><div class="row">${r.missing.length ? "" : `<button class="primary" data-approve="${r.id}">Duyệt…</button>`}<button class="danger" data-rejectreq="${r.id}">Từ chối…</button></div></td>` : ""}</tr>`; }).join("")}
+          <td>${r.missing.length ? missingCell(r.missing) : `<span class="badge ok">Đủ</span>`}</td>
+          ${head ? `<td><div class="row"><button class="primary" data-approve="${r.id}" ${r.missing.length ? `disabled title="Còn thiếu hồ sơ, chưa duyệt được"` : ""}>Duyệt…</button><button class="danger" data-rejectreq="${r.id}">Từ chối…</button></div>
+            ${r.missing.length ? `<small class="muted">Còn thiếu hồ sơ, chưa duyệt được</small>` : ""}</td>` : ""}</tr>`; }).join("")}
         </table><p class="muted">Bấm một dòng để mở hồ sơ khách hàng.</p>` : `<p class="muted">Không có yêu cầu bay nào đang chờ.</p>`}
     </div>
     <div class="card"><h2 style="margin-top:0">Giấy tờ chờ xác nhận <span class="badge ${rv.documents.length ? "warn" : ""}">${rv.documents.length}</span></h2>${docTable(rv.documents, true)}</div>
@@ -87,6 +89,17 @@ async function todo() {
   wireDocs(rv.documents); wireDevices();
   $("#pane").querySelectorAll("[data-approve]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); approveDlg(reqs.find((r) => r.id === b.dataset.approve)); }));
   $("#pane").querySelectorAll("[data-rejectreq]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); rejectReqDlg(reqs.find((r) => r.id === b.dataset.rejectreq)); }));
+}
+
+// Cột "Hồ sơ còn thiếu" chia theo người phải làm: Trưởng bộ phận có việc ngay, hay phải chờ Kỹ thuật viên, chờ khách nộp.
+const WAIT = { head: ["Chờ bạn xác nhận (đã nộp, đã khai)", "warn"], technician: ["Chờ Kỹ thuật viên bay thử ghi CT", ""],
+  customer: ["Chờ khách nộp hoặc khai bổ sung", "bad"] };
+function missingCell(missing) {
+  const groups = ["head", "technician", "customer"].map((w) => [w, missing.filter((m) => (m.waiting_on || "customer") === w)]).filter(([, l]) => l.length);
+  const noneForHead = !groups.some(([w]) => w === "head");
+  return groups.map(([w, l]) => `<div class="mgrp"><span class="badge ${WAIT[w][1]}">${WAIT[w][0]}</span><ul class="miss">${l.map((m) =>
+      `<li>${esc(RULE[m.rule] || m.rule)}${m.detail ? `: <span class="muted">${esc(m.detail)}</span>` : ""}</li>`).join("")}</ul></div>`).join("")
+    + (noneForHead ? `<p class="muted" style="margin:4px 0 0">Chưa có việc cho Trưởng bộ phận lúc này. Khách nộp xong, giấy tờ hiện ở bảng "Giấy tờ chờ xác nhận".</p>` : "");
 }
 
 const ITEM_REASON = { BLOCK_TAKEN: "khối đã có chuyến", CORRIDOR_FULL: "hành lang đủ 2 chuyến", BLOCK_CLOSED: "khối chưa mở",

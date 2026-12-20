@@ -197,7 +197,7 @@ def test_staff_request_list_with_missing(client, onboard):
     assert r.status_code == 200, r.text
     items = {x["customer_id"]: x for x in r.json()["items"]}
     assert items[full["customer_id"]]["missing"] == [] and items[full["customer_id"]]["customer_name"] == "Khách thử"
-    assert [m["rule"] for m in items[thin["customer_id"]]["missing"]] == ["FLIGHT_MGMT_DEVICE"]
+    assert [(m["rule"], m["waiting_on"]) for m in items[thin["customer_id"]]["missing"]] == [("FLIGHT_MGMT_DEVICE", "head")]
     assert items[thin["customer_id"]]["items"][0]["day"] == str(today() + dt.timedelta(days=11))
     # khách hàng không nhận phần thiếu của người khác, chỉ thấy yêu cầu của mình
     mine = client.get("/v1/scheduling/requests", params={"with_missing": "true"}, headers=thin["customer"]).json()["items"]
@@ -260,3 +260,14 @@ def test_head_rejects_with_reason(client, app, onboard):
     assert any(b["rule"] == "REJECTED" and b["detail"] == "Ngoài phạm vi thử nghiệm" for b in j["block_reasons"])
     assert client.post(f"/v1/scheduling/requests/{rid}/cancel", headers=o["customer"]).status_code == 409
     assert approve(client, o, rid).status_code == 409
+
+
+def test_missing_items_say_who_must_act(client, onboard):
+    o = onboard(skip={"pilot_licence", "verify:registration_certificate", "CT-3"})
+    submit(client, o, days=(10,))
+    r = client.get("/v1/scheduling/requests", params={"with_missing": "true"}, headers=o["staff"]).json()["items"]
+    mine = next(x for x in r if x["customer_id"] == o["customer_id"])
+    assert {m["rule"]: m["waiting_on"] for m in mine["missing"]} == {
+        "REGISTRATION": "head",          # đã nộp, chờ Trưởng bộ phận xác nhận
+        "PILOT_LICENCE": "customer",     # khách chưa nộp
+        "CONFORMANCE": "technician"}
