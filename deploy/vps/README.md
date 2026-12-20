@@ -33,7 +33,7 @@ sudo /opt/b1/deploy/vps/b1ctl.sh install --domain b1.vidu.vn --email it@vidu.vn
 # chưa có tên miền:  sudo /opt/b1/deploy/vps/b1ctl.sh install --domain b1.thu.local --self-signed
 ```
 
-Lệnh cài: Docker, WireGuard, ufw, certbot, restic; sinh mật khẩu và khoá vào `/etc/b1` (quyền 700); dựng 3 CA nội bộ
+Lệnh cài: Docker, WireGuard, ufw, certbot, restic; sinh mật khẩu và khoá vào `/etc/b1` (thư mục 711 để container đi qua được; `vps.env` và `secrets/` chỉ root đọc); dựng 3 CA nội bộ
 (máy chủ MQTT, khách, trạm); xin chứng chỉ Let's Encrypt; khoá ký ES256 của B1; nạp realm Keycloak; chạy tất cả; in kết quả
 `security-check` (phải là 0 mục nghiêm trọng). Thử trên máy sạch: khoảng 2 phút sau khi đã có ảnh Docker.
 
