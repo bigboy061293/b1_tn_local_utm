@@ -9,6 +9,8 @@
 #   sudo deploy/vps/b1ctl.sh wg-peer gcs-kh-abc                                  # cấu hình WireGuard cho trạm điều khiển (MAVLink)
 #   sudo deploy/vps/b1ctl.sh uss-client uss-kh-abc uss.kh-abc.vn                 # USS của khách gọi DSS và USS của B1
 #   sudo deploy/vps/b1ctl.sh backup-setup --repo s3:https://… --key-id … --secret-file …   # hoặc --local (tạm, chỉ trên máy)
+#   sudo deploy/vps/b1ctl.sh user kh.a "Họ tên" --role customer_operator --org "Công ty A" [--customer-profile operator]
+#   sudo deploy/vps/b1ctl.sh test-users                                         # mỗi vai trò một tài khoản thử, mật khẩu ở /etc/b1/out/users.tsv
 #   sudo deploy/vps/b1ctl.sh mfa off | on                                       # tạm cho đăng nhập chỉ bằng mật khẩu / bật lại OTP
 #   sudo deploy/vps/b1ctl.sh status | up | down | logs [dịch vụ] | update
 #
@@ -363,6 +365,53 @@ cmd_admin_user() {
   log "đăng nhập: https://$(envget B1_DOMAIN)/ops/ ; tài khoản có vai trò Kỹ sư CNTT, cấp vai trò khác trong B1"
 }
 
+# ---------------------------------------------------------------- tài khoản người dùng (vai trò bất kỳ), bộ tài khoản thử
+kc_user() {  # kc_user <tên đăng nhập> <mật khẩu|""> : tạo người dùng realm b1 nếu chưa có, in sub
+  local user=$1 pw=$2
+  if ! kc get users -r b1 -q username="$user" -q exact=true --fields id | grep -q '"id"'; then
+    local ra='["CONFIGURE_TOTP"]'   # MFA bật: cài OTP ở lần đăng nhập đầu; `mfa off`: không bắt cài
+    case "$(envget B1_MFA_AMR_VALUES)" in *pwd*) ra='[]';; esac
+    kc create users -r b1 -s username="$user" -s enabled=true -s "requiredActions=$ra" >/dev/null 2>&1
+    [ -z "$pw" ] || kc set-password -r b1 --username "$user" --new-password "$pw" >/dev/null 2>&1
+  fi
+  kc get users -r b1 -q username="$user" -q exact=true --fields id | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["id"])'
+}
+
+cmd_user() {  # user <tên đăng nhập> "Họ tên" --role r [--role r2] [--org "Tên đơn vị" [--org-kind k] [--customer-profile operator|training]]
+  need_root
+  local user=$1 name=$2; shift 2
+  local args=() pw sub
+  while [ $# -gt 0 ]; do case $1 in
+    --role) args+=(--role "$2"); shift 2;; --org) args+=(--org-name "$2"); shift 2;;
+    --org-kind) args+=(--org-kind "$2"); shift 2;; --customer-profile) args+=(--customer-profile "$2"); shift 2;;
+    *) die "tham số lạ $1";; esac; done
+  kc_login 2>/dev/null
+  pw=""
+  kc get users -r b1 -q username="$user" -q exact=true --fields id | grep -q '"id"' || pw=$(rand 14)
+  sub=$(kc_user "$user" "$pw")
+  b1admin user --issuer "https://$(envget B1_DOMAIN)/idp/realms/b1" --subject "$sub" --name "$name" "${args[@]}" >/dev/null
+  [ -z "$pw" ] || { printf '%s\t%s\t%s\n' "$user" "$pw" "$name" >> "$OUT/users.tsv"; chmod 600 "$OUT/users.tsv"; }
+  if [ -n "$pw" ]; then log "$user: tạo mới, mật khẩu $pw"; else log "$user: đã có, chỉ thêm vai trò còn thiếu"; fi
+}
+
+cmd_test_users() {  # bộ tài khoản thử, mỗi vai trò một người; mật khẩu ghi vào $OUT/users.tsv
+  need_root
+  local hl="Ban quản lý hành lang Tây Ninh (thử)"
+  cmd_user tp.hanhlang "Trưởng bộ phận hành lang (thử)" --role corridor_head --org "$hl" --org-kind corridor
+  cmd_user cb.antoan "Cán bộ an toàn bay trực ban (thử)" --role duty_safety_officer --org "$hl" --org-kind corridor
+  cmd_user ks.vtm "Kỹ sư vô tuyến và mạng (thử)" --role radio_network_engineer --org "$hl" --org-kind corridor
+  cmd_user ks.cntt "Kỹ sư công nghệ thông tin (thử)" --role it_engineer --org "$hl" --org-kind corridor
+  cmd_user ktv.baythu "Kỹ thuật viên bay thử (thử)" --role flight_test_technician --org "$hl" --org-kind corridor
+  cmd_user dp.tamthap "Điều phối bay tầm thấp (thử)" --role low_altitude_coordination --org "Bộ phận điều phối bay tầm thấp (thử)" --org-kind regulator
+  cmd_user qp.giamsat "Cán bộ Bộ Quốc phòng (thử)" --role regulator --org "Bộ Quốc phòng (thử)" --org-kind regulator
+  cmd_user ca.giamsat "Cán bộ Bộ Công an (thử)" --role regulator --org "Bộ Công an (thử)" --org-kind regulator
+  cmd_user kt.kiemtoan "Kiểm toán viên (thử)" --role auditor --org "Đơn vị kiểm toán (thử)" --org-kind auditor
+  cmd_user kh.khaithac "Nhà khai thác bay A (thử)" --role customer_operator --org "Công ty bay thử A" --customer-profile operator
+  cmd_user kh.khaithac2 "Nhà khai thác bay B (thử)" --role customer_operator --org "Công ty bay thử B" --customer-profile operator
+  cmd_user kh.daotao "Trường đào tạo bay C (thử)" --role customer_training --org "Trường đào tạo bay C" --customer-profile training
+  log "mật khẩu: $OUT/users.tsv (chỉ root đọc). Đăng nhập: https://$(envget B1_DOMAIN)/ops/ (cán bộ), /portal/ (khách)"
+}
+
 cmd_station() {
   need_root
   local sid=$1 n cid secret sub dir d
@@ -501,6 +550,15 @@ for e in json.load(sys.stdin):
     if e.get("authenticationFlow") and any(k in e.get("displayName", "") for k in ("2FA", "OTP")): print(e["id"])' | while read -r ex; do
     kc update authentication/flows/browser/executions -r b1 -b "{\"id\":\"$ex\",\"requirement\":\"$req\"}" >/dev/null
   done
+  if [ "$1" = off ]; then
+    kc get users -r b1 --fields id,requiredActions -l 1000 | python3 -c '
+import json,sys
+for u in json.load(sys.stdin):
+    if "CONFIGURE_TOTP" in u.get("requiredActions", []):
+        print(u["id"], json.dumps([a for a in u["requiredActions"] if a != "CONFIGURE_TOTP"]))' | while read -r id ra; do
+      kc update "users/$id" -r b1 -s "requiredActions=$ra" >/dev/null
+    done
+  fi
   kc update authentication/required-actions/CONFIGURE_TOTP -r b1 -s "defaultAction=$([ "$1" = on ] && echo true || echo false)" >/dev/null
   compose up -d api
   log "MFA $1 (bước OTP của Keycloak: $req)"
@@ -538,5 +596,7 @@ case ${1:-} in
   logs) shift; compose logs -f --tail 200 "$@";;
   update) cmd_update;;
   mfa) cmd_mfa "${2:-}";;
+  user) [ $# -ge 5 ] || die "user <tên đăng nhập> \"Họ tên\" --role <vai trò> [--org \"Tên đơn vị\"]"; shift; cmd_user "$@";;
+  test-users) cmd_test_users;;
   *) sed -n '2,15p' "$0"; exit 1;;
 esac

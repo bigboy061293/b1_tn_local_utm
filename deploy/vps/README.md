@@ -89,6 +89,31 @@ Cảnh báo an toàn bay không đi đường này: chúng hiện trên màn hì
 Chứng chỉ Let's Encrypt tự gia hạn (`/etc/cron.d/b1-vps`). Mốc nhật ký truy vết đóng hằng tháng vào `/var/log/b1/audit-anchor.log`:
 gửi giá trị này ra ngoài B1 (thư, văn bản) để sau kiểm được nhật ký không bị sửa.
 
+## Tài khoản người dùng
+
+```bash
+sudo b1ctl.sh user kh.a "Nhà khai thác A" --role customer_operator --org "Công ty A" --customer-profile operator
+sudo b1ctl.sh user tp.hl "Trưởng bộ phận" --role corridor_head --org "Ban quản lý hành lang" --org-kind corridor
+sudo b1ctl.sh test-users      # 12 tài khoản thử, mỗi vai trò ít nhất một
+```
+
+Tài khoản mới có mật khẩu ngẫu nhiên, ghi vào `/etc/b1/out/users.tsv` (chỉ root đọc). Khi MFA bật, người dùng cài OTP
+ở lần đăng nhập đầu; khi `mfa off` thì không. Chạy lại lệnh `user` với tài khoản đã có chỉ thêm vai trò còn thiếu.
+`--customer-profile` tạo luôn hồ sơ khách hàng để thử; khi vận hành thật, Trưởng bộ phận lập hồ sơ khách hàng.
+
+| Tài khoản thử | Vai trò | Trang |
+|---|---|---|
+| tp.hanhlang | Trưởng bộ phận quản lý hành lang (corridor_head) | /ops/ |
+| cb.antoan | Cán bộ an toàn bay trực ban (duty_safety_officer) | /ops/ |
+| ks.vtm | Kỹ sư vô tuyến và mạng (radio_network_engineer) | /ops/ |
+| ks.cntt | Kỹ sư công nghệ thông tin (it_engineer) | /ops/, /ops/accounts |
+| ktv.baythu | Kỹ thuật viên bay thử (flight_test_technician) | /ops/ |
+| dp.tamthap | Điều phối bay tầm thấp (low_altitude_coordination) | /ops/ |
+| qp.giamsat, ca.giamsat | Bộ Quốc phòng, Bộ Công an (regulator, chỉ đọc) | /ops/ |
+| kt.kiemtoan | Kiểm toán (auditor) | /ops/ |
+| kh.khaithac, kh.khaithac2 | Nhà khai thác bay A, B (customer_operator) | /portal/ |
+| kh.daotao | Trường đào tạo bay C (customer_training) | /portal/ |
+
 ## Giới hạn của bản một máy
 
 - Ba vùng mạng chỉ tách bằng mạng Docker và tường lửa của máy, chưa phải VLAN riêng (Mục 8.3). Đơn vị đánh giá an ninh có
