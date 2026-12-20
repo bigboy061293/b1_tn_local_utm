@@ -8,9 +8,9 @@ theo các yêu cầu dưới đây.
 
 ## Yêu cầu tối thiểu cho mọi thiết bị I-10
 
-- HTTPS với TLS 1.3 tới cổng 443 của trung tâm, tin CA của trung tâm; đồng hồ đồng bộ (NTP hoặc GNSS) sai ≤1 s.
+- HTTPS với TLS 1.3 tới cổng 443 của trung tâm, tin CA của trung tâm; đồng hồ đồng bộ (NTP hoặc GNSS): B1 từ chối chữ ký có `iat` lệch quá 30 s, lệnh có `exp` = `iat` + 30 s.
 - Khoá riêng ES256 (P-256) sinh và giữ trên thiết bị; khoá công khai được Trưởng bộ phận duyệt khi đăng ký thiết bị.
-- Ký mỗi yêu cầu: header `Authorization: Device <JWS ES256>` với các claim `htm`, `htu`, `bsha` (SHA-256 thân yêu cầu).
+- Ký mỗi yêu cầu: header `Authorization: Device <JWS ES256>` với các claim `sub` (mã thiết bị), `iat`, `jti` (không dùng lại), `htm`, `htu`, `bsha` (SHA-256 thân yêu cầu).
 - Gửi heartbeat có vị trí 1 Hz; hỏi vòng dài lấy can thiệp (`GET …/interventions?after=&wait=`).
 - Kiểm chữ ký JWS của can thiệp bằng khoá ký của B1 (`/v1/signing-keys`), `typ` = `b1.i10.intervention`, `aud` = mã
   thiết bị, `seq` tăng dần; sai bất kỳ điều nào thì từ chối và ack `rejected`.
