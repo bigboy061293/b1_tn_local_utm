@@ -66,6 +66,11 @@ Lệnh cài: Docker, WireGuard, ufw, certbot, restic; sinh mật khẩu và kho�
    Lịch: WAL liên tục, kho cục bộ ra S3 mỗi 5 phút, bản đầy đủ Chủ nhật, gia tăng hằng ngày (`deploy/backup`,
    `docs/backup-restore.md`). Giữ một bản `/etc/b1/restic.pass` ngoài máy chủ.
 
+   **Làm ngay sau khi cài**, kể cả khi chưa có S3: PostgreSQL đẩy WAL vào `/mnt/b1-backup` mỗi phút (khoảng 5 GB/ngày
+   trên máy ít tải) và chỉ được dọn khi có lịch sao lưu. Chưa có kho S3 thì chạy tạm `sudo b1ctl.sh backup-setup --local`:
+   bản đầy đủ mỗi ngày, giữ 2 bản, WAL cũ hơn bị dọn (còn khoảng 2 ngày). Chế độ này không có bản ngoài máy; có S3 thì
+   chạy lại lệnh với `--repo`.
+
 ## Vận hành hằng ngày
 
 ```bash

@@ -8,7 +8,7 @@
 #   sudo deploy/vps/b1ctl.sh customer kh-abc [--org <mã tổ chức B1>]            # chứng chỉ, tài khoản máy telemetry của khách
 #   sudo deploy/vps/b1ctl.sh wg-peer gcs-kh-abc                                  # cấu hình WireGuard cho trạm điều khiển (MAVLink)
 #   sudo deploy/vps/b1ctl.sh uss-client uss-kh-abc uss.kh-abc.vn                 # USS của khách gọi DSS và USS của B1
-#   sudo deploy/vps/b1ctl.sh backup-setup --repo s3:https://… --key-id … --secret-file …
+#   sudo deploy/vps/b1ctl.sh backup-setup --repo s3:https://… --key-id … --secret-file …   # hoặc --local (tạm, chỉ trên máy)
 #   sudo deploy/vps/b1ctl.sh mfa off | on                                       # tạm cho đăng nhập chỉ bằng mật khẩu / bật lại OTP
 #   sudo deploy/vps/b1ctl.sh status | up | down | logs [dịch vụ] | update
 #
@@ -440,12 +440,15 @@ cmd_uss_client() {
   log "USS $id: token https://$d/idp/realms/utm/protocol/openid-connect/token, client_id $id, secret $secret, DSS https://dss.$d"
 }
 
-cmd_backup_setup() {
+cmd_backup_setup() {  # --repo s3:… --key-id … --secret-file …  |  --local (tạm: chỉ kho cục bộ, chưa có bản ngoài máy)
   need_root
-  local repo="" kid="" sfile=""
+  local repo="" kid="" sfile="" local_only=0
   while [ $# -gt 0 ]; do case $1 in --repo) repo=$2; shift 2;; --key-id) kid=$2; shift 2;; --secret-file) sfile=$2; shift 2;;
-    *) die "tham số lạ $1";; esac; done
-  [ -n "$repo" ] && [ -n "$kid" ] && [ -f "$sfile" ] || die "cần --repo s3:https://… --key-id … --secret-file tệp-chứa-secret"
+    --local) local_only=1; shift;; *) die "tham số lạ $1";; esac; done
+  if [ $local_only = 0 ]; then
+    [ -n "$repo" ] && [ -n "$kid" ] && [ -f "$sfile" ] || die "cần --repo s3:https://… --key-id … --secret-file tệp-chứa-secret (hoặc --local)"
+    command -v restic >/dev/null || die "chưa có restic (apt install restic)"
+  fi
   [ -f "$ETC/restic.pass" ] || (umask 077; rand 40 > "$ETC/restic.pass")
   umask 077
   cat > "$ETC/backup.env" <<EOF
@@ -455,18 +458,31 @@ B1_BACKUP_DIR_DB=/backup
 B1_PG_EXEC="docker exec -u postgres b1-db"
 B1_PG_USER=b1
 B1_RECORDS_DIR=/srv/b1/records
+EOF
+  if [ $local_only = 0 ]; then
+    cat >> "$ETC/backup.env" <<EOF
 B1_RESTIC_REPO=$repo
 RESTIC_PASSWORD_FILE=$ETC/restic.pass
 AWS_ACCESS_KEY_ID=$kid
 AWS_SECRET_ACCESS_KEY=$(cat "$sfile")
 EOF
+  fi
   umask 022
   set -a; . "$ETC/backup.env"; set +a
   python3 "$REPO/deploy/backup/b1_backup.py" init || true
-  sed -e "s|/opt/b1/deploy/backup/b1_backup.py|python3 $REPO/deploy/backup/b1_backup.py|" -e 's/^\(\S\+ \S\+ \S\+ \S\+ \S\+\)  b1 /\1  root /' \
+  sed -e "s|/opt/b1/deploy/backup/b1_backup.py|python3 $REPO/deploy/backup/b1_backup.py|" -E -e 's/^((\S+\s+){5})b1 /\1root /' \
       -e "s|/etc/b1/backup.env|$ETC/backup.env|g" "$REPO/deploy/backup/b1-backup.cron" > /etc/cron.d/b1-backup
+  if [ $local_only = 1 ]; then
+    # Chỉ kho cục bộ trên cùng ổ: bản đầy đủ mỗi ngày, giữ 2 chuỗi, nên WAL chỉ còn khoảng 2 ngày (không đầy đĩa)
+    sed -i -e 's/^15 1 \* \* 0 /15 1 * * * /' -e '/db --type incr/d' /etc/cron.d/b1-backup
+  fi
   python3 "$REPO/deploy/backup/b1_backup.py" db --type full
-  log "sao lưu đã chạy lần đầu; lịch ở /etc/cron.d/b1-backup. Giữ một bản $ETC/restic.pass ngoài máy chủ"
+  python3 "$REPO/deploy/backup/b1_backup.py" prune || true
+  if [ $local_only = 1 ]; then
+    log "sao lưu CHỈ CỤC BỘ (chưa có bản ngoài máy): mất VPS là mất dữ liệu. Chạy lại với --repo khi có kho S3"
+  else
+    log "sao lưu đã chạy lần đầu; lịch ở /etc/cron.d/b1-backup. Giữ một bản $ETC/restic.pass ngoài máy chủ"
+  fi
 }
 
 # ---------------------------------------------------------------- tạm tắt / bật lại OTP
