@@ -7,6 +7,12 @@
 **Khách gửi yêu cầu nhưng chỉ nhận số tạm?** Hồ sơ còn thiếu (xem "Lịch sử chặn"). Bổ sung trong 3 ngày làm việc rồi bấm "Kiểm lại
 hồ sơ"; thời điểm đến được giữ nguyên.
 
+**Có yêu cầu mới, Trưởng bộ phận duyệt ở đâu?** Không có nút duyệt yêu cầu bay. Mở `/ops/registry`, xác nhận giấy tờ, thiết bị
+còn thiếu; đủ hồ sơ thì kỳ xếp lịch 16:00 tự xếp ([Mục 3.3](03-Ho-so-va-dat-lich.md#33-nộp-giấy-tờ-khách-hàng-và-xác-nhận-trưởng-bộ-phận)).
+
+**Đặt khung ngày mai nhưng không được xếp, lý do "Đã qua khung"?** Đặt sau 16:00 hoặc vào ngày nghỉ: không còn kỳ xếp lịch nào
+trước ngày bay ([Mục 3.4](03-Ho-so-va-dat-lich.md#34-đặt-lịch-bay-khách-hàng)).
+
 **Cho phép cất cánh bị 409?** Đọc danh sách `failed` trong phản hồi: thường gặp là khối chưa kích hoạt phủ khung giờ, Trưởng bộ phận
 chưa có ca trực, người ký chưa đăng nhập lại trong 10 phút, một mục danh mục chưa đạt, hoặc còn xung đột USS.
 

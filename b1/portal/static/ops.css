@@ -218,3 +218,9 @@ body.popout #board { flex: 1; min-height: 0; }
 .board.single .wresize, .board.single .wgrip { display: none; }
 .board.single .whead h2 { cursor: default; }
 .wgone[hidden] { display: none; }
+/* Màn hình hồ sơ, tài khoản: thanh thẻ */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 10px; border-bottom: 1px solid var(--line); }
+.tabs [role=tab] { border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: none; padding: 6px 12px; cursor: pointer; }
+.tabs [role=tab][aria-selected=true] { border-color: var(--line); background: var(--panel); font-weight: 600; margin-bottom: -1px; }
+.miss { margin: 0; padding-left: 18px; } .miss li { margin: 0; }
+tr.link { cursor: pointer; } tr.link:hover td { background: var(--info-bg); }

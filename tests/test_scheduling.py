@@ -164,3 +164,41 @@ def test_service_rejects_bad_ownership(app, onboard):
         app.state.scheduling.submit(SYSTEM, b["customer_id"], aircraft_id=a["aircraft_id"], pilot_id=a["pilot_id"],
                                     priority_group=3, bvlos=True, block_ids=["block-1"],
                                     items=[ItemIn(today() + dt.timedelta(days=10), 0)])
+
+
+def test_earliest_schedulable_day_follows_cutoff_and_workdays():
+    from b1.scheduling.calendar import Params, earliest_schedulable_day
+    p = Params(holidays=["2026-12-24"])
+    at = lambda s: dt.datetime.fromisoformat(s).replace(tzinfo=TZ)  # noqa: E731
+    assert earliest_schedulable_day(at("2026-12-21T10:00"), p) == dt.date(2026, 12, 22)  # thứ Hai trước 16:00
+    assert earliest_schedulable_day(at("2026-12-21T16:00"), p) == dt.date(2026, 12, 23)  # đúng giờ chốt: kỳ hôm nay đã qua
+    assert earliest_schedulable_day(at("2026-12-19T09:00"), p) == dt.date(2026, 12, 22)  # thứ Bảy: kỳ kế tiếp thứ Hai
+    assert earliest_schedulable_day(at("2026-12-23T17:00"), p) == dt.date(2026, 12, 26)  # 24/12 nghỉ lễ: kỳ kế tiếp 25/12
+
+
+def test_submit_warns_when_no_automatic_run_before_the_slot(client, onboard):
+    from b1.scheduling.calendar import Params, earliest_schedulable_day
+    o = onboard()
+    earliest = earliest_schedulable_day(dt.datetime.now(dt.timezone.utc), Params())
+    av = client.get("/v1/scheduling/availability", params={"start": str(today()), "end": str(today())}, headers=o["customer"]).json()
+    assert av["earliest_schedulable_day"] == str(earliest)
+    ok = submit(client, o, days=((earliest - today()).days,)).json()
+    assert ok["warnings"] == []
+    if earliest - today() > dt.timedelta(days=1):  # sau giờ chốt hoặc cuối tuần: khung ngày mai không còn kỳ nào xếp
+        w = submit(client, o, days=(1,), slot=1).json()["warnings"]
+        assert w and w[0]["code"] == "AFTER_CUTOFF" and w[0]["earliest_day"] == str(earliest)
+
+
+def test_staff_request_list_with_missing(client, onboard):
+    full, thin = onboard(), onboard(skip={"device"})
+    submit(client, full, days=(10,))
+    submit(client, thin, days=(11,))
+    r = client.get("/v1/scheduling/requests", params={"status": "provisional,queued", "with_missing": "true"}, headers=full["staff"])
+    assert r.status_code == 200, r.text
+    items = {x["customer_id"]: x for x in r.json()["items"]}
+    assert items[full["customer_id"]]["missing"] == [] and items[full["customer_id"]]["customer_name"] == "Khách thử"
+    assert [m["rule"] for m in items[thin["customer_id"]]["missing"]] == ["FLIGHT_MGMT_DEVICE"]
+    assert items[thin["customer_id"]]["items"][0]["day"] == str(today() + dt.timedelta(days=11))
+    # khách hàng không nhận phần thiếu của người khác, chỉ thấy yêu cầu của mình
+    mine = client.get("/v1/scheduling/requests", params={"with_missing": "true"}, headers=thin["customer"]).json()["items"]
+    assert len(mine) == 1 and "missing" not in mine[0]

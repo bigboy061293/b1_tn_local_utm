@@ -89,6 +89,46 @@ def patch_customer(customer_id: uuid.UUID, body: CustomerPatch, request: Request
     return dump(c)
 
 
+@router.get("/customers")
+def list_customers(p: Principal = Depends(require(Perm.FLIGHT_READ_ALL)), s: Session = Depends(get_session)) -> dict:
+    """Cán bộ: mọi hồ sơ khách hàng, kèm số phương tiện, người điều khiển, giấy tờ chờ xác nhận."""
+    out = []
+    for c in s.scalars(select(Customer).order_by(Customer.name)).all():
+        o = dump(c)
+        o["aircraft"] = len(s.scalars(select(Aircraft.id).where(Aircraft.customer_id == c.id)).all())
+        o["pilots"] = len(s.scalars(select(Pilot.id).where(Pilot.customer_id == c.id)).all())
+        o["documents_pending"] = len(s.scalars(select(Document.id).where(Document.customer_id == c.id,
+                                                                          Document.status == "submitted")).all())
+        out.append(o)
+    return {"items": out}
+
+
+@router.get("/review")
+def review_queue(p: Principal = Depends(require(Perm.REGISTRY_VERIFY, Perm.CONFORMANCE_RECORD, Perm.FLIGHT_READ_ALL)),
+                 s: Session = Depends(get_session)) -> dict:
+    """Việc chờ cán bộ (màn hình /ops/registry): giấy tờ đã nộp chưa xác nhận, thiết bị quản lý hoạt động bay chưa xác nhận.
+    Mỗi mục kèm tên khách hàng và chủ giấy tờ (UAS ID hoặc tên người điều khiển) để khỏi tra thêm."""
+    names = dict(s.execute(select(Customer.id, Customer.name)).all())
+    ac = {a.id: a for a in s.scalars(select(Aircraft)).all()}
+    pilots = dict(s.execute(select(Pilot.id, Pilot.full_name)).all())
+
+    def owner(d: Document) -> str:
+        if d.owner_type == "aircraft":
+            return ac[d.owner_id].uas_id if d.owner_id in ac else str(d.owner_id)
+        if d.owner_type == "pilot":
+            return pilots.get(d.owner_id, str(d.owner_id))
+        return names.get(d.owner_id, str(d.owner_id))
+
+    docs = []
+    for d in s.scalars(select(Document).where(Document.status == "submitted").order_by(Document.created_at)).all():
+        o = dump(d)
+        o["customer_name"], o["owner_label"] = names.get(d.customer_id), owner(d)
+        docs.append(o)
+    devices = [{**dump(a), "customer_name": names.get(a.customer_id)} for a in sorted(ac.values(), key=lambda a: a.created_at)
+               if a.flight_mgmt_device_id and not a.flight_mgmt_device_verified]
+    return {"documents": docs, "devices": devices}
+
+
 @router.get("/customers/me")
 def get_my_customer(request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN))) -> dict:
     c = my_customer(request, p)

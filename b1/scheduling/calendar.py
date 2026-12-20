@@ -76,3 +76,22 @@ def slot_window(day: dt.date, slot: int, p: Params) -> tuple[dt.datetime, dt.dat
     hh, mm = (int(x) for x in p.slot_starts[slot].split(":"))
     start = dt.datetime(day.year, day.month, day.day, hh, mm, tzinfo=TZ)
     return start.astimezone(dt.timezone.utc), (start + dt.timedelta(hours=p.slot_hours)).astimezone(dt.timezone.utc)
+
+
+def next_run_day(now: dt.datetime, p: Params) -> dt.date:
+    """Ngày của kỳ xếp lịch tự động kế tiếp: hôm nay nếu là ngày làm việc và chưa tới giờ chốt, không thì ngày làm việc sau."""
+    t = now.astimezone(TZ)
+    hh, mm = (int(x) for x in p.run_time.split(":"))
+    d = t.date()
+    if is_workday(d, p) and (t.hour, t.minute) < (hh, mm):
+        return d
+    d += dt.timedelta(days=1)
+    while not is_workday(d, p):
+        d += dt.timedelta(days=1)
+    return d
+
+
+def earliest_schedulable_day(now: dt.datetime, p: Params) -> dt.date:
+    """Ngày bay sớm nhất còn được kỳ xếp lịch tự động xếp. Kỳ xếp lịch chỉ xếp khung từ ngày hôm sau, và chỉ chạy lúc
+    run_time các ngày làm việc, nên khung trước ngày này sẽ thành SLOT_PASSED nếu không ai chạy kỳ xếp lịch bằng tay."""
+    return next_run_day(now, p) + dt.timedelta(days=1)

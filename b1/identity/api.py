@@ -68,7 +68,8 @@ def create_org(body: OrgIn, request: Request, p: Principal = Depends(require(Per
 
 @router.get("/organizations")
 def list_orgs(kind: str | None = Query(None, pattern="^(corridor|customer|regulator|auditor)$"),
-              p: Principal = Depends(require(Perm.USER_MANAGE)), s: Session = Depends(get_session)) -> dict:
+              p: Principal = Depends(require(Perm.USER_MANAGE, Perm.CUSTOMER_MANAGE)), s: Session = Depends(get_session)) -> dict:
+    """Kỹ sư CNTT (duyệt tài khoản) và Trưởng bộ phận (chọn tổ chức khi lập hồ sơ khách hàng)."""
     q = select(Organization).order_by(Organization.kind, Organization.name)
     if kind:
         q = q.where(Organization.kind == kind)

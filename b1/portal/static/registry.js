@@ -1,0 +1,311 @@
+// Duyệt hồ sơ (F-01) cho cán bộ: Trưởng bộ phận xác nhận giấy tờ, thiết bị quản lý hoạt động bay, lập hồ sơ khách hàng và xem
+// yêu cầu bay còn thiếu gì; Kỹ thuật viên bay thử ghi kết quả CT-1…8. Không có nút "duyệt yêu cầu bay": yêu cầu đủ hồ sơ được kỳ
+// xếp lịch tự xếp, việc của cán bộ là làm cho hồ sơ đủ (hoặc từ chối giấy tờ sai). Mọi thao tác ghi cần MFA, có nhật ký.
+import { accessToken, init, login, logout } from "./auth.js";
+
+const $ = (s, el = document) => el.querySelector(s);
+const main = $("#main"), dlg = $("#dlg");
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const when = (t) => t ? new Date(t).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false }) : "—";
+const day = (t) => t ? new Date(t).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—";
+const dayStr = (s) => s ? s.split("-").reverse().join("/") : "—";
+const toast = (m) => { const d = document.createElement("div"); d.textContent = m; $("#toast").append(d); setTimeout(() => d.remove(), 6000); };
+const blockLabel = (b) => /^block-\d+$/.test(b) ? `Khối ${b.slice(6)}` : b;
+
+const DOC_KINDS = {
+  registration_certificate: "Giấy chứng nhận đăng ký", temporary_registration: "Đăng ký tạm thời",
+  technical_status_certificate: "Giấy xác nhận tình trạng kỹ thuật", pilot_licence: "Giấy phép người điều khiển",
+  test_permit: "Giấy phép thử nghiệm", flight_permit: "Phép bay", insurance: "Bảo hiểm",
+};
+const STATUS = {
+  provisional: ["Số tạm, hồ sơ chưa đủ", "warn"], queued: ["Đủ hồ sơ, chờ kỳ xếp lịch", "ok"], partial: ["Xếp được một phần", "warn"],
+  submitted: ["Chờ xác nhận", "warn"], verified: ["Đã xác nhận", "ok"], rejected: ["Bị từ chối", "bad"],
+  active: ["Hoạt động", "ok"], suspended: ["Tạm ngừng", "bad"],
+};
+const RULE = { OWNERSHIP: "Phương tiện, người điều khiển không hợp lệ", REGISTRATION: "Đăng ký phương tiện",
+  TECHNICAL_STATUS: "Giấy xác nhận tình trạng kỹ thuật", PILOT_LICENCE: "Giấy phép người điều khiển",
+  FLIGHT_MGMT_DEVICE: "Thiết bị quản lý hoạt động bay chưa xác nhận", PERMIT: "Giấy phép thử nghiệm hoặc phép bay",
+  CONFORMANCE: "Kết quả CT", INSURANCE: "Bảo hiểm", PERMIT_SCOPE: "Phạm vi giấy phép bay (vùng, trần, giờ)" };
+const OWNER = { aircraft: "Phương tiện", pilot: "Người điều khiển", customer: "Khách hàng" };
+const CT = ["CT-1", "CT-2", "CT-3", "CT-4", "CT-5", "CT-6", "CT-7", "CT-8"];
+const badge = (s) => { const [t, c] = STATUS[s] || [s, ""]; return `<span class="badge ${c}">${esc(t)}</span>`; };
+
+async function api(path, opts = {}) {
+  const tok = await accessToken();
+  if (!tok) { await login(); throw new Error("cần đăng nhập"); }
+  const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` },
+                                body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const data = await r.json().catch(() => null);
+  if (!r.ok) { const d = data?.detail; throw new Error(Array.isArray(d) ? d.map((x) => `${x.loc?.slice(-1)[0]}: ${x.msg}`).join("; ") : d || `lỗi ${r.status}`); }
+  return data;
+}
+
+let me, head = false, tech = false;
+
+// ---------- khung trang: thẻ + định tuyến theo #hash ----------
+async function route() {
+  const [tab, id] = location.hash.replace(/^#\/?/, "").split("/");
+  const cur = tab || (head ? "todo" : "ct");
+  const tabs = [["todo", "Việc cần làm"], ["customers", "Khách hàng"], ["ct", "Kết quả CT-1…8"]];
+  main.innerHTML = `<div class="tabs" role="tablist">${tabs.map(([k, t]) =>
+      `<button role="tab" data-tab="${k}" aria-selected="${cur === k}">${t}${k === "todo" ? ` <span class="badge warn" id="ntodo" hidden></span>` : ""}</button>`).join("")}</div>
+    ${(head || tech) && !me.mfa ? `<div class="alert warn">Phiên này đăng nhập không có mã xác thực đa yếu tố: chỉ xem được. Muốn xác nhận hoặc ghi kết quả, đăng xuất rồi đăng nhập lại với mã OTP.</div>` : ""}
+    <div id="pane"></div>`;
+  main.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { location.hash = `#/${b.dataset.tab}`; }));
+  try { await ({ todo, customers, ct })[cur]?.(id); } catch (e) { $("#pane").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+}
+const reload = () => route();
+
+// ---------- Việc cần làm ----------
+async function todo() {
+  const [rq, rv] = await Promise.all([api("/v1/scheduling/requests?status=provisional,queued,partial&with_missing=true"), api("/v1/registry/review")]);
+  const reqs = rq.items.slice().reverse();
+  const n = rv.documents.length + rv.devices.length;
+  $("#ntodo").textContent = n; $("#ntodo").hidden = !n;
+  $("#pane").innerHTML = `
+    <div class="card"><h2 style="margin-top:0">Yêu cầu bay đang chờ</h2>
+      <p class="muted">Không có nút duyệt yêu cầu bay. Yêu cầu đủ hồ sơ được kỳ xếp lịch tự động (16:00 các ngày làm việc) xếp theo thứ tự ưu tiên.
+        Việc của Trưởng bộ phận: xác nhận giấy tờ và thiết bị ở hai bảng dưới, để cột "Hồ sơ còn thiếu" trống. Kết quả CT-1…8 do Kỹ thuật viên bay thử ghi.</p>
+      ${reqs.length ? `<table class="acts"><tr><th>Số thứ tự</th><th>Khách hàng</th><th>Phương tiện</th><th>Khung bay</th><th>Khối</th><th>Trạng thái</th><th>Hồ sơ còn thiếu</th></tr>
+        ${reqs.map((r) => { const ds = [...new Set(r.items.map((i) => i.day))].sort();
+          return `<tr class="link" data-cust="${r.customer_id}"><td class="mono">${esc(r.queue_no)}</td><td>${esc(r.customer_name || "")}</td><td class="mono">${esc(r.uas_id)}</td>
+          <td>${dayStr(ds[0])}${ds.length > 1 ? ` – ${dayStr(ds.at(-1))}` : ""} · ${r.items.length} khung</td><td>${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")}</td>
+          <td>${badge(r.status)}${r.provisional && r.hold_until ? `<br><small class="muted">giữ chỗ đến ${when(r.hold_until)}</small>` : ""}</td>
+          <td>${r.missing.length ? `<ul class="miss">${r.missing.map((m) => `<li>${esc(RULE[m.rule] || m.rule)}${m.detail ? `: <span class="muted">${esc(m.detail)}</span>` : ""}</li>`).join("")}</ul>` : `<span class="badge ok">Đủ</span>`}</td></tr>`; }).join("")}
+        </table><p class="muted">Bấm một dòng để mở hồ sơ khách hàng.</p>` : `<p class="muted">Không có yêu cầu bay nào đang chờ.</p>`}
+    </div>
+    <div class="card"><h2 style="margin-top:0">Giấy tờ chờ xác nhận <span class="badge ${rv.documents.length ? "warn" : ""}">${rv.documents.length}</span></h2>${docTable(rv.documents, true)}</div>
+    <div class="card"><h2 style="margin-top:0">Thiết bị quản lý hoạt động bay chưa xác nhận <span class="badge ${rv.devices.length ? "warn" : ""}">${rv.devices.length}</span></h2>
+      ${rv.devices.length ? `<table class="acts"><tr><th>Khách hàng</th><th>Phương tiện (UAS ID)</th><th>Số đăng ký VN</th><th>Mã thiết bị</th><th></th></tr>
+        ${rv.devices.map((a) => `<tr><td>${esc(a.customer_name || "")}</td><td class="mono">${esc(a.uas_id)}</td><td class="mono">${esc(a.vn_registration_no || "—")}</td>
+          <td class="mono">${esc(a.flight_mgmt_device_id)}</td><td>${deviceButtons(a)}</td></tr>`).join("")}</table>`
+        : `<p class="muted">Không có thiết bị nào chờ xác nhận.</p>`}
+    </div>`;
+  $("#pane").querySelectorAll("tr.link").forEach((tr) => tr.addEventListener("click", () => { location.hash = `#/customers/${tr.dataset.cust}`; }));
+  wireDocs(rv.documents); wireDevices();
+}
+
+function docTable(docs, withCustomer) {
+  if (!docs.length) return `<p class="muted">Không có giấy tờ nào.</p>`;
+  return `<table class="acts"><tr>${withCustomer ? "<th>Khách hàng</th>" : ""}<th>Loại</th><th>Của</th><th>Số</th><th>Hiệu lực</th><th>Tệp</th><th>Nộp lúc</th><th>Trạng thái</th><th></th></tr>
+    ${docs.map((d) => `<tr>${withCustomer ? `<td>${esc(d.customer_name || "")}</td>` : ""}<td>${esc(DOC_KINDS[d.kind] || d.kind)}${d.scope ? `<br><small class="muted">có phạm vi bay</small>` : ""}</td>
+      <td>${esc(OWNER[d.owner_type])}: ${esc(d.owner_label || "")}</td><td class="mono">${esc(d.number)}</td>
+      <td>${day(d.valid_from)} – ${day(d.valid_to)}</td><td>${d.file_ref ? `<span class="mono">${esc(d.file_ref)}</span>` : "—"}</td><td>${when(d.created_at)}</td>
+      <td>${badge(d.status)}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ""}${d.verified_via === "I-02" ? `<br><small class="muted">qua I-02</small>` : ""}</td>
+      <td>${head && d.status === "submitted" ? `<div class="row"><button class="primary" data-doc="${d.id}">Xem và xác nhận…</button></div>` : ""}</td></tr>`).join("")}</table>`;
+}
+
+function deviceButtons(a) {
+  if (!head || a.flight_mgmt_device_verified || !a.flight_mgmt_device_id) return "";
+  return `<div class="row"><button class="primary" data-dev="${a.id}" data-uas="${esc(a.uas_id)}" data-devid="${esc(a.flight_mgmt_device_id)}">Xác nhận thiết bị…</button>
+    ${a.vn_registration_no ? `<button data-i02="${a.id}">Tra I-02</button>` : ""}</div>`;
+}
+
+function wireDocs(docs) {
+  $("#pane").querySelectorAll("[data-doc]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); docDlg(docs.find((d) => d.id === b.dataset.doc)); }));
+}
+
+function wireDevices() {
+  $("#pane").querySelectorAll("[data-dev]").forEach((b) => b.addEventListener("click", async (ev) => {
+    ev.stopPropagation();
+    if (!window.confirm(`Xác nhận thiết bị quản lý hoạt động bay ${b.dataset.devid} lắp trên ${b.dataset.uas}?\nChỉ xác nhận khi đã đối chiếu thiết bị thật hoặc giấy tờ của thiết bị.`)) return;
+    try { await api(`/v1/registry/aircraft/${b.dataset.dev}/verify-device`, { method: "POST" }); toast("Đã xác nhận thiết bị"); reload(); } catch (e) { toast(e.message); }
+  }));
+  $("#pane").querySelectorAll("[data-i02]").forEach((b) => b.addEventListener("click", async (ev) => {
+    ev.stopPropagation();
+    try {
+      const r = await api(`/v1/registry/aircraft/${b.dataset.i02}/verify-registration`, { method: "POST" });
+      toast(r.verified ? `I-02 khớp: đã tạo giấy chứng nhận đăng ký${r.flight_mgmt_device_verified ? ", thiết bị đã xác nhận" : ""}` : `I-02 không khớp: ${r.problems.join("; ")}`);
+      reload();
+    } catch (e) { toast(e.message); }
+  }));
+}
+
+function docDlg(d) {
+  const permit = ["flight_permit", "test_permit"].includes(d.kind);
+  dlg.innerHTML = `<form method="dialog" id="vf">
+    <h2 style="margin-top:0">${esc(DOC_KINDS[d.kind] || d.kind)} số <span class="mono">${esc(d.number)}</span></h2>
+    <div class="grid2">
+      <div><label>Khách hàng</label>${esc(d.customer_name || "")}</div><div><label>Của</label>${esc(OWNER[d.owner_type])}: ${esc(d.owner_label || "")}</div>
+      <div><label>Hiệu lực</label>${day(d.valid_from)} – ${day(d.valid_to)}</div><div><label>Tệp đính kèm</label>${d.file_ref ? `<span class="mono">${esc(d.file_ref)}</span>` : "không có"}</div>
+    </div>
+    <p class="muted">Đối chiếu với bản giấy hoặc bản điện tử khách gửi: số, ngày hiệu lực, chủ giấy tờ. Sai thì từ chối và ghi lý do để khách nộp lại.</p>
+    ${permit ? `<label for="vs">Phạm vi được phép bay (GeoJSON, bỏ trống nếu giấy phép chỉ dùng cho hành lang)</label>
+      <textarea id="vs" rows="6" style="width:100%" class="mono">${d.scope ? esc(JSON.stringify(d.scope, null, 1)) : ""}</textarea>
+      <p class="muted" style="margin-top:2px">Dạng {"area": Polygon, "floor_m": 0, "ceiling_m": 120, "hours": ["06:00","17:00"]}. Bay khu vực ngoài hành lang phải nằm trong phạm vi này.</p>` : ""}
+    <label for="vn">Ghi chú (khách đọc được; bắt buộc khi từ chối)</label><textarea id="vn" rows="2" maxlength="500" style="width:100%"></textarea>
+    <div id="verr"></div>
+    <div class="inline" style="justify-content:flex-end;margin-top:12px"><button type="button" id="vc">Đóng</button>
+      <button type="button" class="danger" id="vr">Từ chối</button><button type="button" class="primary" id="vok">Xác nhận đúng</button></div>
+  </form>`;
+  const send = async (decision) => {
+    const note = $("#vn").value.trim();
+    if (decision === "rejected" && note.length < 3) { $("#verr").innerHTML = `<div class="alert bad">Ghi lý do từ chối.</div>`; return; }
+    const body = { decision };
+    if (note) body.note = note;
+    if (permit && decision === "verified" && $("#vs").value.trim()) {
+      try { body.scope = JSON.parse($("#vs").value); } catch { $("#verr").innerHTML = `<div class="alert bad">Phạm vi không phải JSON hợp lệ.</div>`; return; }
+    }
+    try { await api(`/v1/registry/documents/${d.id}/verify`, { method: "POST", body }); dlg.close(); toast(decision === "verified" ? "Đã xác nhận" : "Đã từ chối"); reload(); }
+    catch (e) { $("#verr").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+  };
+  $("#vc").addEventListener("click", () => dlg.close());
+  $("#vok").addEventListener("click", () => send("verified"));
+  $("#vr").addEventListener("click", () => send("rejected"));
+  dlg.showModal();
+}
+
+// ---------- Khách hàng ----------
+async function customers(id) {
+  if (id) return customerDetail(id);
+  const items = (await api("/v1/registry/customers")).items;
+  $("#pane").innerHTML = `<div class="card">
+    ${head ? `<p><button class="primary" id="newc">Lập hồ sơ khách hàng…</button>
+      <span class="muted">Tổ chức và tài khoản của khách do Kỹ sư CNTT tạo trước (màn hình Tài khoản).</span></p>` : ""}
+    ${items.length ? `<table class="acts"><tr><th>Khách hàng</th><th>Loại</th><th>Hạng</th><th>Mã định danh thống nhất</th><th>Phương tiện</th><th>Người điều khiển</th><th>Giấy tờ chờ</th><th>Trạng thái</th></tr>
+      ${items.map((c) => `<tr class="link" data-id="${c.id}"><td><strong>${esc(c.name)}</strong></td><td>${c.kind === "training" ? "Đào tạo" : "Nhà khai thác"}</td>
+        <td>${esc(c.tier)}</td><td class="mono">${esc(c.unified_id || "—")}</td><td>${c.aircraft}</td><td>${c.pilots}</td>
+        <td>${c.documents_pending ? `<span class="badge warn">${c.documents_pending}</span>` : "0"}</td><td>${badge(c.status)}</td></tr>`).join("")}</table>`
+      : `<p class="muted">Chưa có hồ sơ khách hàng.</p>`}</div>`;
+  $("#pane").querySelectorAll("tr.link").forEach((tr) => tr.addEventListener("click", () => { location.hash = `#/customers/${tr.dataset.id}`; }));
+  $("#newc")?.addEventListener("click", () => newCustomerDlg(items));
+}
+
+async function newCustomerDlg(existing) {
+  const used = new Set(existing.map((c) => c.org_id));
+  const orgs = (await api("/v1/organizations?kind=customer")).items.filter((o) => !used.has(o.id));
+  dlg.innerHTML = `<form method="dialog" id="cf"><h2 style="margin-top:0">Lập hồ sơ khách hàng</h2>
+    ${orgs.length ? "" : `<div class="alert warn">Mọi tổ chức khách hàng đã có hồ sơ. Nhờ Kỹ sư CNTT duyệt tài khoản và tạo tổ chức cho khách mới trước.</div>`}
+    <div class="grid2">
+      <div><label for="co">Tổ chức</label><select id="co" required>${orgs.map((o) => `<option value="${o.id}">${esc(o.name)}</option>`).join("")}</select></div>
+      <div><label for="cn">Tên khách hàng</label><input id="cn" maxlength="200" required value="${esc(orgs[0]?.name || "")}"></div>
+      <div><label for="cu">Mã định danh thống nhất (nếu có)</label><input id="cu" maxlength="64"></div>
+      <div><label for="ct">Hạng (xét khi trùng khung)</label><select id="ct"><option>A</option><option>B</option><option selected>C</option></select></div>
+      <div><label for="ck">Loại</label><select id="ck"><option value="operator">Nhà khai thác bay</option><option value="training">Bộ phận đào tạo</option></select></div>
+    </div><div id="cerr"></div>
+    <div class="inline" style="justify-content:flex-end;margin-top:12px"><button type="button" id="cc">Huỷ</button><button class="primary" type="submit" ${orgs.length ? "" : "disabled"}>Lập hồ sơ</button></div></form>`;
+  $("#co").addEventListener("change", () => { $("#cn").value = orgs.find((o) => o.id === $("#co").value)?.name || ""; });
+  $("#cc").addEventListener("click", () => dlg.close());
+  $("#cf").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const body = { org_id: $("#co").value, name: $("#cn").value.trim(), tier: $("#ct").value, kind: $("#ck").value };
+    if ($("#cu").value.trim()) body.unified_id = $("#cu").value.trim();
+    try { const c = await api("/v1/registry/customers", { method: "POST", body }); dlg.close(); toast("Đã lập hồ sơ"); location.hash = `#/customers/${c.id}`; }
+    catch (e) { $("#cerr").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+  });
+  dlg.showModal();
+}
+
+async function customerDetail(id) {
+  const q = `customer_id=${id}`;
+  const [all, ac, pi, docs] = await Promise.all([api("/v1/registry/customers"), api(`/v1/registry/aircraft?${q}`),
+    api(`/v1/registry/pilots?${q}`), api(`/v1/registry/documents?${q}`)]);
+  const c = all.items.find((x) => x.id === id);
+  if (!c) throw new Error("không có hồ sơ khách hàng này");
+  const label = (d) => d.owner_type === "aircraft" ? ac.items.find((a) => a.id === d.owner_id)?.uas_id
+    : d.owner_type === "pilot" ? pi.items.find((p) => p.id === d.owner_id)?.full_name : c.name;
+  const docItems = docs.items.map((d) => ({ ...d, owner_label: label(d), customer_name: c.name })).reverse();
+  const cts = await Promise.all(ac.items.map((a) => api(`/v1/registry/aircraft/${a.id}/conformance`)));
+  $("#pane").innerHTML = `<p><a href="#/customers">← Danh sách khách hàng</a></p>
+    <div class="card"><h2 style="margin-top:0">${esc(c.name)} ${badge(c.status)}</h2>
+      <div class="grid2"><div><label>Loại</label>${c.kind === "training" ? "Bộ phận đào tạo" : "Nhà khai thác bay"}</div>
+        <div><label>Mã định danh thống nhất</label><span class="mono">${esc(c.unified_id || "—")}</span></div>
+        <div><label for="tier">Hạng</label>${head ? `<select id="tier">${["A", "B", "C"].map((t) => `<option ${t === c.tier ? "selected" : ""}>${t}</option>`).join("")}</select>` : esc(c.tier)}</div>
+        <div><label>Trạng thái</label>${head ? `<button id="sus" class="${c.status === "active" ? "danger" : ""}">${c.status === "active" ? "Tạm ngừng khách hàng…" : "Cho hoạt động lại"}</button>` : badge(c.status)}</div></div></div>
+    <div class="card"><h2 style="margin-top:0">Phương tiện bay</h2>
+      ${ac.items.length ? `<table class="acts"><tr><th>UAS ID</th><th>Số đăng ký VN</th><th>Mẫu · MTOW</th><th>Cấu hình</th><th>Thiết bị quản lý hoạt động bay</th><th>CT-1…8 còn hiệu lực</th><th></th></tr>
+        ${ac.items.map((a, i) => { const ok = ctValid(a, cts[i].items);
+          return `<tr><td class="mono">${esc(a.uas_id)}</td><td class="mono">${esc(a.vn_registration_no || "—")}</td><td>${esc(a.model || "")} · ${a.mtow_kg} kg${a.in_testing ? "<br><small class=muted>đang thử nghiệm</small>" : ""}</td>
+          <td class="mono">${esc(a.config_ref)}</td><td class="mono">${esc(a.flight_mgmt_device_id || "—")} ${a.flight_mgmt_device_id ? badge(a.flight_mgmt_device_verified ? "verified" : "submitted") : ""}</td>
+          <td><a href="#/ct/${a.id}">${ok.length}/8</a>${ok.length < 8 ? ` <span class="badge warn">thiếu</span>` : ` <span class="badge ok">đủ</span>`}</td><td>${deviceButtons(a)}</td></tr>`; }).join("")}</table>`
+        : `<p class="muted">Khách chưa khai phương tiện (khách tự khai trên Cổng).</p>`}</div>
+    <div class="card"><h2 style="margin-top:0">Người điều khiển</h2>
+      ${pi.items.length ? `<ul>${pi.items.map((p) => `<li>${esc(p.full_name)}${p.unified_id ? ` <span class="muted mono">${esc(p.unified_id)}</span>` : ""}</li>`).join("")}</ul>` : `<p class="muted">Chưa khai.</p>`}</div>
+    <div class="card"><h2 style="margin-top:0">Giấy tờ</h2>${docTable(docItems, false)}</div>`;
+  wireDocs(docItems); wireDevices();
+  $("#tier")?.addEventListener("change", async (ev) => {
+    try { await api(`/v1/registry/customers/${id}`, { method: "PATCH", body: { tier: ev.target.value } }); toast("Đã đổi hạng"); } catch (e) { toast(e.message); reload(); }
+  });
+  $("#sus")?.addEventListener("click", async () => {
+    const to = c.status === "active" ? "suspended" : "active";
+    if (to === "suspended" && !window.confirm(`Tạm ngừng ${c.name}? Khách không nộp được yêu cầu bay mới cho đến khi cho hoạt động lại.`)) return;
+    try { await api(`/v1/registry/customers/${id}`, { method: "PATCH", body: { status: to } }); reload(); } catch (e) { toast(e.message); }
+  });
+}
+
+// ---------- CT-1…8 ----------
+function ctValid(a, results) {
+  const latest = {};
+  for (const r of results) if (!latest[r.test] || r.tested_at > latest[r.test].tested_at) latest[r.test] = r;
+  return CT.filter((t) => latest[t] && latest[t].passed && new Date(latest[t].valid_until) > new Date() && latest[t].config_ref === a.config_ref);
+}
+
+async function ct(aid) {
+  const [ac, cs] = await Promise.all([api("/v1/registry/aircraft"), api("/v1/registry/customers")]);
+  const cname = (id) => cs.items.find((c) => c.id === id)?.name || "";
+  const a = ac.items.find((x) => x.id === aid);
+  $("#pane").innerHTML = `<div class="card">
+      <label for="pick">Phương tiện</label><select id="pick"><option value="">— chọn phương tiện —</option>
+        ${ac.items.map((x) => `<option value="${x.id}" ${x.id === aid ? "selected" : ""}>${esc(x.uas_id)} · ${esc(x.model || "")} · ${esc(cname(x.customer_id))}</option>`).join("")}</select>
+      <p class="muted">Kết quả có hiệu lực 12 tháng, và hết hiệu lực khi khách đổi cấu hình (phần mềm bay tự động, vô tuyến). Phiên kiểm tra chính thức
+        do Kỹ thuật viên mở (<span class="mono">POST /v1/ct-sessions</span>, official) tự ghi kết quả; màn hình này để ghi tay kết quả đo ngoài hiện trường.</p></div>
+    <div id="ctbox"></div>`;
+  $("#pick").addEventListener("change", (ev) => { location.hash = ev.target.value ? `#/ct/${ev.target.value}` : "#/ct"; });
+  if (a) await ctAircraft(a, cname(a.customer_id));
+}
+
+async function ctAircraft(a, cname) {
+  const res = (await api(`/v1/registry/aircraft/${a.id}/conformance`)).items;
+  const latest = {};
+  for (const r of res) if (!latest[r.test] || r.tested_at > latest[r.test].tested_at) latest[r.test] = r;
+  const now = new Date(), local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  $("#ctbox").innerHTML = `<div class="card"><h2 style="margin-top:0"><span class="mono">${esc(a.uas_id)}</span> · ${esc(cname)}</h2>
+      <p>Cấu hình hiện tại: <span class="mono">${esc(a.config_ref || "—")}</span></p>
+      <table class="acts"><tr><th>Bài</th><th>Lần gần nhất</th><th>Kết quả</th><th>Hiệu lực đến</th><th>Cấu hình lúc thử</th><th>Biên bản</th></tr>
+      ${CT.map((t) => { const r = latest[t];
+        if (!r) return `<tr><td>${t}</td><td colspan="5"><span class="badge warn">Chưa có kết quả</span></td></tr>`;
+        const stale = r.config_ref !== a.config_ref, expired = new Date(r.valid_until) < now;
+        return `<tr><td>${t}</td><td>${when(r.tested_at)}</td><td>${r.passed ? `<span class="badge ok">Đạt</span>` : `<span class="badge bad">Không đạt</span>`}</td>
+          <td>${day(r.valid_until)}${expired ? ` <span class="badge bad">hết hạn</span>` : ""}</td>
+          <td class="mono">${esc(r.config_ref)}${stale ? ` <span class="badge bad">đã đổi cấu hình</span>` : ""}</td><td>${esc(r.report_ref || "")}${r.measured?.note ? `<br><small class="muted">${esc(r.measured.note)}</small>` : ""}</td></tr>`; }).join("")}
+      </table></div>
+    ${tech || head ? `<form class="card" id="rf"><h2 style="margin-top:0">Ghi kết quả</h2>
+      <div class="grid2">
+        <div><label for="rt">Bài</label><select id="rt">${CT.map((t) => `<option>${t}</option>`).join("")}</select></div>
+        <div><label>Kết quả</label><div class="inline"><label><input type="radio" name="pass" value="1" checked> Đạt</label><label><input type="radio" name="pass" value="0"> Không đạt</label></div></div>
+        <div><label for="rw">Thời điểm thử</label><input id="rw" type="datetime-local" value="${local}" max="${local}" required></div>
+        <div><label for="rr">Số biên bản</label><input id="rr" maxlength="300" placeholder="BB-CT-…"></div>
+      </div>
+      <label for="rn" style="margin-top:10px">Số đo, ghi chú</label><textarea id="rn" rows="2" style="width:100%" maxlength="2000"></textarea>
+      <div id="rerr"></div><p><button class="primary" type="submit">Ghi kết quả</button></p></form>` : ""}`;
+  $("#rf")?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const body = { test: $("#rt").value, passed: ev.target.pass.value === "1", tested_at: new Date(`${$("#rw").value}:00+07:00`).toISOString() };
+    if ($("#rr").value.trim()) body.report_ref = $("#rr").value.trim();
+    if ($("#rn").value.trim()) body.measured = { note: $("#rn").value.trim() };
+    try { await api(`/v1/registry/aircraft/${a.id}/conformance`, { method: "POST", body }); toast(`Đã ghi ${body.test}`); ctAircraft(a, cname); }
+    catch (e) { $("#rerr").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+  });
+}
+
+async function start() {
+  const d = await (await fetch("/v1/disclaimers")).json();
+  $("#disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  if (!(await init())) {
+    main.innerHTML = `<div class="login card"><h1>Hồ sơ khách hàng</h1><button class="primary" id="lg">Đăng nhập</button></div>`;
+    $("#lg").addEventListener("click", login);
+    return;
+  }
+  me = await api("/v1/me");
+  $("#who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
+  $("#lo").addEventListener("click", logout);
+  head = me.roles.includes("corridor_head");
+  tech = me.roles.includes("flight_test_technician");
+  const staff = ["corridor_head", "duty_safety_officer", "radio_network_engineer", "it_engineer", "flight_test_technician",
+    "regulator", "low_altitude_coordination", "auditor"];
+  if (!me.roles.some((r) => staff.includes(r))) { main.innerHTML = `<div class="alert bad">Màn hình này dành cho cán bộ. Khách hàng dùng Cổng khách hàng.</div>`; return; }
+  window.addEventListener("hashchange", route);
+  await route();
+}
+
+start().catch((e) => { main.innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; });

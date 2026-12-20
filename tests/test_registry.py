@@ -151,3 +151,26 @@ def test_only_corridor_head_manages_customers_and_verifies(client, make_user, on
     r = client.post(f"/v1/registry/documents/{o['docs']['insurance']}/verify", headers=h, json={"decision": "verified"})
     assert r.status_code == 403
     assert client.post(f"/v1/registry/aircraft/{o['aircraft_id']}/verify-device", headers=h).status_code == 403
+
+
+def test_staff_review_queue_and_customer_list(client, onboard, make_user):
+    o = onboard(skip={"verify:pilot_licence", "device"})
+    r = client.get("/v1/registry/review", headers=o["staff"])
+    assert r.status_code == 200, r.text
+    j = r.json()
+    doc = next(d for d in j["documents"] if d["id"] == o["docs"]["pilot_licence"])
+    assert doc["owner_label"] == "Nguyễn Văn Lái" and doc["customer_name"] == "Khách thử"
+    assert any(a["id"] == o["aircraft_id"] for a in j["devices"])
+    assert client.get("/v1/registry/review", headers=o["tech"]).status_code == 200
+    assert client.get("/v1/registry/review", headers=o["customer"]).status_code == 403
+    cust = next(c for c in client.get("/v1/registry/customers", headers=o["staff"]).json()["items"] if c["id"] == o["customer_id"])
+    assert cust["aircraft"] == 1 and cust["pilots"] == 1 and cust["documents_pending"] == 1
+    assert client.get("/v1/registry/customers", headers=o["customer"]).status_code == 403
+    # Trưởng bộ phận đọc được danh sách tổ chức để lập hồ sơ khách hàng
+    orgs = client.get("/v1/organizations", params={"kind": "customer"}, headers=o["staff"])
+    assert orgs.status_code == 200 and any(x["id"] == str(o["org_id"]) for x in orgs.json()["items"])
+
+
+def test_registry_review_page_served(client):
+    for path in ("/ops/registry", "/portal/static/registry.js", "/portal/static/registry.html"):
+        assert client.get(path).status_code == 200, path

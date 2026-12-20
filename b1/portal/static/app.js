@@ -9,6 +9,8 @@ const fmtDate = (d) => d ? new Date(d).toLocaleDateString("vi-VN", { timeZone: "
 const fmtTime = (d) => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
 const isoDay = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const addDays = (s, n) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + n); return isoDay(d); };
+const blockLabel = (b) => /^block-\d+$/.test(b) ? `Khối ${b.slice(6)}` : b;  // block-1 → Khối 1; mã vùng KV-… giữ nguyên
+const blocksText = (ids) => ids.map(blockLabel).join(", ");
 const toast = (msg) => { const d = document.createElement("div"); d.textContent = msg; $("#toast").append(d); setTimeout(() => d.remove(), 5000); };
 
 const DOC_KINDS = {
@@ -77,7 +79,14 @@ const pages = {
 
   async "/new"() {
     const { aircraft, pilots } = await lists();
-    const start = addDays(isoDay(new Date()), 1);
+    // Kỳ xếp lịch tự động chạy 16:00 các ngày làm việc và chỉ xếp khung từ ngày hôm sau: sau giờ chốt hoặc cuối tuần,
+    // khung "ngày mai" không còn kỳ nào xếp. Lịch chỉ cho chọn từ ngày sớm nhất còn xếp được.
+    const tomorrow = addDays(isoDay(new Date()), 1);
+    const av0 = await api(`/v1/scheduling/availability?start=${tomorrow}&end=${tomorrow}`);
+    const start = av0.earliest_schedulable_day || tomorrow;
+    const lateNote = start > tomorrow ? `<div class="alert warn">Đã qua giờ chốt ${esc(av0.run_time || "16:00")} của kỳ xếp lịch hôm nay, hoặc hôm nay là ngày nghỉ.
+      Kỳ xếp lịch tự động kế tiếp chỉ xếp được khung từ ngày ${fmtDate(`${start}T12:00:00`)}; khung sớm hơn sẽ không được xếp.
+      Cần bay sớm hơn thì liên hệ Trưởng bộ phận quản lý hành lang.</div>` : "";
     main.innerHTML = `<h1>Đặt lịch bay</h1>
       <form class="card" id="f">
         <div class="grid2">
@@ -92,9 +101,10 @@ const pages = {
           return `<label><input type="checkbox" name="block" value="${b}" ${open ? "" : "disabled"} ${i === 0 && open ? "checked" : ""}> Khối ${i + 1}${open ? "" : " (chưa mở)"}</label>`; }).join("")}</div>
         <h2>Khung bay</h2>
         <div class="inline">
-          <div><label>Từ ngày</label><input type="date" name="from" value="${start}" min="${start}" max="${addDays(start, params.booking_window_days - 1)}"></div>
+          <div><label>Từ ngày</label><input type="date" name="from" value="${start}" min="${start}" max="${addDays(tomorrow, params.booking_window_days - 1)}"></div>
           <div><label>Số ngày (tối đa ${params.max_request_days})</label><select name="ndays">${[1, 2, 3, 4, 5].slice(0, params.max_request_days).map((n) => `<option>${n}</option>`).join("")}</select></div>
         </div>
+        ${lateNote}
         <p class="muted">Chọn khung trong bảng. Mỗi khung ${params.slot_hours} giờ. Ô xám là khối đã kín.</p>
         <div id="grid"></div>
         <div id="check"></div>
@@ -139,6 +149,7 @@ const pages = {
         $("#result").innerHTML = r.provisional
           ? `<div class="alert warn"><strong>Đã nhận, cấp số tạm ${esc(r.queue_no)}.</strong> Hồ sơ còn thiếu, cần bổ sung trước ${fmtTime(r.hold_until)}.${missingList(r.missing)}</div>`
           : `<div class="alert ok"><strong>Đã nhận, số thứ tự ${esc(r.queue_no)}</strong> lúc ${fmtTime(r.queue_at)}. Vị trí trong hàng chờ: ${r.queue_position}. Kết quả xếp lịch có sau kỳ xếp lịch 16:00.</div>`;
+        $("#result").innerHTML += (r.warnings || []).map((w) => `<div class="alert warn">${esc(w.message)}</div>`).join("");
         picked.clear(); grid();
       } catch (e) { $("#result").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
       finally { $("#submit").disabled = false; }
@@ -150,7 +161,7 @@ const pages = {
     const r = await api("/v1/scheduling/requests");
     main.innerHTML = `<h1>Yêu cầu của tôi</h1>${r.items.length ? `<table><tr><th>Số thứ tự</th><th>Nhận lúc</th><th>Khối</th><th>Trạng thái</th></tr>
       ${r.items.slice().reverse().map((x) => `<tr class="link" data-id="${x.id}"><td class="mono">${esc(x.queue_no)}</td><td>${fmtTime(x.queue_at)}</td>
-      <td>${esc(x.block_ids.join(", "))}</td><td>${badge(x.status)}</td></tr>`).join("")}</table>` : `<p class="muted">Chưa có yêu cầu. <a href="#/new">Đặt lịch bay</a></p>`}`;
+      <td>${esc(blocksText(x.block_ids))}</td><td>${badge(x.status)}</td></tr>`).join("")}</table>` : `<p class="muted">Chưa có yêu cầu. <a href="#/new">Đặt lịch bay</a></p>`}`;
     main.querySelectorAll("tr.link").forEach((tr) => tr.addEventListener("click", () => { location.hash = `#/requests/${tr.dataset.id}`; }));
   },
 
@@ -165,7 +176,7 @@ const pages = {
       <div class="card grid2">
         <div><label>Nhận lúc</label>${fmtTime(x.queue_at)}</div>
         <div><label>Phương tiện</label><span class="mono">${esc(x.uas_id)}</span></div>
-        <div><label>Nhóm ưu tiên · khối</label>${x.priority_group} · ${esc(x.block_ids.join(", "))}</div>
+        <div><label>Nhóm ưu tiên · khối</label>${x.priority_group} · ${esc(blocksText(x.block_ids))}</div>
         <div><label>Vị trí trong hàng chờ</label>${x.queue_position ?? "—"}</div>
         ${x.area ? `<div><label>Vùng bay khu vực</label>${esc(x.area.name)} · ${x.area.area_km2} km² · ${x.area.floor_m}–${x.area.ceiling_m} m so với mặt đất</div>` : ""}
         ${x.provisional ? `<div><label>Hạn bổ sung hồ sơ</label>${fmtTime(x.hold_until)}</div>` : ""}

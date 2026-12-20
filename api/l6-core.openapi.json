@@ -75,6 +75,7 @@
      "Danh tính"
     ],
     "summary": "List Orgs",
+    "description": "Kỹ sư CNTT (duyệt tài khoản) và Trưởng bộ phận (chọn tổ chức khi lập hồ sơ khách hàng).",
     "operationId": "list_orgs_v1_organizations_get",
     "parameters": [
      {
@@ -942,6 +943,28 @@
    }
   },
   "/v1/registry/customers": {
+   "get": {
+    "tags": [
+     "Đăng ký và hồ sơ"
+    ],
+    "summary": "List Customers",
+    "description": "Cán bộ: mọi hồ sơ khách hàng, kèm số phương tiện, người điều khiển, giấy tờ chờ xác nhận.",
+    "operationId": "list_customers_v1_registry_customers_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response List Customers V1 Registry Customers Get"
+        }
+       }
+      }
+     }
+    }
+   },
    "post": {
     "tags": [
      "Đăng ký và hồ sơ"
@@ -1032,6 +1055,30 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/registry/review": {
+   "get": {
+    "tags": [
+     "Đăng ký và hồ sơ"
+    ],
+    "summary": "Review Queue",
+    "description": "Việc chờ cán bộ (màn hình /ops/registry): giấy tờ đã nộp chưa xác nhận, thiết bị quản lý hoạt động bay chưa xác nhận.\nMỗi mục kèm tên khách hàng và chủ giấy tờ (UAS ID hoặc tên người điều khiển) để khỏi tra thêm.",
+    "operationId": "review_queue_v1_registry_review_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Review Queue V1 Registry Review Get"
         }
        }
       }
@@ -1848,6 +1895,7 @@
      "Xếp lịch"
     ],
     "summary": "List Requests",
+    "description": "`status` nhận nhiều giá trị cách nhau dấu phẩy. `with_missing=true` (cán bộ): kèm hồ sơ còn thiếu của từng yêu cầu,\nkiểm như kỳ xếp lịch, và khách hàng, khung bay; dùng cho màn hình duyệt hồ sơ.",
     "operationId": "list_requests_v1_scheduling_requests_get",
     "parameters": [
      {
@@ -1864,6 +1912,16 @@
         }
        ],
        "title": "Status"
+      }
+     },
+     {
+      "name": "with_missing",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "With Missing"
       }
      }
     ],

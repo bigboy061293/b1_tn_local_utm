@@ -13,6 +13,8 @@ from b1.auth import Principal, current_principal, has, require
 from b1.db import get_session
 from b1.identity.roles import Perm
 from b1.registry.api import check_own, dump, my_customer
+from b1.registry.models import Customer
+from b1.scheduling.calendar import earliest_schedulable_day
 from b1.scheduling.models import BlockReason, FlightRequest, RequestItem, SchedulingRun
 from b1.scheduling.service import ItemIn, RequestError
 
@@ -65,12 +67,30 @@ def submit(body: RequestBody, request: Request, p: Principal = Depends(require(P
                                           items=[ItemIn(i.day, i.slot) for i in body.items])
     except RequestError as e:
         raise HTTPException(422, str(e))
-    return _out(request, s, r, missing)
+    out = _out(request, s, r, missing)
+    out["warnings"] = _late_warnings(request, [i.day for i in body.items])
+    return out
+
+
+def _late_warnings(request: Request, days: list[dt.date]) -> list[dict]:
+    """Khung bay trước ngày sớm nhất mà kỳ xếp lịch tự động còn xếp được: nhận vẫn nhận, nhưng sẽ thành SLOT_PASSED nếu Trưởng
+    bộ phận không chạy kỳ xếp lịch bằng tay. Báo để khách biết."""
+    p = _svc(request).params()
+    earliest = earliest_schedulable_day(dt.datetime.now(dt.timezone.utc), p)
+    late = sorted({d for d in days if d < earliest})
+    if not late:
+        return []
+    return [{"code": "AFTER_CUTOFF", "days": [str(d) for d in late], "earliest_day": str(earliest),
+             "message": f"Kỳ xếp lịch tự động chạy lúc {p.run_time} các ngày làm việc và chỉ xếp khung từ ngày hôm sau. "
+                        f"Khung ngày {', '.join(d.strftime('%d/%m/%Y') for d in late)} sẽ không được xếp tự động; "
+                        f"ngày sớm nhất còn xếp được là {earliest.strftime('%d/%m/%Y')}."}]
 
 
 @router.get("/requests")
-def list_requests(request: Request, status: str | None = None, p: Principal = Depends(require(Perm.REQUEST_OWN, Perm.FLIGHT_READ_ALL)),
-                  s: Session = Depends(get_session)) -> dict:
+def list_requests(request: Request, status: str | None = None, with_missing: bool = False,
+                  p: Principal = Depends(require(Perm.REQUEST_OWN, Perm.FLIGHT_READ_ALL)), s: Session = Depends(get_session)) -> dict:
+    """`status` nhận nhiều giá trị cách nhau dấu phẩy. `with_missing=true` (cán bộ): kèm hồ sơ còn thiếu của từng yêu cầu,
+    kiểm như kỳ xếp lịch, và khách hàng, khung bay; dùng cho màn hình duyệt hồ sơ."""
     q = select(FlightRequest)
     if not has(p, Perm.FLIGHT_READ_ALL):
         c = my_customer(request, p)
@@ -78,8 +98,20 @@ def list_requests(request: Request, status: str | None = None, p: Principal = De
             return {"items": []}
         q = q.where(FlightRequest.customer_id == c.id)
     if status:
-        q = q.where(FlightRequest.status == status)
-    return {"items": [dump(r) for r in s.scalars(q.order_by(FlightRequest.queue_at)).all()]}
+        q = q.where(FlightRequest.status.in_(status.split(",")))
+    rows = s.scalars(q.order_by(FlightRequest.queue_at)).all()
+    if not (with_missing and has(p, Perm.FLIGHT_READ_ALL)):
+        return {"items": [dump(r) for r in rows]}
+    names = dict(s.execute(select(Customer.id, Customer.name).where(Customer.id.in_({r.customer_id for r in rows}))).all())
+    out = []
+    for r in rows:
+        its = s.scalars(select(RequestItem).where(RequestItem.request_id == r.id).order_by(RequestItem.day, RequestItem.slot)).all()
+        o = dump(r)
+        o["customer_name"] = names.get(r.customer_id)
+        o["items"] = [dump(i) for i in its]
+        o["missing"] = [m.as_dict() for m in _svc(request)._check(r, its).missing] if its else []
+        out.append(o)
+    return {"items": out}
 
 
 def _load(request: Request, p: Principal, s: Session, request_id: uuid.UUID, write: bool = False) -> FlightRequest:
@@ -126,7 +158,9 @@ def availability(start: dt.date, end: dt.date, request: Request, p: Principal = 
     """Công khai cho mọi tài khoản: khung còn trống, số khung đang chờ (Mục 4.3)."""
     if (end - start).days > 62 or end < start:
         raise HTTPException(422, "khoảng tra tối đa 62 ngày")
-    return {"items": _svc(request).availability(start, end)}
+    p = _svc(request).params()
+    return {"items": _svc(request).availability(start, end),
+            "earliest_schedulable_day": str(earliest_schedulable_day(dt.datetime.now(dt.timezone.utc), p)), "run_time": p.run_time}
 
 
 @router.get("/queue")
