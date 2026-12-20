@@ -224,3 +224,4 @@ body.popout #board { flex: 1; min-height: 0; }
 .tabs [role=tab][aria-selected=true] { border-color: var(--line); background: var(--panel); font-weight: 600; margin-bottom: -1px; }
 .miss { margin: 0; padding-left: 18px; } .miss li { margin: 0; }
 tr.link { cursor: pointer; } tr.link:hover td { background: var(--info-bg); }
+.mgrp + .mgrp { margin-top: 6px; } .mgrp .miss { margin-top: 2px; }

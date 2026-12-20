@@ -149,6 +149,13 @@ và chờ bổ sung. Trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA �
 
 1. Thẻ **Việc cần làm**, bảng **Yêu cầu bay đang chờ**: mỗi yêu cầu số tạm hoặc đang chờ xếp, kèm khách hàng, phương tiện, khung
    bay, khối và cột **Hồ sơ còn thiếu** (cùng quy tắc kỳ xếp lịch dùng, mã ở bảng Mục 3.4). Cột ghi "Đủ" thì duyệt được (bước 6).
+   Mục còn thiếu được chia theo người phải làm:
+   - **Chờ bạn xác nhận (đã nộp, đã khai)**: khách đã nộp giấy tờ hoặc đã khai thiết bị; Trưởng bộ phận làm ở bước 2, 3.
+   - **Chờ Kỹ thuật viên bay thử ghi CT**: bước 4.
+   - **Chờ khách nộp hoặc khai bổ sung**: Trưởng bộ phận chưa làm được gì, chờ khách (khách thấy cùng danh sách trên Cổng). Khi
+     không có mục nào chờ Trưởng bộ phận, cột ghi "Chưa có việc cho Trưởng bộ phận lúc này".
+
+   Nút **Duyệt…** luôn hiện; khi hồ sơ còn thiếu, nút bị làm mờ, kèm dòng "Còn thiếu hồ sơ, chưa duyệt được".
 2. Bảng **Giấy tờ chờ xác nhận**: bấm **Xem và xác nhận…**, đối chiếu số, hiệu lực, chủ giấy tờ, tệp đính kèm với bản khách gửi;
    bấm **Xác nhận đúng**, hoặc **Từ chối** kèm lý do (khách đọc được, nộp lại). Với giấy phép bay, giấy phép thử nghiệm, ghi hoặc sửa
    **phạm vi được phép bay** theo bản giấy phép (cần cho bay khu vực, Mục 3.6).
@@ -160,7 +167,7 @@ và chờ bổ sung. Trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA �
    (`/v1/ct-sessions`, official) tự ghi kết quả, không cần ghi tay.
 5. Khách bấm **Kiểm lại hồ sơ** trên Cổng để số tạm đổi thành số chính thức ngay; nếu khách không bấm, kỳ xếp lịch 16:00 vẫn kiểm
    lại mọi số tạm còn hạn giữ chỗ.
-6. **Duyệt.** Yêu cầu đủ hồ sơ có nút **Duyệt…**. Hộp thoại nhắc lại khách, phương tiện, khối và các khung sẽ xếp; bấm **Duyệt và
+6. **Duyệt.** Khi hồ sơ đủ, nút **Duyệt…** bấm được. Hộp thoại nhắc lại khách, phương tiện, khối và các khung sẽ xếp; bấm **Duyệt và
    xếp lịch**. B1 kiểm lại hồ sơ (số tạm đủ thì lên số chính thức) rồi **xếp ngay** từng khung còn chờ, kể cả khung ngày mai sau
    giờ chốt hay khung chiều nay chưa tới giờ, theo cùng giới hạn của kỳ 16:00: khối đang mở, **1 chuyến mỗi khối, 2 chuyến toàn
    hành lang mỗi khung**, nhiệm vụ an ninh – quốc phòng, trạm RIS, vùng bay khu vực. Khung còn chỗ thành "Đã xếp lịch", có chuyến
@@ -175,6 +182,8 @@ Bấm một dòng yêu cầu để mở **hồ sơ khách hàng**: phương ti�
 tờ và trạng thái. Cán bộ khác và cơ quan quản lý mở được màn hình này nhưng chỉ xem.
 
 ![Màn hình Hồ sơ: yêu cầu đang chờ và hồ sơ còn thiếu, giấy tờ và thiết bị chờ xác nhận](img/hs-viec-can-lam.jpg)
+
+![Hồ sơ còn thiếu chia theo người phải làm; nút Duyệt mờ khi còn thiếu](img/hs-con-thieu.jpg)
 
 ![Duyệt yêu cầu: xếp lịch ngay](img/hs-duyet-yeu-cau.jpg)
 

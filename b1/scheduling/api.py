@@ -13,7 +13,7 @@ from b1.auth import Principal, current_principal, has, require
 from b1.db import get_session
 from b1.identity.roles import Perm
 from b1.registry.api import check_own, dump, my_customer
-from b1.registry.models import Customer
+from b1.registry.models import Aircraft, Customer, Document
 from b1.scheduling.calendar import earliest_schedulable_day
 from b1.scheduling.models import BlockReason, FlightRequest, RequestItem, SchedulingRun
 from b1.scheduling.service import ItemIn, RequestError
@@ -109,9 +109,33 @@ def list_requests(request: Request, status: str | None = None, with_missing: boo
         o = dump(r)
         o["customer_name"] = names.get(r.customer_id)
         o["items"] = [dump(i) for i in its]
-        o["missing"] = [m.as_dict() for m in _svc(request)._check(r, its).missing] if its else []
+        o["missing"] = [{**m.as_dict(), "waiting_on": _waiting_on(s, r, m.rule)}
+                        for m in _svc(request)._check(r, its).missing] if its else []
         out.append(o)
     return {"items": out}
+
+
+# Quy tắc hồ sơ -> loại giấy tờ thoả nó (b1.registry.service.eligibility).
+_RULE_DOCS = {"REGISTRATION": ("registration_certificate", "temporary_registration"), "TECHNICAL_STATUS": ("technical_status_certificate",),
+              "PILOT_LICENCE": ("pilot_licence",), "PERMIT": ("test_permit", "flight_permit"),
+              "PERMIT_SCOPE": ("test_permit", "flight_permit"), "INSURANCE": ("insurance",)}
+
+
+def _waiting_on(s: Session, r: FlightRequest, rule: str) -> str:
+    """Mục thiếu đang chờ ai: `head` (giấy tờ đã nộp hoặc thiết bị đã khai, chờ Trưởng bộ phận xác nhận), `technician` (CT-1…8),
+    `customer` (khách chưa nộp, chưa khai). Để màn hình duyệt nói rõ Trưởng bộ phận có việc để làm hay phải chờ khách."""
+    if rule == "CONFORMANCE":
+        return "technician"
+    if rule == "FLIGHT_MGMT_DEVICE":
+        ac = s.get(Aircraft, r.aircraft_id)
+        return "head" if ac is not None and ac.flight_mgmt_device_id else "customer"
+    kinds = _RULE_DOCS.get(rule)
+    if not kinds:
+        return "customer"
+    owners = [r.aircraft_id, r.pilot_id, r.customer_id]
+    sub = s.scalar(select(Document.id).where(Document.status == "submitted", Document.kind.in_(kinds),
+                                             Document.owner_id.in_(owners)).limit(1))
+    return "head" if sub else "customer"
 
 
 def _load(request: Request, p: Principal, s: Session, request_id: uuid.UUID, write: bool = False) -> FlightRequest:
