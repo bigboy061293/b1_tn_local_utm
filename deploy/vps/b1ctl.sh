@@ -219,13 +219,22 @@ kc_setup() {
            utm.availability_arbitration rid.service_provider rid.display_provider; do kc_scope utm "$s"; done
   kc_optional utm b1-uss utm.strategic_coordination utm.conformance_monitoring_sa utm.availability_arbitration \
     rid.service_provider rid.display_provider
-  # B1 nhận biết đăng nhập có OTP qua claim amr: gắn giá trị tham chiếu cho bước mật khẩu (pwd) và bước OTP (otp)
+  # B1 nhận biết đăng nhập có OTP qua claim amr: gắn giá trị tham chiếu cho bước mật khẩu (pwd) và bước OTP (otp).
+  # Keycloak coi thiếu default.reference.maxAge là 0 (amr chỉ đúng trong giây đăng nhập), nên đặt bằng thời hạn phiên SSO.
+  # Chạy lại được: execution đã có cấu hình thì cập nhật.
+  local amr_age=36000
   kc get authentication/flows/browser/executions -r b1 | python3 -c '
 import json,sys
 for e in json.load(sys.stdin):
     ref={"auth-username-password-form":"pwd","auth-otp-form":"otp"}.get(e.get("providerId"))
-    if ref and not e.get("authenticationConfig"): print(e["id"], ref)' | while read -r ex ref; do
-    kc create "authentication/executions/$ex/config" -r b1 -s "alias=amr-$ref" -s "config.\"default.reference.value\"=$ref" >/dev/null
+    if ref: print(e["id"], ref, e.get("authenticationConfig") or "-")' | while read -r ex ref cfg; do
+    if [ "$cfg" = "-" ]; then
+      kc create "authentication/executions/$ex/config" -r b1 -s "alias=amr-$ref" \
+        -s "config.\"default.reference.value\"=$ref" -s "config.\"default.reference.maxAge\"=$amr_age" >/dev/null
+    else
+      kc update "authentication/config/$cfg" -r b1 \
+        -s "config.\"default.reference.value\"=$ref" -s "config.\"default.reference.maxAge\"=$amr_age" >/dev/null
+    fi
   done
   local kid
   kid=$(kc get keys -r utm | python3 -c 'import json,sys;print([k["kid"] for k in json.load(sys.stdin)["keys"] if k.get("algorithm")=="RS256" and k.get("use")=="SIG"][0])')
