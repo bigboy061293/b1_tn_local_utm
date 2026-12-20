@@ -464,7 +464,7 @@ class SchedulingService:
                     here.append(blocks)
                 placed.append({"queue_no": r.queue_no, "kind": r.kind, "block_ids": r.block_ids, "starts_at": i.starts_at,
                                "ends_at": i.ends_at})
-                where = (f"vùng bay {r.block_ids[0]}" if r.kind == "area" else ", ".join(r.block_ids))
+                where = (f"vùng bay {r.block_ids[0]}" if r.kind == "area" else ", ".join(b.replace("block-", "Khối ") for b in r.block_ids))
                 self._tell(r, "scheduled", f"Đã xếp lịch {i.day} {item_label(i)} ({r.queue_no})",
                            f"Từ {i.starts_at.astimezone(TZ):%H:%M} đến {i.ends_at.astimezone(TZ):%H:%M} ngày {i.day:%d/%m/%Y}, "
                            f"{where}. Đây là lịch bay nội bộ của hành lang, không phải phép bay.", dedup=f"sch:{i.id}")

@@ -135,4 +135,8 @@ def test_pages_and_org_list(client, it, org, make_user):
     name = next(o["name"] for o in items if o["id"] == oid)
     assert client.post("/v1/organizations", headers=it, json={"name": name, "kind": "customer"}).status_code == 409
     _, head = make_user(Role.CORRIDOR_HEAD)
-    assert client.get("/v1/organizations", headers=head).status_code == 403
+    # Trưởng bộ phận đọc danh sách để lập hồ sơ khách hàng, nhưng không tạo đơn vị; khách hàng không đọc được
+    assert client.get("/v1/organizations", headers=head).status_code == 200
+    assert client.post("/v1/organizations", headers=head, json={"name": "X", "kind": "customer"}).status_code == 403
+    _, cust = make_user(Role.CUSTOMER_OPERATOR)
+    assert client.get("/v1/organizations", headers=cust).status_code == 403

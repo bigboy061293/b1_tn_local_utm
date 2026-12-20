@@ -4,10 +4,24 @@
 
 ← [9. Câu hỏi thường gặp](09-Cau-hoi-thuong-gap.md) · [Mục lục](Home.md#mục-lục) · [Phụ lục B. Thuật ngữ](Phu-luc-B-Thuat-ngu.md) →
 
-Đặt `B1=https://<máy chủ B1>` và `TOKEN` là access token của người làm (lấy từ bên cấp danh tính, có MFA).
+Đặt `B1=https://<máy chủ B1>` và `TOKEN` là access token của người làm (có MFA với thao tác đặc quyền).
+
+**Lấy TOKEN.** Token sống tối đa 1 giờ; hết hạn thì lấy lại.
+- **Cách nhanh (cán bộ):** đăng nhập `/ops/` bằng trình duyệt (có mã OTP), mở công cụ nhà phát triển (F12), thẻ **Console**, gõ
+  `copy(JSON.parse(sessionStorage.getItem("b1.ops.session")).access)` rồi dán vào lệnh `export TOKEN=…`. Với Cổng khách hàng
+  dùng khoá `b1.portal.session`. Token là mật khẩu tạm thời: không gửi qua chat, thư, không lưu vào tệp dùng chung.
+- **Cho máy, kịch bản tự động:** xin bên cấp danh tính (Keycloak của tỉnh) một client riêng có quyền cấp token, rồi lấy token theo
+  luồng của client đó (ví dụ `POST <issuer>/protocol/openid-connect/token`). Tài khoản máy vẫn phải được Kỹ sư CNTT cấp trong B1.
+- **Môi trường thử trên máy (không dùng khi vận hành):** `python tools/dev_token.py --sub <subject> --mfa` in token ký bằng khoá
+  giả lập, B1 chạy với `B1_JWKS_FILE=.dev/jwks.json`.
 
 ```bash
 H=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json")
+
+# Các thao tác hồ sơ dưới đây đã có trên màn hình Hồ sơ (/ops/registry); lệnh API để tự động hoá.
+# Trưởng bộ phận: việc chờ (giấy tờ, thiết bị chưa xác nhận), yêu cầu đang chờ kèm hồ sơ còn thiếu
+curl "${H[@]}" $B1/v1/registry/review
+curl "${H[@]}" "$B1/v1/scheduling/requests?status=provisional,queued,partial&with_missing=true"
 
 # Trưởng bộ phận: lập hồ sơ khách hàng (tổ chức và tài khoản do kỹ sư CNTT tạo trước)
 curl "${H[@]}" -X POST $B1/v1/registry/customers -d '{"org_id":"<mã tổ chức>","name":"Công ty …","tier":"B"}'

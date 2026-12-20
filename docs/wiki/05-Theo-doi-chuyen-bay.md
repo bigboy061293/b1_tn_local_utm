@@ -8,21 +8,45 @@
 
 ### 5.1 Bản đồ trực tiếp `/ops/live`
 
-- **Bản đồ** vẽ từ hình học khối, không cần nền bản đồ ngoài (chạy được trong mạng vận hành kín). Mũi tên xanh: chuyến tuân thủ;
-  đỏ: không tuân thủ hoặc có cảnh báo nguy cấp; mờ: mẫu cũ hơn 2 giây. Dải trong: **vùng bình thường ±500 m**; dải ngoài: **vùng
-  dự phòng ±750 m** quanh tim tuyến (giá trị demo, chờ D6). Hình thoi: tàu bay có người lái (ADS-B) kèm vòng sai số; chấm cam:
-  Remote ID lạ; ô vuông: trạm RIS.
-- **Cảnh báo đang mở**: nguy cấp lên đầu, kèm giờ và mô tả.
-- **Chuyến đang bay**: km trên tuyến, độ lệch ngang, độ cao so với mặt đất, pin, đường truyền điều khiển, trạm phủ, tuổi mẫu; nút
-  **Dừng** (thang dừng cấp 1).
-- **Thang dừng, Lệnh tới phương tiện, Nhiệm vụ an ninh – quốc phòng, Báo cáo sự cố** ([Mục 6](06-Xu-ly-xung-dot-va-bat-thuong.md)).
-- **Trạm RIS**: mức suy giảm từng trạm và thời tiết đo tại trạm ([Mục 7](07-Suy-giam-he-thong.md)).
-- Dòng chữ nhỏ dưới bản đồ cho biết cảnh báo gần nhất hiện sau bao nhiêu mili giây tính từ giờ nguồn (yêu cầu ≤2 giây).
+Màn hình bố trí theo cách màn hình kiểm soát không lưu (ATC), gồm 5 **khung** (widget): Bản đồ trực tiếp; Cảnh báo đang mở;
+Chuyến đang bay; Trạm RIS; Thang dừng, lệnh, nhiệm vụ, sự cố.
+
+**Bố trí khung.** Kéo tiêu đề khung (dấu ⠿) để di chuyển, kéo góc dưới phải để đổi kích thước; khung bị đè tự dồn xuống. Nút ⧉ trên
+tiêu đề **tách khung ra cửa sổ trình duyệt riêng** để kéo sang màn hình khác (phòng trực nhiều màn hình); chỗ cũ hiện "Khung này
+đang mở ở cửa sổ riêng" với nút **Mở lại cửa sổ** và **Đưa về đây**. Bố cục, các khung đã tách, nền tối, âm thanh lưu trên máy
+này; **Khôi phục bố cục mặc định** để về như ban đầu. Nút **Nền tối** / **Nền sáng** ở thanh trên cho phòng trực.
+
+**Bản đồ.** Vẽ từ hình học khối, không cần nền bản đồ ngoài (chạy được trong mạng vận hành kín).
+- Ký hiệu chuyến: xanh tuân thủ; đỏ không tuân thủ hoặc có cảnh báo nguy cấp. **Nhãn mục tiêu 3 dòng**: mã chuyến; độ cao so với mặt
+  đất, mũi tên leo/hạ, tốc độ; Km trên tuyến. Trỏ chuột hoặc nhấp chọn để mở nhãn đầy đủ (độ lệch, pin, đường truyền, trạm, UAS ID).
+  Nhãn tự tránh chồng nhau.
+- **Vệt 20 giây** phía sau và **vector dự báo** phía trước (chọn 30, 60 hoặc 120 giây ở ô "Vector").
+- Trạng thái vết: sống; **ngoại suy** khi mất mẫu quá 2 giây (ký hiệu X, vòng bất định lớn dần); **mất vết** quá 15 giây (ô đỏ ở
+  vị trí cuối).
+- Dải trong: **vùng bình thường ±500 m**; dải ngoài: **vùng dự phòng ±750 m** quanh tim tuyến (giá trị demo, chờ D6). Hình thoi:
+  tàu bay có người lái (ADS-B) kèm vòng sai số; chấm cam: Remote ID lạ; ô vuông: trạm RIS.
+- Phóng to bằng lăn chuột hoặc nút **+** / **−**, kéo để dịch, nhấp đúp hoặc **Toàn tuyến** để về toàn hành lang; ký hiệu và nhãn
+  giữ cỡ trên màn hình.
+
+**Cảnh báo đang mở**: nguy cấp lên đầu, nhóm theo chuyến. Báo động nguy cấp chưa xác nhận **nhấp nháy** trên bản đồ và trong danh
+sách; bật **Âm thanh** để có tiếng báo riêng theo nhóm, lặp mỗi 4 giây tới khi xác nhận (chỉ kêu ở cửa sổ đang giữ khung cảnh báo).
+Chọn một cảnh báo hoặc một dòng chuyến thì chuyến được tô sáng trên bản đồ.
+
+**Chuyến đang bay**: km trên tuyến, độ lệch ngang, độ cao so với mặt đất, pin, đường truyền điều khiển, trạm phủ, tuổi mẫu; nút
+**Dừng** (thang dừng cấp 1). **Thang dừng, lệnh, nhiệm vụ, sự cố**: [Mục 6](06-Xu-ly-xung-dot-va-bat-thuong.md). **Trạm RIS**: mức suy giảm từng trạm và thời tiết đo
+tại trạm ([Mục 7](07-Suy-giam-he-thong.md)). Dòng chữ nhỏ dưới bản đồ cho biết cảnh báo gần nhất hiện sau bao nhiêu mili giây tính từ giờ nguồn (yêu cầu ≤2
+giây).
+
+Ảnh và video ở [Mục 5](#), 6 quay giao diện trước khi đổi sang kiểu ATC: nội dung, nút thao tác giống, chỉ khác cách bày.
 
 Vị trí cập nhật 5 lần mỗi giây. Nguồn: telemetry của trạm điều khiển (I-07), Broadcast Remote ID và ADS-B thu tại trạm RIS (I-06),
 Network Remote ID (F3411). Hệ thống **chỉ nhận biết giao thông hợp tác**.
 
-![Bản đồ trực tiếp](../huong-dan-su-dung/img/live-tong-quan.jpg)
+![Bản đồ trực tiếp kiểu ATC: nhãn mục tiêu, vệt, vector dự báo, các khung kéo thả](../huong-dan-su-dung/img/live-atc.jpg)
+
+![Khung "Cảnh báo đang mở" đã tách sang cửa sổ riêng](../huong-dan-su-dung/img/live-tach-cua-so.jpg)
+
+![Nền tối cho phòng trực](../huong-dan-su-dung/img/live-nen-toi.jpg)
 
 ### 5.2 Xử lý cảnh báo
 

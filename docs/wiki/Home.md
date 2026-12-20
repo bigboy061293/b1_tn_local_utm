@@ -6,8 +6,8 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
 
 | | |
 |---|---|
-| Phiên bản tài liệu | 1.0, ngày 12/12/2026 |
-| Áp dụng cho | B1 phiên bản đầu tiên (v1), nhánh `main` sau PR #37 |
+| Phiên bản tài liệu | 1.1, ngày 20/12/2026 (bổ sung đăng ký tài khoản, màn hình Hồ sơ, bay khu vực, bản đồ trực tiếp kiểu ATC, lấy token) |
+| Áp dụng cho | B1 phiên bản đầu tiên (v1), nhánh `main` từ ngày 20/12/2026 |
 | Đối tượng | Khách hàng (nhà khai thác bay, bộ phận đào tạo), Trưởng bộ phận quản lý hành lang, Cán bộ an toàn bay trực ban, Kỹ thuật viên bay thử, cơ quan quản lý (chỉ đọc), kỹ sư công nghệ thông tin |
 | Video kèm theo | 6 video, mỗi video 1–3 phút (tổng khoảng 11 phút), phụ đề tiếng Việt, trong thư mục `video/` (xem [Mục 1.3](#13-danh-sách-video)) |
 
@@ -27,11 +27,12 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
   - [1.3 Danh sách video](Home.md#13-danh-sách-video)
 - [2. Vai trò và quyền](02-Vai-tro-va-quyen.md)
 - [3. Trước chuyến bay (1): hồ sơ và đặt lịch](03-Ho-so-va-dat-lich.md)
-  - [3.1 Lập hồ sơ khách hàng (Trưởng bộ phận)](03-Ho-so-va-dat-lich.md#31-lập-hồ-sơ-khách-hàng-trưởng-bộ-phận)
+  - [3.1 Tài khoản và hồ sơ khách hàng (Người dùng mới, Kỹ sư CNTT, Trưởng bộ phận)](03-Ho-so-va-dat-lich.md#31-tài-khoản-và-hồ-sơ-khách-hàng-người-dùng-mới-kỹ-sư-cntt-trưởng-bộ-phận)
   - [3.2 Khai phương tiện bay và người điều khiển (Khách hàng)](03-Ho-so-va-dat-lich.md#32-khai-phương-tiện-bay-và-người-điều-khiển-khách-hàng)
   - [3.3 Nộp giấy tờ (Khách hàng) và xác nhận (Trưởng bộ phận)](03-Ho-so-va-dat-lich.md#33-nộp-giấy-tờ-khách-hàng-và-xác-nhận-trưởng-bộ-phận)
   - [3.4 Đặt lịch bay (Khách hàng)](03-Ho-so-va-dat-lich.md#34-đặt-lịch-bay-khách-hàng)
   - [3.5 Kỳ xếp lịch và xung đột lịch](03-Ho-so-va-dat-lich.md#35-kỳ-xếp-lịch-và-xung-đột-lịch)
+  - [3.6 Bay khu vực ngoài hành lang (Khách hàng, Trưởng bộ phận)](03-Ho-so-va-dat-lich.md#36-bay-khu-vực-ngoài-hành-lang-khách-hàng-trưởng-bộ-phận)
 - [4. Trước chuyến bay (2): vùng trời và cho phép cất cánh](04-Vung-troi-va-cho-phep-cat-canh.md)
   - [4.1 Kích hoạt khối vùng trời (Trưởng bộ phận, `/ops/`)](04-Vung-troi-va-cho-phep-cat-canh.md#41-kích-hoạt-khối-vùng-trời-trưởng-bộ-phận-ops)
   - [4.2 Ý định bay và xung đột với USS khác (ASTM F3548)](04-Vung-troi-va-cho-phep-cat-canh.md#42-ý-định-bay-và-xung-đột-với-uss-khác-astm-f3548)
@@ -70,8 +71,9 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
 
 | Bước | Việc | Ai làm | Ở đâu | Mục | Video |
 |---|---|---|---|---|---|
-| 1 | Lập hồ sơ khách hàng; khách khai phương tiện, người điều khiển, nộp giấy tờ; cán bộ xác nhận, ghi CT-1…8 | Trưởng bộ phận, Khách hàng, Kỹ thuật viên | Cổng khách hàng, API | 3.1–3.3 | 1 |
-| 2 | Đặt lịch, nhận số thứ tự (tạm hoặc chính thức) | Khách hàng | Cổng khách hàng | 3.4 | 1 |
+| 0 | Xin cấp tài khoản; Kỹ sư CNTT duyệt, chọn vai trò | Người dùng mới, Kỹ sư CNTT | `/portal/register`, `/ops/accounts` | 3.1 | — |
+| 1 | Lập hồ sơ khách hàng; khách khai phương tiện, người điều khiển, nộp giấy tờ; cán bộ xác nhận, ghi CT-1…8 | Trưởng bộ phận, Khách hàng, Kỹ thuật viên | Cổng khách hàng, `/ops/registry` | 3.1–3.3 | 1 |
+| 2 | Đặt lịch (trong hành lang, hoặc bay khu vực ngoài hành lang), nhận số thứ tự (tạm hoặc chính thức) | Khách hàng | Cổng khách hàng | 3.4, 3.6 | 1 |
 | 3 | Kỳ xếp lịch 16:00 giải quyết tranh chấp khung; xác nhận lần cuối T − 3 | B1 tự động, Trưởng bộ phận | Tự động, API | 3.5 | 1 |
 | 4 | Lập kế hoạch kích hoạt khối, gửi gói dữ liệu, ghi hiệp đồng, kích hoạt | Trưởng bộ phận | `/ops/` | 4.1 | 2 |
 | 5 | Công bố ý định bay, kiểm xung đột với USS khác | B1 tự động | DSS | 4.2 | — |
@@ -85,9 +87,13 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
 
 | Địa chỉ | Tên | Ai dùng |
 |---|---|---|
-| `/portal/` | Cổng khách hàng: tổng quan, đặt lịch bay, yêu cầu của tôi, phương tiện bay, người điều khiển, giấy tờ | Khách hàng |
+| `/portal/` | Cổng khách hàng: tổng quan, đặt lịch bay, bay khu vực, yêu cầu của tôi, phương tiện bay, người điều khiển, giấy tờ | Khách hàng |
+| `/portal/register` | Xin cấp tài khoản B1 (sau khi đã đăng nhập ở bên cấp danh tính) | Mọi người dùng mới |
 | `/ops/` | Vận hành – Vùng trời: bản đồ khối, kế hoạch kích hoạt, gói dữ liệu, hiệp đồng, kích hoạt, đóng khối | Trưởng bộ phận (thao tác); cán bộ, cơ quan quản lý (xem) |
-| `/ops/live` | Bản đồ trực tiếp: chuyến đang bay, cảnh báo, thang dừng, lệnh tới phương tiện, nhiệm vụ an ninh – quốc phòng, báo cáo sự cố, trạm RIS | Cán bộ an toàn bay trực ban, Trưởng bộ phận (thao tác); cơ quan quản lý (xem) |
+| `/ops/registry` | Vận hành – Hồ sơ: yêu cầu bay đang chờ và hồ sơ còn thiếu, xác nhận giấy tờ và thiết bị, hồ sơ khách hàng, kết quả CT-1…8 | Trưởng bộ phận, Kỹ thuật viên bay thử (thao tác); cán bộ, cơ quan quản lý (xem) |
+| `/ops/live` | Bản đồ trực tiếp kiểu màn hình ATC: chuyến đang bay, cảnh báo, thang dừng, lệnh tới phương tiện, nhiệm vụ an ninh – quốc phòng, báo cáo sự cố, trạm RIS | Cán bộ an toàn bay trực ban, Trưởng bộ phận (thao tác); cơ quan quản lý (xem) |
+| `/ops/area` | Bay khu vực: vùng ngoài hành lang đã xếp lịch, chuyến đang bay trên ảnh vệ tinh | Cán bộ, cơ quan quản lý |
+| `/ops/accounts` | Tài khoản: duyệt yêu cầu cấp tài khoản, rà soát tài khoản | Kỹ sư CNTT |
 | `/ops/replay` | Phát lại chuyến bay từ gói hồ sơ đã niêm phong | Cán bộ, cơ quan quản lý |
 | `/ops/reports` | Báo cáo kết quả bay thử: viết, lưu nháp, ký, tải PDF | Kỹ thuật viên bay thử, Trưởng bộ phận (ký) |
 | `/docs` | Tài liệu API (OpenAPI) | Kỹ sư, bên kết nối |
@@ -97,9 +103,10 @@ trò. Thao tác đặc quyền của cán bộ (xác nhận giấy tờ, xếp l
 đa yếu tố (MFA); ký cho phép cất cánh, ký báo cáo sự cố còn cần **đăng nhập lại trong 10 phút gần nhất**. Tài khoản chưa có MFA
 chỉ xem được, trang báo rõ "chỉ xem, không thao tác được".
 
-**Thao tác chưa có giao diện.** Ở bản v1, ba việc của cán bộ chưa có màn hình và làm qua API (có tài liệu tại `/docs`):
-lập hồ sơ khách hàng và xác nhận giấy tờ, chạy kỳ xếp lịch bằng tay, cho phép cất cánh. Trong video, các bước này hiện bằng
-bảng **"Thao tác qua API"** với yêu cầu và phản hồi thật của B1. Lệnh mẫu ở [Phụ lục A](Phu-luc-A-Lenh-mau-API.md).
+**Thao tác chưa có giao diện.** Lập hồ sơ khách hàng, xác nhận giấy tờ, thiết bị và ghi CT-1…8 nay làm trên màn hình
+**Hồ sơ** (`/ops/registry`, [Mục 3.3](03-Ho-so-va-dat-lich.md#33-nộp-giấy-tờ-khách-hàng-và-xác-nhận-trưởng-bộ-phận)). Còn hai việc của cán bộ làm qua API (có tài liệu tại `/docs`): chạy kỳ xếp lịch bằng tay và
+cho phép cất cánh, cùng lịch trực. Trong video (quay trước khi có màn hình Hồ sơ), các bước này hiện bằng bảng **"Thao tác qua
+API"** với yêu cầu và phản hồi thật của B1. Lệnh mẫu và cách lấy token ở [Phụ lục A](Phu-luc-A-Lenh-mau-API.md).
 
 ### 1.3 Danh sách video
 

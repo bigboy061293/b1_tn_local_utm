@@ -6,12 +6,30 @@
 
 > ▶ **Video 1:** [01-dang-ky-va-dat-lich.mp4](../huong-dan-su-dung/video/01-dang-ky-va-dat-lich.mp4) · phụ đề [01-dang-ky-va-dat-lich.srt](../huong-dan-su-dung/video/01-dang-ky-va-dat-lich.srt)
 
-### 3.1 Lập hồ sơ khách hàng (Trưởng bộ phận)
+### 3.1 Tài khoản và hồ sơ khách hàng (Người dùng mới, Kỹ sư CNTT, Trưởng bộ phận)
 
-Kỹ sư CNTT cấp tài khoản người dùng gắn với tổ chức của khách. Trưởng bộ phận lập hồ sơ khách hàng và đặt hạng
-(`POST /v1/registry/customers`, [Phụ lục A](Phu-luc-A-Lenh-mau-API.md)). Khách chưa có hồ sơ thì Cổng báo "Tài khoản cần được bộ phận quản lý hành lang cấp và
-gắn với khách hàng". Hồ sơ gửi từ cổng đăng ký bay của tỉnh (I-01) với khách chưa có trong B1 bị từ chối `CUSTOMER_UNKNOWN`,
-không tự tạo.
+**Bước 1. Xin cấp tài khoản (người dùng mới).** Mọi người dùng, khách hàng hay cán bộ, có tài khoản ở bên cấp danh tính của tỉnh
+trước. Đăng nhập Cổng (`/portal/`) hoặc trang vận hành (`/ops/`) lần đầu, B1 báo chưa có tài khoản và hiện nút **Gửi yêu cầu cấp
+tài khoản**, dẫn tới `/portal/register`. Điền họ tên, đơn vị công tác, thư điện tử, điện thoại, chọn vai trò xin cấp và ghi công
+việc cần làm trên B1, bấm **Gửi yêu cầu**. Trang hiện trạng thái yêu cầu (đang chờ duyệt, đã duyệt, bị từ chối kèm lý do); khi chờ,
+người gửi rút yêu cầu được. Gửi yêu cầu không tự cho quyền gì.
+
+![Xin cấp tài khoản B1](../huong-dan-su-dung/img/tk-dang-ky.jpg)
+
+**Bước 2. Duyệt tài khoản (Kỹ sư CNTT, `/ops/accounts`, cần MFA).** Thẻ **Chờ duyệt** liệt kê yêu cầu kèm người đăng ký, đơn vị tự
+khai, vai trò xin, lý do; dòng "đăng nhập không MFA" nếu người gửi chưa bật xác thực đa yếu tố. Bấm **Duyệt…**: bỏ bớt vai trò nếu
+không cần, chọn đơn vị (hoặc **+ Thêm đơn vị mới…**), đặt ngày hết hạn (bắt buộc với khách hàng, gợi ý 90 ngày). Tài khoản khách
+hàng phải gắn với đơn vị loại "Khách hàng". Bấm **Từ chối…** thì phải ghi lý do; người gửi đọc được. Thẻ **Đã xử lý** và **Tài
+khoản** để rà soát.
+
+![Kỹ sư CNTT duyệt yêu cầu cấp tài khoản](../huong-dan-su-dung/img/tk-duyet.jpg)
+
+**Bước 3. Lập hồ sơ khách hàng (Trưởng bộ phận, `/ops/registry`, thẻ "Khách hàng").** Bấm **Lập hồ sơ khách hàng…**, chọn tổ
+chức (chỉ hiện tổ chức khách hàng chưa có hồ sơ), sửa tên nếu cần, nhập mã định danh thống nhất (nếu có), chọn hạng A/B/C (dùng khi
+trùng khung) và loại (nhà khai thác bay, bộ phận đào tạo). Trong hồ sơ khách hàng, Trưởng bộ phận đổi hạng hoặc **Tạm ngừng khách
+hàng** (khách tạm ngừng không nộp được yêu cầu mới). Khách chưa có hồ sơ thì Cổng báo "Tài khoản cần được bộ phận quản lý hành
+lang cấp và gắn với khách hàng". Hồ sơ gửi từ cổng đăng ký bay của tỉnh (I-01) với khách chưa có trong B1 bị từ chối
+`CUSTOMER_UNKNOWN`, không tự tạo.
 
 ![Cổng khách hàng: trang tổng quan](../huong-dan-su-dung/img/portal-tong-quan.jpg)
 
@@ -42,18 +60,46 @@ Vào **Giấy tờ**, chọn loại, chọn giấy tờ của ai (khách hàng, 
 | Giấy phép thử nghiệm hoặc phép bay | Khách hàng | Luôn luôn, phải có ngay khi đặt lịch |
 | Bảo hiểm | Khách hàng | Kiểm ở lần xác nhận cuối T − 3 ngày làm việc |
 
-Trưởng bộ phận xác nhận hoặc từ chối từng giấy tờ, xác nhận thiết bị quản lý hoạt động bay; Kỹ thuật viên bay thử ghi kết quả
-CT-1…CT-8 (hiệu lực 12 tháng, gắn với cấu hình lúc thử). Ba việc này làm qua API ([Phụ lục A](Phu-luc-A-Lenh-mau-API.md)).
-
 ![Năm giấy tờ đã nộp, chờ xác nhận](../huong-dan-su-dung/img/portal-giay-to.jpg)
 
-![Thao tác qua API: Trưởng bộ phận xác nhận hồ sơ, Kỹ thuật viên ghi CT-1…8](../huong-dan-su-dung/img/api-xac-nhan-ho-so.jpg)
+**Trưởng bộ phận làm gì khi có yêu cầu bay mới.** Trên B1 **không có nút duyệt yêu cầu bay**. Yêu cầu đủ hồ sơ nhận số chính
+thức và được kỳ xếp lịch 16:00 tự xếp ([Mục 3.5](#35-kỳ-xếp-lịch-và-xung-đột-lịch)); yêu cầu thiếu hồ sơ nhận số tạm `TAM-…` và chờ bổ sung. Việc của Trưởng bộ
+phận là làm cho hồ sơ đủ hoặc từ chối giấy tờ sai, trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA để thao tác):
+
+1. Thẻ **Việc cần làm**, bảng **Yêu cầu bay đang chờ**: mỗi yêu cầu số tạm hoặc đang chờ xếp, kèm khách hàng, phương tiện, khung
+   bay, khối và cột **Hồ sơ còn thiếu** (cùng quy tắc kỳ xếp lịch dùng, mã ở bảng [Mục 3.4](#34-đặt-lịch-bay-khách-hàng)). Cột trống ("Đủ") là xong việc.
+2. Bảng **Giấy tờ chờ xác nhận**: bấm **Xem và xác nhận…**, đối chiếu số, hiệu lực, chủ giấy tờ, tệp đính kèm với bản khách gửi;
+   bấm **Xác nhận đúng**, hoặc **Từ chối** kèm lý do (khách đọc được, nộp lại). Với giấy phép bay, giấy phép thử nghiệm, ghi hoặc sửa
+   **phạm vi được phép bay** theo bản giấy phép (cần cho bay khu vực, [Mục 3.6](#36-bay-khu-vực-ngoài-hành-lang-khách-hàng-trưởng-bộ-phận)).
+3. Bảng **Thiết bị quản lý hoạt động bay chưa xác nhận**: đối chiếu thiết bị thật hoặc giấy tờ thiết bị, bấm **Xác nhận thiết
+   bị…**; nút **Tra I-02** tra số đăng ký (khớp thì tự tạo giấy chứng nhận đăng ký đã xác nhận, và xác nhận thiết bị nếu khớp).
+4. Thiếu **Kết quả CT** thì báo Kỹ thuật viên bay thử. Kỹ thuật viên mở thẻ **Kết quả CT-1…8**, chọn phương tiện, xem từng bài
+   (lần gần nhất, đạt hay không, hiệu lực đến, cấu hình lúc thử; bài cũ báo "đã đổi cấu hình" khi khách đổi phần mềm, vô tuyến),
+   rồi **Ghi kết quả**: bài, đạt hay không, thời điểm thử, số biên bản, số đo. Kết quả hiệu lực 12 tháng. Phiên kiểm tra chính thức
+   (`/v1/ct-sessions`, official) tự ghi kết quả, không cần ghi tay.
+5. Khách bấm **Kiểm lại hồ sơ** trên Cổng để số tạm đổi thành số chính thức ngay; nếu khách không bấm, kỳ xếp lịch 16:00 vẫn kiểm
+   lại mọi số tạm còn hạn giữ chỗ.
+
+Bấm một dòng yêu cầu để mở **hồ sơ khách hàng**: phương tiện (thiết bị, số bài CT còn hiệu lực trên 8), người điều khiển, mọi giấy
+tờ và trạng thái. Cán bộ khác và cơ quan quản lý mở được màn hình này nhưng chỉ xem.
+
+![Màn hình Hồ sơ: yêu cầu đang chờ và hồ sơ còn thiếu, giấy tờ và thiết bị chờ xác nhận](../huong-dan-su-dung/img/hs-viec-can-lam.jpg)
+
+![Xem và xác nhận một giấy tờ](../huong-dan-su-dung/img/hs-xac-nhan-giay-to.jpg)
+
+![Hồ sơ một khách hàng](../huong-dan-su-dung/img/hs-khach-hang.jpg)
+
+![Kỹ thuật viên bay thử ghi kết quả CT-1…8](../huong-dan-su-dung/img/hs-ct.jpg)
 
 ### 3.4 Đặt lịch bay (Khách hàng)
 
 1. Vào **Đặt lịch bay**. Chọn phương tiện, người điều khiển, nhóm ưu tiên (1–4, theo Phụ lục 05), hình thức bay (trong hay ngoài
    tầm nhìn), các khối (khối chưa mở bị khoá; 6 tháng đầu chỉ Khối 1).
-2. Chọn ngày bắt đầu (từ ngày mai đến 60 ngày tới) và số ngày (tối đa 5 ngày liên tục).
+2. Chọn ngày bắt đầu (từ ngày sớm nhất còn xếp được đến 60 ngày tới) và số ngày (tối đa 5 ngày liên tục). **Giờ chốt:** kỳ xếp
+   lịch tự động chạy 16:00 các ngày làm việc và chỉ xếp khung từ ngày hôm sau. Đặt sau 16:00, hoặc vào thứ Bảy, Chủ nhật, ngày lễ,
+   thì khung "ngày mai" không còn kỳ nào xếp; Cổng báo điều này và chỉ cho chọn từ ngày sớm nhất còn xếp được (ví dụ đặt tối thứ
+   Sáu hoặc Chủ nhật thì sớm nhất là thứ Ba). Gọi API với khung sớm hơn thì yêu cầu vẫn được nhận nhưng phản hồi có cảnh báo
+   `AFTER_CUTOFF`, và khung đó thành "Đã qua khung" (`SLOT_PASSED`) nếu Trưởng bộ phận không chạy kỳ xếp lịch bằng tay.
 3. Trong bảng khung bay, mỗi ngày có 4 khung 2 giờ (06:00, 08:30, 13:30, 16:00, giá trị đề xuất). Bấm ô **Còn trống** để chọn;
    ô **Đã kín** là khối đã xếp cho người khác; dòng nhỏ "n đang chờ" cho biết số yêu cầu khác đang chờ khung đó.
 4. Cổng **xem trước điều kiện hồ sơ** cho các ngày đã chọn:
@@ -62,6 +108,8 @@ CT-1…CT-8 (hiệu lực 12 tháng, gắn với cấu hình lúc thử). Ba vi�
 5. Bấm **Gửi yêu cầu**. B1 ghi thời điểm đến tới từng giây; số chính thức có dạng `HL-YYYYMMDD-NNNN`.
 
 ![Đặt lịch: bảng khung bay và xem trước điều kiện hồ sơ](../huong-dan-su-dung/img/portal-dat-lich.jpg)
+
+![Đặt lịch vào Chủ nhật: Cổng báo giờ chốt, sớm nhất thứ Ba](../huong-dan-su-dung/img/portal-dat-lich-sau-gio-chot.jpg)
 
 **Theo dõi yêu cầu.** Mục **Yêu cầu của tôi** liệt kê số thứ tự, khối, trạng thái. Bấm một dòng để xem chi tiết: vị trí trong
 hàng chờ, trạng thái từng khung, lý do không xếp được, và **Lịch sử chặn** (từng quy tắc chưa đạt, ở giai đoạn nào).
@@ -80,6 +128,7 @@ chỗ thì yêu cầu hết hiệu lực. Nút **Huỷ yêu cầu** huỷ các k
 | `PERMIT` | Thiếu giấy phép thử nghiệm hoặc phép bay (chặn ngay khi nộp) |
 | `CONFORMANCE` | Chưa đạt đủ CT-1…CT-8 còn hiệu lực với cấu hình hiện tại |
 | `INSURANCE` | Thiếu bảo hiểm còn hiệu lực (kiểm ở T − 3) |
+| `PERMIT_SCOPE` | Bay khu vực: chưa có giấy phép đã xác nhận ghi phạm vi bao trọn vùng, trần, giờ ([Mục 3.6](#36-bay-khu-vực-ngoài-hành-lang-khách-hàng-trưởng-bộ-phận)) |
 
 ### 3.5 Kỳ xếp lịch và xung đột lịch
 
@@ -102,6 +151,7 @@ lại khung đã xếp cho người khác; chỉ nhiệm vụ an ninh – quốc
 | Khối chưa mở (`BLOCK_CLOSED`) | Khối chưa được mở cho đặt lịch | Chọn khối đang mở |
 | Hồ sơ chưa đủ (`INELIGIBLE`) | Một mã chặn ở [Mục 3.4](#34-đặt-lịch-bay-khách-hàng) | Bổ sung, bấm "Kiểm lại hồ sơ" |
 | Không qua xác nhận cuối T − 3 (`FINAL_CHECK_FAILED`) | Thiếu bảo hiểm hoặc hồ sơ hết hạn | Bổ sung, đặt lại |
+| Đã qua khung (`SLOT_PASSED`) | Không còn kỳ xếp lịch nào trước ngày bay (đặt sau giờ chốt, [Mục 3.4](#34-đặt-lịch-bay-khách-hàng)) | Đặt ngày khác, hoặc nhờ Trưởng bộ phận chạy kỳ xếp lịch bằng tay |
 | Trạm RIS mất (`STATION_DOWN`) | Khối bị khoá do trạm giáp khối mất ([Mục 7](07-Suy-giam-he-thong.md)) | Chờ kỳ sau |
 | Chế độ nhiệm vụ (`MISSION_MODE`) | Vùng, khung giờ thuộc nhiệm vụ an ninh – quốc phòng | Đặt lại (có quyền ưu tiên) |
 
@@ -112,6 +162,39 @@ lại khung đã xếp cho người khác; chỉ nhiệm vụ an ninh – quốc
 **Xác nhận lần cuối T − 3 ngày làm việc:** B1 kiểm lại hồ sơ kèm bảo hiểm; thiếu thì huỷ khung, huỷ chuyến, ghi lý do và báo
 khách. **Thông báo** hiện ở trang Tổng quan của Cổng: đã nhận yêu cầu, hồ sơ chưa đủ, đã xếp hay không, huỷ ở lần xác nhận cuối,
 nhắc lịch T − 7, T − 3, T − 1. Bấm vào thông báo để đánh dấu đã đọc.
+
+### 3.6 Bay khu vực ngoài hành lang (Khách hàng, Trưởng bộ phận)
+
+Dành cho phương tiện **không bị giới hạn trong hành lang** (ví dụ phun rải trên cánh đồng). Khách tự khai **vùng** và **giờ bay**;
+B1 kiểm, xếp lịch trong cùng kỳ 16:00, rồi quản lý chuyến như chuyến hành lang: hiệp đồng, kích hoạt, rào địa lý theo ranh vùng
+khai, cho phép cất cánh, giám sát, thang dừng, hồ sơ chuyến. Khác hành lang: không có tim tuyến (không xét lệch tuyến), không theo 4
+khung 2 giờ, không khoá xếp lịch khi mất trạm RIS (dựa vào Network Remote ID và telemetry qua mạng di động). Số chính thức có dạng
+`KV-YYYYMMDD-NNNN`.
+
+**Khách hàng, Cổng mục "Bay khu vực"** (`/portal/#/area`):
+
+1. Chọn phương tiện, người điều khiển, nhóm ưu tiên, hình thức bay như [Mục 3.4](#34-đặt-lịch-bay-khách-hàng).
+2. Vẽ vùng trên ảnh vệ tinh: bấm từng đỉnh, hoặc đặt tâm và bán kính. Bảng bên cạnh hiện toạ độ từng đỉnh; nút **Vị trí của tôi**
+   lấy toạ độ hiện tại của máy. Vùng được phép trên giấy phép bay hiện viền xanh lá.
+3. Nhập tên vùng, sàn, trần (mét so với mặt đất) và 1–10 khung giờ tự khai (mỗi khung 15 phút đến 4 giờ, trong 06:00–18:00, giá
+   trị đề xuất).
+4. Bấm **Kiểm tra**: B1 báo lỗi chặn (vùng quá lớn, tự cắt, chạm rào địa lý cứng, ngoài phạm vi giấy phép…), cảnh báo, và các
+   chuyến đã xếp trùng giờ không tách biệt để chọn vùng hoặc giờ khác. Bấm **Nộp**.
+5. Khi chưa có khung nào được xếp, **Điều chỉnh** vùng, trần, giờ được mà giữ số thứ tự. Theo dõi, kiểm lại hồ sơ, huỷ như yêu cầu
+   hành lang ở **Yêu cầu của tôi**.
+
+**Giấy phép bay ghi phạm vi.** Mỗi khung bay khu vực phải nằm trọn trong phạm vi (vùng, trần, sàn, giờ) của một giấy phép bay hoặc
+giấy phép thử nghiệm đã xác nhận. Khách ghi phạm vi khi nộp giấy phép; Trưởng bộ phận ghi hoặc sửa theo bản giấy phép khi xác nhận
+([Mục 3.3](#33-nộp-giấy-tờ-khách-hàng-và-xác-nhận-trưởng-bộ-phận), bước 2). Chưa có giấy phép ghi phạm vi thì yêu cầu nhận số tạm với lý do `PERMIT_SCOPE`; khai vượt phạm vi đã ghi thì bị
+từ chối ngay.
+
+**Cán bộ, trang `/ops/area`:** khối hành lang, vùng khu vực đã xếp 7 ngày tới (đậm khi đang kích hoạt), chuyến khu vực đang bay
+với toạ độ cập nhật mỗi giây. Kích hoạt vùng làm ở `/ops/` như một khối ([Mục 4.1](04-Vung-troi-va-cho-phep-cat-canh.md#41-kích-hoạt-khối-vùng-trời-trưởng-bộ-phận-ops)); chuyến khu vực cũng hiện trên bản đồ trực tiếp.
+Chi tiết kỹ thuật: `docs/area-operations.md`.
+
+![Cổng: khai vùng bay khu vực trên ảnh vệ tinh](../huong-dan-su-dung/img/kv-cong-khach.jpg)
+
+![Trang vận hành Bay khu vực](../huong-dan-su-dung/img/kv-van-hanh.jpg)
 
 ---
 

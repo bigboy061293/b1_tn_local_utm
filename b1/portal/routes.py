@@ -31,6 +31,13 @@ def ops_index() -> FileResponse:
     return FileResponse(STATIC / "ops.html", headers={"Cache-Control": "no-store"})
 
 
+@router.get("/ops/registry")
+def ops_registry() -> FileResponse:
+    """Duyệt hồ sơ (F-01): Trưởng bộ phận xác nhận giấy tờ, thiết bị, lập hồ sơ khách hàng, xem yêu cầu bay còn thiếu gì;
+    Kỹ thuật viên bay thử ghi kết quả CT-1…8."""
+    return FileResponse(STATIC / "registry.html", headers={"Cache-Control": "no-store"})
+
+
 @router.get("/ops/live")
 def ops_live() -> FileResponse:
     """Bản đồ trực tiếp (F-05, F-06): chuyến đang bay, vết ADS-B và Remote ID, trạng thái trạm, cảnh báo."""
