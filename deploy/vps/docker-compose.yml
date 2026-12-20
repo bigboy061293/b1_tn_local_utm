@@ -230,9 +230,20 @@ services:
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ../monitoring/rules:/etc/prometheus/rules:ro
+      - ./rules:/etc/prometheus/rules-host:ro
       - /etc/b1/monitoring/b1-metrics.token:/etc/prometheus/b1-metrics.token:ro
       - promdata:/prometheus
     ports: ["127.0.0.1:9090:9090"]
+    networks: [ops]
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: b1-node-exporter
+    command: ["--path.rootfs=/host", "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)"]
+    pid: host
+    volumes:
+      - /:/host:ro
     networks: [ops]
     restart: unless-stopped
 

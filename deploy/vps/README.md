@@ -14,7 +14,7 @@ thức nên chuyển về trung tâm dữ liệu của tỉnh, hoặc tối thi�
 | Keycloak (`b1-keycloak`) | vận hành | 127.0.0.1:8180 | hai realm: `b1` (người dùng, trạm, thiết bị) và `utm` (máy chủ cấp quyền cho DSS, USS) |
 | InterUSS DSS v0.24.0 + YugabyteDB (`b1-dss`, `b1-ybdb`) | vận hành | không (qua nginx) | kiểm token bằng khoá của realm `utm` |
 | WireGuard `wg0` | máy chủ | UDP 51820 | đường hầm cho MAVLink của khách và quản trị |
-| Prometheus, Alertmanager, Grafana (`b1-prometheus`, `b1-alertmanager`, `b1-grafana`) | công nghệ thông tin | 127.0.0.1:9090, 9093, 3000 | đọc `/metrics` của B1 bằng `B1_METRICS_TOKEN`; bảng "Chỉ tiêu vận hành (Mục 8.1)"; giữ số liệu 90 ngày (`B1_PROM_RETENTION`) |
+| Prometheus, Alertmanager, Grafana, node-exporter (`b1-prometheus`, `b1-alertmanager`, `b1-grafana`, `b1-node-exporter`) | công nghệ thông tin | 127.0.0.1:9090, 9093, 3000 | đọc `/metrics` của B1 bằng `B1_METRICS_TOKEN` và số liệu máy (đĩa sắp đầy trong 24 giờ, RAM, swap, CPU: `deploy/vps/rules/host.yml`); bảng "Chỉ tiêu vận hành (Mục 8.1)"; giữ số liệu 90 ngày (`B1_PROM_RETENTION`) |
 
 Tường lửa (ufw) chỉ mở 22, 80, 443, 8443, 9443, 8883 và UDP 51820.
 

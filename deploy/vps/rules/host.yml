@@ -1,0 +1,47 @@
+# Cảnh báo máy chủ VPS (node-exporter): đĩa, RAM, swap, CPU, khởi động lại. Chỉ dùng cho gói một máy deploy/vps.
+groups:
+  - name: b1-host
+    rules:
+      - alert: HostDiskWillFillIn24h
+        expr: |
+          predict_linear(node_filesystem_avail_bytes{job="node",mountpoint="/",fstype!~"tmpfs|overlay"}[6h], 24*3600) < 0
+          and node_filesystem_avail_bytes{job="node",mountpoint="/"} / node_filesystem_size_bytes{job="node",mountpoint="/"} < 0.4
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: "Ổ / của VPS sẽ đầy trong 24 giờ theo tốc độ ghi 6 giờ qua (kiểm WAL ở /mnt/b1-backup, nhật ký)"
+      - alert: HostDiskLow
+        expr: node_filesystem_avail_bytes{job="node",mountpoint="/"} / node_filesystem_size_bytes{job="node",mountpoint="/"} < 0.15
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "Ổ / của VPS còn dưới 15% ({{ $value | humanizePercentage }})"
+      - alert: HostMemoryLow
+        expr: node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"} < 0.1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "RAM trống của VPS dưới 10%"
+      - alert: HostSwapHigh
+        expr: (1 - node_memory_SwapFree_bytes{job="node"} / clamp_min(node_memory_SwapTotal_bytes{job="node"}, 1)) > 0.5
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "VPS dùng trên 50% swap: máy thiếu RAM, độ trễ cảnh báo có thể vượt chỉ tiêu"
+      - alert: HostCpuSaturated
+        expr: avg(rate(node_cpu_seconds_total{job="node",mode="idle"}[5m])) < 0.1
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "CPU của VPS bận trên 90% suốt 15 phút"
+      - alert: HostRebooted
+        expr: time() - node_boot_time_seconds{job="node"} < 600
+        labels: {severity: warning}
+        annotations:
+          summary: "VPS vừa khởi động lại"
+      - alert: NodeExporterDown
+        expr: up{job="node"} == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Không đọc được số liệu máy chủ (node-exporter)"
