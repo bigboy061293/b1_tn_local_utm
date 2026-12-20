@@ -1,7 +1,7 @@
 // Quay video hướng dẫn sử dụng B1 bằng Playwright trên một B1 đang chạy và tools/tutorial/world.py (máy chủ kịch bản ở :9100).
 // Mỗi video là một trang trình duyệt quay liên tục; phụ đề tiếng Việt hiện ở cuối màn hình và được ghi ra tệp .srt cùng tên.
-// Thao tác chưa có giao diện (xác nhận giấy tờ, chạy xếp lịch, cho phép cất cánh) hiện bằng bảng "Thao tác qua API" với
-// yêu cầu và phản hồi thật của B1.
+// Thao tác chưa có giao diện (chạy xếp lịch, cho phép cất cánh) hiện bằng bảng "Thao tác qua API" với yêu cầu và phản hồi thật
+// của B1. Xác nhận hồ sơ, ghi CT-1…8 quay trên màn hình Hồ sơ /ops/registry.
 //   node tools/tutorial/record.js <base B1> <thư mục ra> [tên video ...]
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -187,7 +187,7 @@ function ts(s) {
 // ---------- kịch bản ----------
 function flightDay() {
   const d = new Date(Date.now() + 7 * 3600e3);
-  d.setUTCDate(d.getUTCDate() + 3);
+  d.setUTCDate(d.getUTCDate() + 4);  // sau giờ chốt thứ Sáu, ngày sớm nhất còn xếp được là thứ Ba
   while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
@@ -273,13 +273,52 @@ const VIDEOS = {
     await v.click("tr.link");
     await v.p.waitForSelector("#recheck");
     await v.say("Chi tiết yêu cầu ghi rõ “Lịch sử chặn”: từng quy tắc chưa đạt (đăng ký, tình trạng kỹ thuật, CT-1…8, giấy phép…) và thời điểm kiểm.", 6000);
-    // cán bộ xác nhận
-    const vd = await world("verify_docs");
-    await v.apiPanel("Thao tác qua API · Trưởng bộ phận xác nhận hồ sơ", "Giao diện cán bộ cho bước này chưa có; Trưởng bộ phận (có MFA) gọi API. Kỹ thuật viên bay thử ghi kết quả CT-1…8.",
-      vd.calls.filter((c, i) => i < 2 || c.path.includes("verify-device") || c.path.includes("conformance")).slice(0, 5), 9000);
-    await v.say("Trưởng bộ phận xác nhận từng giấy tờ, xác nhận thiết bị quản lý hoạt động bay; kỹ thuật viên ghi kết quả thử CT-1…8 còn hiệu lực 12 tháng.", 5500);
-    await v.apiClose();
-    await v.say("Quay lại Cổng: khách bấm “Kiểm lại hồ sơ” để đổi số tạm thành số chính thức, giữ nguyên thời điểm đến.", 2500);
+    // cán bộ xác nhận trên màn hình Hồ sơ
+    const reqUrl = new URL(v.p.url());
+    await v.say("Trưởng bộ phận không có nút “duyệt yêu cầu bay”: việc của Trưởng bộ phận là làm cho hồ sơ đủ, trên màn hình Hồ sơ /ops/registry.", 3000);
+    await v.as("head", "Trưởng bộ phận");
+    await v.go("/ops/registry", "#pane table");
+    await v.ring("#pane .card:first-child table", 600);
+    await v.say("Thẻ “Việc cần làm”: yêu cầu bay đang chờ, cột “Hồ sơ còn thiếu” kiểm theo đúng quy tắc của kỳ xếp lịch 16:00.", 6000);
+    await v.unring();
+    await v.say("Bảng “Giấy tờ chờ xác nhận”: mở từng giấy tờ, đối chiếu số, hiệu lực, chủ giấy tờ với bản khách gửi rồi bấm “Xác nhận đúng”.", 2500);
+    for (let i = 0; i < 5; i++) {
+      await v.p.waitForSelector("[data-doc]", { timeout: 15000 });
+      await v.click("[data-doc]", i ? 200 : 700);
+      await v.p.waitForSelector("#vok");
+      await sleep(i ? 500 : 2500);
+      if (i === 0) await v.ring("#vf", 1500);
+      await v.click("#vok", i ? 200 : 600);
+      await v.toast("Đã xác nhận");
+      await sleep(800);
+    }
+    await v.say("Giấy tờ sai thì bấm “Từ chối” và ghi lý do; khách đọc được lý do trên Cổng và nộp lại.", 4000);
+    v.p.once("dialog", (d) => d.accept());
+    await v.say("Bảng “Thiết bị quản lý hoạt động bay chưa xác nhận”: đối chiếu thiết bị thật rồi bấm “Xác nhận thiết bị”.", 2500);
+    await v.click("[data-dev]");
+    await v.toast("Đã xác nhận thiết bị");
+    await v.p.waitForSelector("#pane ul.miss li", { timeout: 15000 });
+    await v.ring("#pane .card:first-child table", 600);
+    await v.say("Cột “Hồ sơ còn thiếu” chỉ còn “Kết quả CT”: việc của Kỹ thuật viên bay thử.", 4500);
+    await v.unring();
+    await v.as("tech", "Kỹ thuật viên bay thử");
+    await v.go("/ops/registry#/ct", "#pick");
+    const acId = await v.p.$eval("#pick", (s) => [...s.options].find((o) => o.text.includes("Công ty Bay Thử"))?.value);
+    await v.p.selectOption("#pick", acId);
+    await v.p.waitForSelector("#rf");
+    await v.say("Thẻ “Kết quả CT-1…8”: chọn phương tiện, xem từng bài (đạt, hiệu lực 12 tháng, cấu hình lúc thử) và ghi kết quả đo ngoài hiện trường.", 3000);
+    await v.ring("#rf", 500);
+    await v.type("#rr", "BB-CT-1/2026");
+    await v.click("#rf button[type=submit]");
+    await v.toast("Đã ghi CT-1");
+    await world("ct_rest");
+    await v.p.reload(); await v.p.waitForSelector("#rf"); await v.paint();
+    await v.ring("#ctbox table", 500);
+    await v.say("Kỹ thuật viên ghi lần lượt đủ 8 bài. Đổi phần mềm bay hoặc cấu hình vô tuyến sau đó thì kết quả cũ báo “đã đổi cấu hình” và phải thử lại.", 6000);
+    await v.unring();
+    await v.as("cust", K);
+    await v.go(`/portal/${reqUrl.hash}`, "#recheck");
+    await v.say("Quay lại Cổng: khách bấm “Kiểm lại hồ sơ” để đổi số tạm thành số chính thức, giữ nguyên thời điểm đến (nếu khách không bấm, kỳ xếp lịch 16:00 cũng tự kiểm lại).", 2500);
     await v.click("#recheck");
     await v.p.waitForFunction(() => /HL-/.test(document.querySelector("h1")?.textContent || ""), null, { timeout: 15000 });
     await v.paint();
@@ -372,7 +411,14 @@ const VIDEOS = {
     await v.card("Hướng dẫn sử dụng B1 · Video 3/6", "Theo dõi chuyến bay", [
       "Bản đồ trực tiếp: vị trí 5 lần/giây, vùng bình thường và vùng dự phòng, ADS-B, Remote ID, trạm RIS.",
       "Cảnh báo hiện ngay, cán bộ trực xác nhận và đóng sau khi xử lý."]);
-    await v.say("Bản đồ trực tiếp /ops/live. Dải xanh nhạt: vùng bình thường ±500 m; dải ngoài: vùng dự phòng ±750 m quanh tim tuyến (giá trị demo, D6).", 6500);
+    await v.say("Bản đồ trực tiếp /ops/live, bố trí theo kiểu màn hình kiểm soát không lưu. Dải xanh nhạt: vùng bình thường ±500 m; dải ngoài: vùng dự phòng ±750 m quanh tim tuyến (giá trị demo, D6).", 6500);
+    await v.ring("#map .ac", 400);
+    await v.p.hover("#map .ac").catch(() => {});
+    await v.say("Mỗi chuyến có nhãn 3 dòng: mã chuyến; độ cao, mũi tên leo hoặc hạ, tốc độ; Km trên tuyến. Trỏ chuột vào để xem nhãn đầy đủ. Phía sau là vệt 20 giây, phía trước là vector dự báo.", 7000);
+    await v.unring();
+    await v.ring('.widget[data-widget="alerts"] header.whead', 400);
+    await v.say("Mỗi khung kéo tiêu đề để di chuyển, kéo góc để đổi kích thước, nút ⧉ để tách ra cửa sổ riêng và kéo sang màn hình khác. Bố cục và nền tối lưu trên máy.", 6500);
+    await v.unring();
     await v.ring("#flt", 500);
     await v.say("Bảng “Chuyến đang bay”: km trên tuyến, độ lệch ngang, độ cao so với mặt đất, pin, đường truyền điều khiển, trạm phủ và tuổi mẫu.", 6500);
     await v.unring();
