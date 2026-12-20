@@ -9,9 +9,10 @@
 #   sudo deploy/vps/b1ctl.sh wg-peer gcs-kh-abc                                  # cấu hình WireGuard cho trạm điều khiển (MAVLink)
 #   sudo deploy/vps/b1ctl.sh uss-client uss-kh-abc uss.kh-abc.vn                 # USS của khách gọi DSS và USS của B1
 #   sudo deploy/vps/b1ctl.sh backup-setup --repo s3:https://… --key-id … --secret-file …
+#   sudo deploy/vps/b1ctl.sh mfa off | on                                       # tạm cho đăng nhập chỉ bằng mật khẩu / bật lại OTP
 #   sudo deploy/vps/b1ctl.sh status | up | down | logs [dịch vụ] | update
 #
-# Bí mật nằm ở /etc/b1 (quyền 700), không bao giờ trong kho mã. Lệnh nào cũng chạy lại được (không tạo trùng).
+# Bí mật nằm ở /etc/b1 (vps.env, secrets/ chỉ root đọc), không bao giờ trong kho mã. Lệnh nào cũng chạy lại được (không tạo trùng).
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -317,11 +318,25 @@ cmd_install() {
   log "chạy CSDL, Keycloak, cổng vào"
   compose up -d db keycloak ingress mosquitto
   kc_setup
+  monitoring_setup
   log "chạy toàn bộ"
   compose up -d
   install_cron
   cmd_status
   log "xong. Tạo tài khoản quản trị: sudo $0 admin-user <tên đăng nhập> \"Họ tên\""
+}
+
+# ---------------------------------------------------------------- giám sát (Prometheus, Alertmanager, Grafana)
+monitoring_setup() {
+  local m="$ETC/monitoring"
+  install -d -m 755 "$m"
+  [ -n "$(envget B1_GRAFANA_ADMIN_PASSWORD)" ] || envset B1_GRAFANA_ADMIN_PASSWORD "$(rand)"
+  # Prometheus và Alertmanager chạy với uid 65534 (nobody)
+  (umask 077; printf '%s' "$(envget B1_METRICS_TOKEN)" > "$m/b1-metrics.token")
+  [ -f "$m/alertmanager.yml" ] || cp "$REPO/deploy/monitoring/alertmanager.yml" "$m/alertmanager.yml"
+  [ -f "$m/smtp.pass" ] || : > "$m/smtp.pass"
+  chown 65534:65534 "$m/b1-metrics.token" "$m/smtp.pass" "$m/alertmanager.yml"
+  chmod 600 "$m/b1-metrics.token" "$m/smtp.pass"; chmod 644 "$m/alertmanager.yml"
 }
 
 install_cron() {
@@ -454,6 +469,27 @@ EOF
   log "sao lưu đã chạy lần đầu; lịch ở /etc/cron.d/b1-backup. Giữ một bản $ETC/restic.pass ngoài máy chủ"
 }
 
+# ---------------------------------------------------------------- tạm tắt / bật lại OTP
+cmd_mfa() {  # mfa off|on: giữ nguyên mã OTP người dùng đã cài
+  need_root
+  local req
+  case ${1:-} in
+    off) envset B1_MFA_AMR_VALUES '["pwd","mfa","otp","hwk","swk"]'; req=DISABLED;;
+    on) sed -i '/^B1_MFA_AMR_VALUES=/d' "$ENVF"; req=CONDITIONAL;;
+    *) die "mfa off|on";;
+  esac
+  kc_login
+  kc get authentication/flows/browser/executions -r b1 | python3 -c '
+import json,sys
+for e in json.load(sys.stdin):
+    if e.get("authenticationFlow") and any(k in e.get("displayName", "") for k in ("2FA", "OTP")): print(e["id"])' | while read -r ex; do
+    kc update authentication/flows/browser/executions -r b1 -b "{\"id\":\"$ex\",\"requirement\":\"$req\"}" >/dev/null
+  done
+  kc update authentication/required-actions/CONFIGURE_TOTP -r b1 -s "defaultAction=$([ "$1" = on ] && echo true || echo false)" >/dev/null
+  compose up -d api
+  log "MFA $1 (bước OTP của Keycloak: $req)"
+}
+
 cmd_status() {
   compose ps --format 'table {{.Name}}\t{{.Status}}'
   local d; d=$(envget B1_DOMAIN)
@@ -464,8 +500,10 @@ cmd_status() {
 
 cmd_update() {
   need_root
-  git -C "$REPO" pull --ff-only
+  if [ -d "$REPO/.git" ]; then git -C "$REPO" pull --ff-only
+  else log "$REPO không phải bản git: dùng mã đang có (chép bản mới vào đây trước khi update)"; fi
   docker build -q -t "b1-api:$(envget B1_VERSION)" "$REPO" >/dev/null
+  monitoring_setup
   compose up -d
 }
 
@@ -483,5 +521,6 @@ case ${1:-} in
   down) compose down;;
   logs) shift; compose logs -f --tail 200 "$@";;
   update) cmd_update;;
+  mfa) cmd_mfa "${2:-}";;
   *) sed -n '2,15p' "$0"; exit 1;;
 esac

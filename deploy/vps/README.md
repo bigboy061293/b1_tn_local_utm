@@ -14,6 +14,7 @@ thức nên chuyển về trung tâm dữ liệu của tỉnh, hoặc tối thi�
 | Keycloak (`b1-keycloak`) | vận hành | 127.0.0.1:8180 | hai realm: `b1` (người dùng, trạm, thiết bị) và `utm` (máy chủ cấp quyền cho DSS, USS) |
 | InterUSS DSS v0.24.0 + YugabyteDB (`b1-dss`, `b1-ybdb`) | vận hành | không (qua nginx) | kiểm token bằng khoá của realm `utm` |
 | WireGuard `wg0` | máy chủ | UDP 51820 | đường hầm cho MAVLink của khách và quản trị |
+| Prometheus, Alertmanager, Grafana (`b1-prometheus`, `b1-alertmanager`, `b1-grafana`) | công nghệ thông tin | 127.0.0.1:9090, 9093, 3000 | đọc `/metrics` của B1 bằng `B1_METRICS_TOKEN`; bảng "Chỉ tiêu vận hành (Mục 8.1)"; giữ số liệu 90 ngày (`B1_PROM_RETENTION`) |
 
 Tường lửa (ufw) chỉ mở 22, 80, 443, 8443, 9443, 8883 và UDP 51820.
 
@@ -70,9 +71,15 @@ Lệnh cài: Docker, WireGuard, ufw, certbot, restic; sinh mật khẩu và kho�
 ```bash
 sudo b1ctl.sh status          # trạng thái dịch vụ, security-check, /readyz, DSS
 sudo b1ctl.sh logs api        # nhật ký một dịch vụ
-sudo b1ctl.sh update          # git pull, dựng lại ảnh, chạy lại (db-setup tự cấp lại quyền sau nâng cấp lược đồ)
+sudo b1ctl.sh update          # git pull (nếu là bản git), dựng lại ảnh, chạy lại (db-setup tự cấp lại quyền sau nâng cấp lược đồ)
+sudo b1ctl.sh mfa off         # tạm cho đăng nhập chỉ bằng mật khẩu (giữ mã OTP đã cài); `mfa on` bật lại
 ssh -L 8180:127.0.0.1:8180 <vps>   # rồi mở http://localhost:8180/idp/admin (tài khoản kcadmin trong vps.env)
+ssh -L 3000:127.0.0.1:3000 <vps>   # rồi mở http://localhost:3000 (Grafana: admin / B1_GRAFANA_ADMIN_PASSWORD trong vps.env)
 ```
+
+Cảnh báo hệ thống (B1 ngừng, chưa sẵn sàng, độ trễ vượt chỉ tiêu…) đi qua Alertmanager. Điền máy chủ thư và người nhận
+vào `/etc/b1/monitoring/alertmanager.yml`, mật khẩu thư vào `/etc/b1/monitoring/smtp.pass`, rồi `sudo b1ctl.sh up`.
+Cảnh báo an toàn bay không đi đường này: chúng hiện trên màn hình vận hành của B1.
 
 Chứng chỉ Let's Encrypt tự gia hạn (`/etc/cron.d/b1-vps`). Mốc nhật ký truy vết đóng hằng tháng vào `/var/log/b1/audit-anchor.log`:
 gửi giá trị này ra ngoài B1 (thư, văn bản) để sau kiểm được nhật ký không bị sửa.
