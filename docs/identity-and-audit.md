@@ -42,6 +42,16 @@ Ràng buộc khi duyệt:
 - Nhật ký: `identity.registration.submit`, `.withdraw`, `.approve`, `.reject`, kèm `identity.user.create` khi duyệt. Nhật ký
   không chép thư điện tử, điện thoại; hai trường này chỉ nằm trong yêu cầu, người xem được là kỹ sư CNTT.
 
+Màn hình:
+
+- **`/portal/register`** cho người đăng ký: đăng nhập, điền họ tên, đơn vị, vai trò xin, lý do; xem trạng thái, rút yêu cầu. Cổng
+  khách hàng và trang vận hành tự đưa người đã đăng nhập mà chưa có tài khoản tới đây.
+- **`/ops/accounts`** cho kỹ sư CNTT (cần MFA): tab "Chờ duyệt" (duyệt với vai trò đã chọn sẵn theo yêu cầu, chọn hoặc thêm đơn vị,
+  hạn tài khoản; từ chối có lý do), "Đã xử lý", "Tài khoản". Danh sách đơn vị: `GET /v1/organizations`.
+
+![Màn hình đăng ký](img/register-form.png)
+![Duyệt yêu cầu](img/accounts-approve.png)
+
 `GET /v1/users` liệt kê tài khoản và vai trò đang hiệu lực (lọc theo `status`, `org_id`), dùng để rà soát quyền định kỳ.
 
 ## Ma trận quyền

@@ -178,7 +178,13 @@ async function start() {
     document.getElementById("lg").addEventListener("click", login);
     return;
   }
-  me = await api("/v1/me");
+  try { me = await api("/v1/me"); }
+  catch (e) {
+    if (!/chưa được cấp/.test(e.message)) throw e;
+    main.innerHTML = `<div class="login card"><h1>Chưa có tài khoản B1</h1><p>Bạn đã đăng nhập nhưng chưa được cấp quyền vào B1.</p>
+      <p><a href="/portal/register">Gửi yêu cầu cấp tài khoản</a></p></div>`;
+    return;
+  }
   canManage = me.roles.includes("corridor_head") && me.mfa;
   document.getElementById("who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
   document.getElementById("lo").addEventListener("click", logout);

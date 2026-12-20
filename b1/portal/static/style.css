@@ -77,3 +77,14 @@ tr.link { cursor: pointer; } tr.link:hover td { background: var(--bg); }
 .satmap { height: 560px; border-radius: var(--radius); border: 1px solid var(--line); cursor: crosshair; }
 .satmap-coords { background: rgba(20, 26, 34, .82); color: #fff; padding: 6px 10px; border-radius: 6px; font: 12px/1.5 ui-monospace, monospace; max-width: 460px; }
 .satmap-coords button { margin-top: 4px; font-size: 12px; padding: 3px 8px; }
+
+/* Đăng ký tài khoản */
+main.narrow { max-width: 860px; margin: 0 auto; }
+fieldset.roles { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 10px; padding: 8px 12px; }
+fieldset.roles legend { font-size: 13px; color: var(--muted); padding: 0 4px; }
+fieldset.roles label { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 14px; margin: 4px 0; }
+textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+h3 { font-size: 15px; margin: 14px 0 6px; }
+a.button { display: inline-block; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); text-decoration: none; color: var(--ink); background: #fff; }
+a.button.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+[hidden] { display: none !important; }

@@ -291,7 +291,10 @@ async function start() {
     customer = await api("/v1/registry/customers/me");
     params = await api("/v1/scheduling/params");
   } catch (e) {
-    main.innerHTML = `<div class="alert bad">${esc(e.message)}. Tài khoản cần được bộ phận quản lý hành lang cấp và gắn với khách hàng.</div>`;
+    main.innerHTML = /chưa được cấp/.test(e.message)
+      ? `<div class="card"><h1>Chưa có tài khoản B1</h1><p>Bạn đã đăng nhập nhưng chưa được cấp quyền vào B1.</p>
+          <p><a class="button primary" href="/portal/register">Gửi yêu cầu cấp tài khoản</a></p></div>`
+      : `<div class="alert bad">${esc(e.message)}. Tài khoản cần được bộ phận quản lý hành lang cấp và gắn với khách hàng.</div>`;
     $("#who").innerHTML = `<button id="out">Đăng xuất</button>`; $("#out").addEventListener("click", logout);
     return;
   }

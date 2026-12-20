@@ -56,12 +56,23 @@ def me(p: Principal = Depends(current_principal)) -> dict:
 @router.post("/organizations", status_code=201)
 def create_org(body: OrgIn, request: Request, p: Principal = Depends(require(Perm.USER_MANAGE)),
                s: Session = Depends(get_session)) -> dict:
+    if s.scalar(select(Organization.id).where(Organization.name == body.name)):
+        raise HTTPException(409, "đã có đơn vị cùng tên")
     o = Organization(name=body.name, kind=body.kind)
     s.add(o)
     s.commit()
     request.app.state.audit.record(p.actor(), "identity.org.create", target_type="organization", target_id=o.id,
                                    after=body.model_dump())
     return {"id": str(o.id), "name": o.name, "kind": o.kind}
+
+
+@router.get("/organizations")
+def list_orgs(kind: str | None = Query(None, pattern="^(corridor|customer|regulator|auditor)$"),
+              p: Principal = Depends(require(Perm.USER_MANAGE)), s: Session = Depends(get_session)) -> dict:
+    q = select(Organization).order_by(Organization.kind, Organization.name)
+    if kind:
+        q = q.where(Organization.kind == kind)
+    return {"items": [{"id": str(o.id), "name": o.name, "kind": o.kind} for o in s.scalars(q)]}
 
 
 @router.post("/users", status_code=201)
