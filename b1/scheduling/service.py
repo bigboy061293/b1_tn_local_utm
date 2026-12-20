@@ -18,7 +18,7 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session, sessionmaker
 
 from b1.airspace.models import is_area_block
@@ -325,7 +325,53 @@ class SchedulingService:
         return done
 
     # --- kỳ xếp lịch ------------------------------------------------------------------------------------------------
-    def run(self, actor: Actor, now: dt.datetime | None = None) -> SchedulingRun:
+    def approve(self, actor: Actor, request_id: uuid.UUID, now: dt.datetime | None = None) -> SchedulingRun:
+        """Trưởng bộ phận duyệt một yêu cầu đủ hồ sơ: xếp ngay các khung còn chờ, không đợi kỳ 16:00 (Vu chọn 20/12/2026).
+        Cùng giới hạn như kỳ xếp lịch (khối đang mở, 1 chuyến mỗi khối, 2 chuyến toàn hành lang, vùng khu vực, nhiệm vụ, trạm);
+        khung đã có người giữ thì không xếp được. Ai duyệt trước được khung trước; không đẩy lịch đã xếp."""
+        now = now or _now()
+        with self.sm() as s:
+            r = s.get(FlightRequest, request_id)
+            if r is None:
+                raise RequestError("không có yêu cầu")
+            if r.status not in ("provisional", "queued", "partial"):
+                raise RequestError(f"yêu cầu đang ở trạng thái {r.status}, không duyệt được")
+            its = list(s.scalars(select(RequestItem).where(RequestItem.request_id == r.id, RequestItem.status == "requested")).all())
+            if not [i for i in its if i.starts_at > now]:
+                raise RequestError("yêu cầu không còn khung nào chờ xếp")
+            elig = self._check(r, its)
+            if not elig.eligible:
+                raise RequestError("hồ sơ chưa đủ: " + "; ".join(f"{m.rule} {m.detail}".strip() for m in elig.missing))
+        run = self.run(actor, now, only=request_id)
+        self.audit.record(actor, "scheduling.request.approve", target_type="flight_request", target_id=request_id,
+                          detail={"run_id": str(run.id), "summary": run.summary})
+        return run
+
+    def reject(self, actor: Actor, request_id: uuid.UUID, note: str) -> FlightRequest:
+        """Trưởng bộ phận từ chối yêu cầu, ghi lý do (khách đọc được). Khung chưa bay bị huỷ, chuyến đã xếp bị huỷ."""
+        with self.sm() as s:
+            r = s.get(FlightRequest, request_id, with_for_update=True)
+            if r is None:
+                raise RequestError("không có yêu cầu")
+            if r.status in ("cancelled", "expired", "rejected"):
+                raise RequestError(f"yêu cầu đang ở trạng thái {r.status}")
+            before = r.status
+            for it in s.scalars(select(RequestItem).where(RequestItem.request_id == r.id)).all():
+                if it.status in ("requested", "scheduled"):
+                    if it.flight_id:
+                        self.ops.cancel_flight(it.flight_id)
+                    it.status, it.last_reason = "cancelled", "REJECTED"
+            r.status = "rejected"
+            s.add(BlockReason(request_id=r.id, stage="review", rule="REJECTED", detail=note[:300]))
+            self._tell(r, "rejected", f"Yêu cầu {r.queue_no} bị từ chối", f"Trưởng bộ phận quản lý hành lang từ chối: {note}",
+                       dedup=f"rej:{r.id}")
+            s.commit()
+        self.audit.record(actor, "scheduling.request.reject", target_type="flight_request", target_id=request_id,
+                          before={"status": before}, after={"status": "rejected"}, detail={"note": note})
+        return r
+
+    def run(self, actor: Actor, now: dt.datetime | None = None, only: uuid.UUID | None = None) -> SchedulingRun:
+        """Kỳ xếp lịch. `only`: duyệt một yêu cầu (approve): chỉ xét yêu cầu đó, xếp được cả khung từ hôm nay (còn chưa tới giờ)."""
         now = now or _now()
         p = self.params()
         today = now.astimezone(TZ).date()
@@ -334,7 +380,10 @@ class SchedulingService:
         decisions: list[dict] = []
         with self.sm() as s:
             # 1. Số tạm: quá hạn giữ chỗ thì hết hiệu lực; còn hạn thì kiểm lại, đủ thì lên số chính thức, thiếu thì ghi chặn.
-            for r in s.scalars(select(FlightRequest).where(FlightRequest.status == "provisional").with_for_update()).all():
+            q1 = select(FlightRequest).where(FlightRequest.status == "provisional")
+            if only:
+                q1 = q1.where(FlightRequest.id == only)
+            for r in s.scalars(q1.with_for_update()).all():
                 if r.hold_until and r.hold_until < now:
                     self._expire(s, actor, r)
                     decisions.append({"queue_no": r.queue_no, "decision": "expired", "reason": "HOLD_EXPIRED"})
@@ -350,13 +399,15 @@ class SchedulingService:
             s.flush()
 
             # 2. Ứng viên: khung còn chờ của yêu cầu đã có số chính thức, trong cửa sổ đặt chỗ.
-            reqs = {r.id: r for r in s.scalars(select(FlightRequest).where(
-                FlightRequest.status.in_(("queued", "partial", "scheduled")))).all()}
-            pending = [i for i in s.scalars(select(RequestItem).where(
+            q2 = select(FlightRequest).where(FlightRequest.status.in_(("queued", "partial", "scheduled")))
+            if only:
+                q2 = q2.where(FlightRequest.id == only)
+            reqs = {r.id: r for r in s.scalars(q2).all()}
+            open_items = s.scalars(select(RequestItem).where(
                 RequestItem.status == "requested", RequestItem.request_id.in_(reqs.keys())).with_for_update()).all()
-                if i.day >= tomorrow and (i.day - today).days <= p.booking_window_days]
-            stale = s.scalars(select(RequestItem).where(RequestItem.status == "requested", RequestItem.day < tomorrow,
-                                                        RequestItem.request_id.in_(reqs.keys()))).all()
+            future = (lambda i: i.starts_at > now) if only else (lambda i: i.day >= tomorrow)
+            pending = [i for i in open_items if future(i) and (i.day - today).days <= p.booking_window_days]
+            stale = [i for i in open_items if not future(i)]
             for i in stale:
                 i.status, i.last_reason, i.decided_in_run = "not_scheduled", "SLOT_PASSED", run_id
 
@@ -384,7 +435,8 @@ class SchedulingService:
             #    biệt 4 chiều với mọi chuyến đã xếp (b1.area). Chuyến hành lang cũng không được trùng giờ với vùng khu vực chạm khối.
             occupied: dict[tuple[dt.date, int], list[set]] = defaultdict(list)
             placed: list[dict] = []  # mọi khung đã xếp: {queue_no, kind, block_ids, starts_at, ends_at}
-            for i in s.scalars(select(RequestItem).where(RequestItem.status == "scheduled", RequestItem.day >= tomorrow)).all():
+            for i in s.scalars(select(RequestItem).where(RequestItem.status == "scheduled",
+                                                         RequestItem.day >= (today if only else tomorrow))).all():
                 rr = reqs.get(i.request_id) or s.get(FlightRequest, i.request_id)
                 if i.slot >= 0:
                     occupied[(i.day, i.slot)].append(set(rr.block_ids))
@@ -478,7 +530,8 @@ class SchedulingService:
 
             # 5. Xác nhận lần cuối T − 3 ngày làm việc (kể cả khung vừa xếp sát ngày).
             for i in s.scalars(select(RequestItem).where(RequestItem.status == "scheduled", RequestItem.final_checked_at.is_(None),
-                                                         RequestItem.day >= tomorrow)).all():
+                                                         RequestItem.day >= tomorrow, RequestItem.request_id.in_(reqs.keys())
+                                                         if only else true())).all():
                 if sub_workdays(i.day, p.final_confirmation_workdays, p) > today:
                     continue
                 r = reqs.get(i.request_id) or s.get(FlightRequest, i.request_id)
@@ -493,7 +546,8 @@ class SchedulingService:
                                   "decision": "cancelled", "reason": [m.rule for m in elig.missing]})
 
             # 6. Nhắc việc T − 7, T − 3, T − 1 (ngày lịch) cho khung đã xếp.
-            for i in s.scalars(select(RequestItem).where(RequestItem.status == "scheduled", RequestItem.day >= tomorrow)).all():
+            for i in s.scalars(select(RequestItem).where(RequestItem.status == "scheduled", RequestItem.day >= tomorrow,
+                                                         RequestItem.request_id.in_(reqs.keys()) if only else true())).all():
                 r = reqs.get(i.request_id) or s.get(FlightRequest, i.request_id)
                 for k in (1, 3, 7):  # mốc gần nhất đã tới
                     if (i.day - today).days <= k:
@@ -517,13 +571,13 @@ class SchedulingService:
             counts = defaultdict(int)
             for d in decisions:
                 counts[d["decision"]] += 1
-            run = SchedulingRun(id=run_id, run_at=now, kind="daily", triggered_by=actor.label,
+            run = SchedulingRun(id=run_id, run_at=now, kind="approval" if only else "daily", triggered_by=actor.label,
                                 inputs_hash=hashlib.sha256(json.dumps({"inputs": inputs, "params": p.__dict__},
                                                                       sort_keys=True, default=str).encode()).hexdigest(),
                                 decisions=decisions, summary={**counts, "overdue_requests": overdue})
             s.add(run)
             s.commit()
-        self.audit.record(actor, "scheduling.run", target_type="scheduling_run", target_id=run_id,
+        self.audit.record(actor, "scheduling.run.approval" if only else "scheduling.run", target_type="scheduling_run", target_id=run_id,
                           detail={"run_at": now, "summary": run.summary, "inputs_hash": run.inputs_hash})
         return run
 

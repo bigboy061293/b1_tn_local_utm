@@ -46,3 +46,14 @@ trong nhật ký truy vết. Chạy lại trên bản sao số ở bước 2e.
    chuyến cho an toàn, nới bằng thông số khi có quy tắc.
 
 Bay khu vực ngoài hành lang (phạm vi và giờ tự khai, cùng kỳ xếp lịch): xem [area-operations.md](area-operations.md).
+
+## Trưởng bộ phận duyệt hoặc từ chối một yêu cầu (Vu chọn 20/12/2026)
+
+- `POST /v1/scheduling/requests/{id}/approve` (quyền xếp lịch, MFA): yêu cầu số tạm, đang chờ hoặc xếp một phần, hồ sơ đủ. B1 chạy
+  bước xếp của kỳ xếp lịch **chỉ cho yêu cầu này** (`SchedulingRun.kind = approval`): khung còn chờ chưa tới giờ bắt đầu (kể cả
+  hôm nay, ngày mai sau giờ chốt) được xếp ngay theo cùng giới hạn (khối mở, 1 chuyến mỗi khối, 2 chuyến toàn hành lang, nhiệm vụ,
+  trạm, vùng khu vực). Ai duyệt trước được khung trước; không xét thứ tự ưu tiên, không đẩy lịch đã xếp. Hồ sơ thiếu, không còn
+  khung chờ, trạng thái khác: 409. Nhật ký `scheduling.request.approve` và `scheduling.run.approval`.
+- `POST /v1/scheduling/requests/{id}/reject` với `{"note": "…"}` (5–300 ký tự): yêu cầu thành `rejected`, khung chưa bay `cancelled`
+  lý do `REJECTED`, chuyến đã xếp bị huỷ, ghi `block_reason` (stage `review`), báo khách. Nhật ký `scheduling.request.reject`.
+- Yêu cầu không được duyệt tay vẫn do kỳ 16:00 xếp như trước.

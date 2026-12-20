@@ -23,7 +23,7 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
 | 0 | Xin cấp tài khoản; Kỹ sư CNTT duyệt, chọn vai trò | Người dùng mới, Kỹ sư CNTT | `/portal/register`, `/ops/accounts` | 3.1 | — |
 | 1 | Lập hồ sơ khách hàng; khách khai phương tiện, người điều khiển, nộp giấy tờ; cán bộ xác nhận, ghi CT-1…8 | Trưởng bộ phận, Khách hàng, Kỹ thuật viên | Cổng khách hàng, `/ops/registry` | 3.1–3.3 | 1 |
 | 2 | Đặt lịch (trong hành lang, hoặc bay khu vực ngoài hành lang), nhận số thứ tự (tạm hoặc chính thức) | Khách hàng | Cổng khách hàng | 3.4, 3.6 | 1 |
-| 3 | Kỳ xếp lịch 16:00 giải quyết tranh chấp khung; xác nhận lần cuối T − 3 | B1 tự động, Trưởng bộ phận | Tự động, API | 3.5 | 1 |
+| 3 | Trưởng bộ phận duyệt (xếp ngay) hoặc từ chối yêu cầu; yêu cầu chưa duyệt được kỳ xếp lịch 16:00 xếp; xác nhận lần cuối T − 3 | Trưởng bộ phận, B1 tự động | `/ops/registry`, tự động | 3.3, 3.5 | 1 |
 | 4 | Lập kế hoạch kích hoạt khối, gửi gói dữ liệu, ghi hiệp đồng, kích hoạt | Trưởng bộ phận | `/ops/` | 4.1 | 2 |
 | 5 | Công bố ý định bay, kiểm xung đột với USS khác | B1 tự động | DSS | 4.2 | — |
 | 6 | Cho phép cất cánh (danh mục 5 mục, ký điện tử) | Cán bộ an toàn bay trực ban | API | 4.3 | 2 |
@@ -39,7 +39,7 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
 | `/portal/` | Cổng khách hàng: tổng quan, đặt lịch bay, bay khu vực, yêu cầu của tôi, phương tiện bay, người điều khiển, giấy tờ | Khách hàng |
 | `/portal/register` | Xin cấp tài khoản B1 (sau khi đã đăng nhập ở bên cấp danh tính) | Mọi người dùng mới |
 | `/ops/` | Vận hành – Vùng trời: bản đồ khối, kế hoạch kích hoạt, gói dữ liệu, hiệp đồng, kích hoạt, đóng khối | Trưởng bộ phận (thao tác); cán bộ, cơ quan quản lý (xem) |
-| `/ops/registry` | Vận hành – Hồ sơ: yêu cầu bay đang chờ và hồ sơ còn thiếu, xác nhận giấy tờ và thiết bị, hồ sơ khách hàng, kết quả CT-1…8 | Trưởng bộ phận, Kỹ thuật viên bay thử (thao tác); cán bộ, cơ quan quản lý (xem) |
+| `/ops/registry` | Vận hành – Hồ sơ: yêu cầu bay đang chờ và hồ sơ còn thiếu, duyệt hoặc từ chối yêu cầu, xác nhận giấy tờ và thiết bị, hồ sơ khách hàng, kết quả CT-1…8 | Trưởng bộ phận, Kỹ thuật viên bay thử (thao tác); cán bộ, cơ quan quản lý (xem) |
 | `/ops/live` | Bản đồ trực tiếp kiểu màn hình ATC: chuyến đang bay, cảnh báo, thang dừng, lệnh tới phương tiện, nhiệm vụ an ninh – quốc phòng, báo cáo sự cố, trạm RIS | Cán bộ an toàn bay trực ban, Trưởng bộ phận (thao tác); cơ quan quản lý (xem) |
 | `/ops/area` | Bay khu vực: vùng ngoài hành lang đã xếp lịch, chuyến đang bay trên ảnh vệ tinh | Cán bộ, cơ quan quản lý |
 | `/ops/accounts` | Tài khoản: duyệt yêu cầu cấp tài khoản, rà soát tài khoản | Kỹ sư CNTT |
@@ -143,12 +143,12 @@ Vào **Giấy tờ**, chọn loại, chọn giấy tờ của ai (khách hàng, 
 
 ![Năm giấy tờ đã nộp, chờ xác nhận](img/portal-giay-to.jpg)
 
-**Trưởng bộ phận làm gì khi có yêu cầu bay mới.** Trên B1 **không có nút duyệt yêu cầu bay**. Yêu cầu đủ hồ sơ nhận số chính
-thức và được kỳ xếp lịch 16:00 tự xếp (Mục 3.5); yêu cầu thiếu hồ sơ nhận số tạm `TAM-…` và chờ bổ sung. Việc của Trưởng bộ
-phận là làm cho hồ sơ đủ hoặc từ chối giấy tờ sai, trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA để thao tác):
+**Trưởng bộ phận làm gì khi có yêu cầu bay mới.** Yêu cầu đủ hồ sơ nhận số chính thức; yêu cầu thiếu hồ sơ nhận số tạm `TAM-…`
+và chờ bổ sung. Trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA để thao tác), Trưởng bộ phận làm cho hồ sơ đủ, rồi **duyệt**
+(xếp lịch ngay) hoặc **từ chối** yêu cầu. Yêu cầu không được duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp (Mục 3.5).
 
 1. Thẻ **Việc cần làm**, bảng **Yêu cầu bay đang chờ**: mỗi yêu cầu số tạm hoặc đang chờ xếp, kèm khách hàng, phương tiện, khung
-   bay, khối và cột **Hồ sơ còn thiếu** (cùng quy tắc kỳ xếp lịch dùng, mã ở bảng Mục 3.4). Cột trống ("Đủ") là xong việc.
+   bay, khối và cột **Hồ sơ còn thiếu** (cùng quy tắc kỳ xếp lịch dùng, mã ở bảng Mục 3.4). Cột ghi "Đủ" thì duyệt được (bước 6).
 2. Bảng **Giấy tờ chờ xác nhận**: bấm **Xem và xác nhận…**, đối chiếu số, hiệu lực, chủ giấy tờ, tệp đính kèm với bản khách gửi;
    bấm **Xác nhận đúng**, hoặc **Từ chối** kèm lý do (khách đọc được, nộp lại). Với giấy phép bay, giấy phép thử nghiệm, ghi hoặc sửa
    **phạm vi được phép bay** theo bản giấy phép (cần cho bay khu vực, Mục 3.6).
@@ -160,11 +160,23 @@ phận là làm cho hồ sơ đủ hoặc từ chối giấy tờ sai, trên mà
    (`/v1/ct-sessions`, official) tự ghi kết quả, không cần ghi tay.
 5. Khách bấm **Kiểm lại hồ sơ** trên Cổng để số tạm đổi thành số chính thức ngay; nếu khách không bấm, kỳ xếp lịch 16:00 vẫn kiểm
    lại mọi số tạm còn hạn giữ chỗ.
+6. **Duyệt.** Yêu cầu đủ hồ sơ có nút **Duyệt…**. Hộp thoại nhắc lại khách, phương tiện, khối và các khung sẽ xếp; bấm **Duyệt và
+   xếp lịch**. B1 kiểm lại hồ sơ (số tạm đủ thì lên số chính thức) rồi **xếp ngay** từng khung còn chờ, kể cả khung ngày mai sau
+   giờ chốt hay khung chiều nay chưa tới giờ, theo cùng giới hạn của kỳ 16:00: khối đang mở, **1 chuyến mỗi khối, 2 chuyến toàn
+   hành lang mỗi khung**, nhiệm vụ an ninh – quốc phòng, trạm RIS, vùng bay khu vực. Khung còn chỗ thành "Đã xếp lịch", có chuyến
+   bay chờ cho phép cất cánh, khách nhận thông báo; khung đã có chuyến khác thì "Không xếp được" kèm lý do. **Ai duyệt trước được
+   khung trước**: duyệt không xét nhóm ưu tiên, hạng khách, và không đẩy lịch đã xếp của người khác. Hồ sơ chưa đủ thì B1 từ chối
+   duyệt và nêu mục còn thiếu.
+7. **Từ chối.** Nút **Từ chối…** có ở mọi yêu cầu đang chờ; phải ghi lý do (ít nhất 5 ký tự). Yêu cầu chuyển "Bị từ chối", các
+   khung chưa bay bị huỷ, khách nhận thông báo kèm lý do; lý do hiện trong "Lịch sử chặn" trên Cổng. Khách muốn bay thì nộp yêu
+   cầu mới.
 
 Bấm một dòng yêu cầu để mở **hồ sơ khách hàng**: phương tiện (thiết bị, số bài CT còn hiệu lực trên 8), người điều khiển, mọi giấy
 tờ và trạng thái. Cán bộ khác và cơ quan quản lý mở được màn hình này nhưng chỉ xem.
 
 ![Màn hình Hồ sơ: yêu cầu đang chờ và hồ sơ còn thiếu, giấy tờ và thiết bị chờ xác nhận](img/hs-viec-can-lam.jpg)
+
+![Duyệt yêu cầu: xếp lịch ngay](img/hs-duyet-yeu-cau.jpg)
 
 ![Xem và xác nhận một giấy tờ](img/hs-xac-nhan-giay-to.jpg)
 
@@ -213,7 +225,9 @@ chỗ thì yêu cầu hết hiệu lực. Nút **Huỷ yêu cầu** huỷ các k
 
 ### 3.5 Kỳ xếp lịch và xung đột lịch
 
-**Kỳ xếp lịch 16:00** các ngày làm việc (tự chạy; Trưởng bộ phận chạy tay được bằng `POST /v1/scheduling/runs`):
+**Kỳ xếp lịch 16:00** các ngày làm việc (tự chạy; Trưởng bộ phận chạy tay được bằng `POST /v1/scheduling/runs`) xếp mọi yêu cầu
+chưa được duyệt tay. Yêu cầu Trưởng bộ phận đã duyệt (Mục 3.3, bước 6) được xếp ngay lúc duyệt, kỳ 16:00 không xếp lại; khung đã
+xếp bằng duyệt chiếm chỗ như mọi khung đã xếp khác.
 
 1. Kiểm lại mọi số tạm và yêu cầu đang chờ; thiếu thì chặn và ghi lý do.
 2. Xếp theo thứ tự: **nhóm ưu tiên → quyền đặt lại còn hạn → hạng khách hàng A, B, C → thời điểm đến**.
@@ -233,6 +247,7 @@ lại khung đã xếp cho người khác; chỉ nhiệm vụ an ninh – quốc
 | Hồ sơ chưa đủ (`INELIGIBLE`) | Một mã chặn ở Mục 3.4 | Bổ sung, bấm "Kiểm lại hồ sơ" |
 | Không qua xác nhận cuối T − 3 (`FINAL_CHECK_FAILED`) | Thiếu bảo hiểm hoặc hồ sơ hết hạn | Bổ sung, đặt lại |
 | Đã qua khung (`SLOT_PASSED`) | Không còn kỳ xếp lịch nào trước ngày bay (đặt sau giờ chốt, Mục 3.4) | Đặt ngày khác, hoặc nhờ Trưởng bộ phận chạy kỳ xếp lịch bằng tay |
+| Trưởng bộ phận từ chối (`REJECTED`) | Yêu cầu bị từ chối, lý do ở "Lịch sử chặn" | Sửa theo lý do, nộp yêu cầu mới |
 | Trạm RIS mất (`STATION_DOWN`) | Khối bị khoá do trạm giáp khối mất (Mục 7) | Chờ kỳ sau |
 | Chế độ nhiệm vụ (`MISSION_MODE`) | Vùng, khung giờ thuộc nhiệm vụ an ninh – quốc phòng | Đặt lại (có quyền ưu tiên) |
 
@@ -578,8 +593,8 @@ Viết, ký qua API `/v1/period-reports` (Phụ lục A); tài khoản chỉ đ�
 **Khách gửi yêu cầu nhưng chỉ nhận số tạm?** Hồ sơ còn thiếu (xem "Lịch sử chặn"). Bổ sung trong 3 ngày làm việc rồi bấm "Kiểm lại
 hồ sơ"; thời điểm đến được giữ nguyên.
 
-**Có yêu cầu mới, Trưởng bộ phận duyệt ở đâu?** Không có nút duyệt yêu cầu bay. Mở `/ops/registry`, xác nhận giấy tờ, thiết bị
-còn thiếu; đủ hồ sơ thì kỳ xếp lịch 16:00 tự xếp (Mục 3.3).
+**Có yêu cầu mới, Trưởng bộ phận duyệt ở đâu?** Mở `/ops/registry`, thẻ "Việc cần làm": xác nhận giấy tờ, thiết bị còn thiếu; hồ
+sơ đủ thì bấm **Duyệt…** để xếp lịch ngay, hoặc **Từ chối…** kèm lý do. Không duyệt thì kỳ xếp lịch 16:00 tự xếp (Mục 3.3).
 
 **Đặt khung ngày mai nhưng không được xếp, lý do "Đã qua khung"?** Đặt sau 16:00 hoặc vào ngày nghỉ: không còn kỳ xếp lịch nào
 trước ngày bay (Mục 3.4).
@@ -616,6 +631,9 @@ H=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json")
 # Trưởng bộ phận: việc chờ (giấy tờ, thiết bị chưa xác nhận), yêu cầu đang chờ kèm hồ sơ còn thiếu
 curl "${H[@]}" $B1/v1/registry/review
 curl "${H[@]}" "$B1/v1/scheduling/requests?status=provisional,queued,partial&with_missing=true"
+# Trưởng bộ phận: duyệt (xếp ngay) hoặc từ chối một yêu cầu
+curl "${H[@]}" -X POST $B1/v1/scheduling/requests/<mã yêu cầu>/approve
+curl "${H[@]}" -X POST $B1/v1/scheduling/requests/<mã yêu cầu>/reject -d '{"note":"Ngoài phạm vi đợt thử"}'
 
 # Trưởng bộ phận: lập hồ sơ khách hàng (tổ chức và tài khoản do kỹ sư CNTT tạo trước)
 curl "${H[@]}" -X POST $B1/v1/registry/customers -d '{"org_id":"<mã tổ chức>","name":"Công ty …","tier":"B"}'

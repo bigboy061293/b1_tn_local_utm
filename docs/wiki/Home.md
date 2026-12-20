@@ -74,7 +74,7 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
 | 0 | Xin cấp tài khoản; Kỹ sư CNTT duyệt, chọn vai trò | Người dùng mới, Kỹ sư CNTT | `/portal/register`, `/ops/accounts` | 3.1 | — |
 | 1 | Lập hồ sơ khách hàng; khách khai phương tiện, người điều khiển, nộp giấy tờ; cán bộ xác nhận, ghi CT-1…8 | Trưởng bộ phận, Khách hàng, Kỹ thuật viên | Cổng khách hàng, `/ops/registry` | 3.1–3.3 | 1 |
 | 2 | Đặt lịch (trong hành lang, hoặc bay khu vực ngoài hành lang), nhận số thứ tự (tạm hoặc chính thức) | Khách hàng | Cổng khách hàng | 3.4, 3.6 | 1 |
-| 3 | Kỳ xếp lịch 16:00 giải quyết tranh chấp khung; xác nhận lần cuối T − 3 | B1 tự động, Trưởng bộ phận | Tự động, API | 3.5 | 1 |
+| 3 | Trưởng bộ phận duyệt (xếp ngay) hoặc từ chối yêu cầu; yêu cầu chưa duyệt được kỳ xếp lịch 16:00 xếp; xác nhận lần cuối T − 3 | Trưởng bộ phận, B1 tự động | `/ops/registry`, tự động | 3.3, 3.5 | 1 |
 | 4 | Lập kế hoạch kích hoạt khối, gửi gói dữ liệu, ghi hiệp đồng, kích hoạt | Trưởng bộ phận | `/ops/` | 4.1 | 2 |
 | 5 | Công bố ý định bay, kiểm xung đột với USS khác | B1 tự động | DSS | 4.2 | — |
 | 6 | Cho phép cất cánh (danh [mục 5](05-Theo-doi-chuyen-bay.md) mục, ký điện tử) | Cán bộ an toàn bay trực ban | API | 4.3 | 2 |
@@ -90,7 +90,7 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
 | `/portal/` | Cổng khách hàng: tổng quan, đặt lịch bay, bay khu vực, yêu cầu của tôi, phương tiện bay, người điều khiển, giấy tờ | Khách hàng |
 | `/portal/register` | Xin cấp tài khoản B1 (sau khi đã đăng nhập ở bên cấp danh tính) | Mọi người dùng mới |
 | `/ops/` | Vận hành – Vùng trời: bản đồ khối, kế hoạch kích hoạt, gói dữ liệu, hiệp đồng, kích hoạt, đóng khối | Trưởng bộ phận (thao tác); cán bộ, cơ quan quản lý (xem) |
-| `/ops/registry` | Vận hành – Hồ sơ: yêu cầu bay đang chờ và hồ sơ còn thiếu, xác nhận giấy tờ và thiết bị, hồ sơ khách hàng, kết quả CT-1…8 | Trưởng bộ phận, Kỹ thuật viên bay thử (thao tác); cán bộ, cơ quan quản lý (xem) |
+| `/ops/registry` | Vận hành – Hồ sơ: yêu cầu bay đang chờ và hồ sơ còn thiếu, duyệt hoặc từ chối yêu cầu, xác nhận giấy tờ và thiết bị, hồ sơ khách hàng, kết quả CT-1…8 | Trưởng bộ phận, Kỹ thuật viên bay thử (thao tác); cán bộ, cơ quan quản lý (xem) |
 | `/ops/live` | Bản đồ trực tiếp kiểu màn hình ATC: chuyến đang bay, cảnh báo, thang dừng, lệnh tới phương tiện, nhiệm vụ an ninh – quốc phòng, báo cáo sự cố, trạm RIS | Cán bộ an toàn bay trực ban, Trưởng bộ phận (thao tác); cơ quan quản lý (xem) |
 | `/ops/area` | Bay khu vực: vùng ngoài hành lang đã xếp lịch, chuyến đang bay trên ảnh vệ tinh | Cán bộ, cơ quan quản lý |
 | `/ops/accounts` | Tài khoản: duyệt yêu cầu cấp tài khoản, rà soát tài khoản | Kỹ sư CNTT |

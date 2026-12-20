@@ -146,9 +146,44 @@ def recheck(request_id: uuid.UUID, request: Request, p: Principal = Depends(requ
 def cancel(request_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN, Perm.SCHEDULE_MANAGE)),
            s: Session = Depends(get_session)) -> dict:
     r = _load(request, p, s, request_id, write=True)
-    if r.status in ("cancelled", "expired"):
+    if r.status in ("cancelled", "expired", "rejected"):
         raise HTTPException(409, f"yêu cầu đang ở trạng thái {r.status}")
     _svc(request).cancel(p.actor(), request_id)
+    s.expire_all()
+    return _out(request, s, s.get(FlightRequest, request_id))
+
+
+class RejectBody(BaseModel):
+    note: str = Field(min_length=5, max_length=300, description="Lý do, khách hàng đọc được")
+
+
+@router.post("/requests/{request_id}/approve")
+def approve(request_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.SCHEDULE_MANAGE)),
+            s: Session = Depends(get_session)) -> dict:
+    """Trưởng bộ phận duyệt yêu cầu đủ hồ sơ: xếp ngay các khung còn chờ (cùng giới hạn khối, hành lang như kỳ 16:00), tạo
+    chuyến "đã xếp lịch" và báo khách. Ai duyệt trước được khung trước. Hồ sơ chưa đủ hoặc không còn khung chờ: 409."""
+    if s.get(FlightRequest, request_id) is None:
+        raise HTTPException(404, "không có yêu cầu")
+    try:
+        run = _svc(request).approve(p.actor(), request_id)
+    except RequestError as e:
+        raise HTTPException(409, str(e))
+    s.expire_all()
+    out = _out(request, s, s.get(FlightRequest, request_id))
+    out["run"] = dump(run)
+    return out
+
+
+@router.post("/requests/{request_id}/reject")
+def reject(request_id: uuid.UUID, body: RejectBody, request: Request, p: Principal = Depends(require(Perm.SCHEDULE_MANAGE)),
+           s: Session = Depends(get_session)) -> dict:
+    """Trưởng bộ phận từ chối yêu cầu, ghi lý do: huỷ các khung chưa bay (và chuyến đã xếp), báo khách."""
+    if s.get(FlightRequest, request_id) is None:
+        raise HTTPException(404, "không có yêu cầu")
+    try:
+        _svc(request).reject(p.actor(), request_id, body.note.strip())
+    except RequestError as e:
+        raise HTTPException(409, str(e))
     s.expire_all()
     return _out(request, s, s.get(FlightRequest, request_id))
 

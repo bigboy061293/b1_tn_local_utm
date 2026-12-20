@@ -273,6 +273,18 @@ def act_verify_docs(w: World, q):
     return {"calls": calls}
 
 
+def act_ct_rest(w: World, q):
+    """Video 1 quay Kỹ thuật viên ghi CT-1 trên màn hình Hồ sơ; các bài còn lại ghi nhanh ở đây cho đủ 8 bài."""
+    ac = w.b1.ok("GET", "/v1/registry/aircraft", w.head, params={"customer_id": w.cust_id}).json()["items"]
+    for a in ac:
+        for i in range(2, 9):
+            w.b1.ok("POST", f"/v1/registry/aircraft/{a['id']}/conformance", w.tech, json={
+                "test": f"CT-{i}", "passed": True, "report_ref": f"BB-CT-{i}/2026",
+                "tested_at": (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=3)).isoformat()})
+    w.aircraft = ac[0] if ac else None
+    return {"aircraft_id": ac[0]["id"] if ac else None}
+
+
 def act_competitor(w: World, q):
     """Khách thứ hai (nhóm ưu tiên cao hơn) đặt cùng ngày, cùng khung 1, Khối 1 với khách chính."""
     day = q.get("day")
