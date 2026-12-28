@@ -5,8 +5,8 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
+from pydantic import BaseModel, Field, field_validator, model_validator
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from b1.auth import Principal, has, require
@@ -69,6 +69,7 @@ class CustomerIn(BaseModel):
 class CustomerPatch(BaseModel):
     tier: Literal["A", "B", "C"] | None = None
     status: Literal["active", "suspended"] | None = None
+    status_note: str | None = Field(default=None, max_length=300, description="Lý do tạm ngừng, khách đọc được; bắt buộc khi tạm ngừng")
 
 
 @router.post("/customers", status_code=201)
@@ -88,11 +89,24 @@ def patch_customer(customer_id: uuid.UUID, body: CustomerPatch, request: Request
                    p: Principal = Depends(require(Perm.CUSTOMER_MANAGE)), s: Session = Depends(get_session)) -> dict:
     c = _get(s, Customer, customer_id)
     before = dump(c)
-    for k, v in body.model_dump(exclude_none=True).items():
-        setattr(c, k, v)
+    note = (body.status_note or "").strip()
+    if body.status == "suspended" and c.status != "suspended" and len(note) < 5:
+        raise HTTPException(422, "ghi lý do tạm ngừng (ít nhất 5 ký tự), khách hàng đọc được")
+    if body.tier is not None:
+        c.tier = body.tier
+    if body.status is not None:
+        c.status, c.status_note = body.status, note or None
     s.commit()
     _audit(request, p, "registry.customer.update", c, before, dump(c))
-    if body.status is not None and body.status != before["status"]:
+    sched, notify = request.app.state.scheduling, request.app.state.notify
+    if c.tier != before["tier"]:
+        sched.set_tier(c.id, c.tier)
+    if c.status != before["status"]:
+        if c.status == "suspended":
+            notify.notify(c.id, "suspended", "Khách hàng bị tạm ngừng", f"Lý do: {note}. Không nộp được yêu cầu và giấy tờ mới; chuyến đã xếp vẫn "
+                          "giữ lịch nhưng không được cho phép cất cánh. Liên hệ Trưởng bộ phận quản lý hành lang.")
+        else:
+            notify.notify(c.id, "reactivated", "Khách hàng hoạt động trở lại", "Đã nộp được yêu cầu và giấy tờ như trước.")
         _dossier_changed(request, p, customer_id=c.id)
     return dump(c)
 
@@ -152,6 +166,11 @@ class PilotIn(BaseModel):
     unified_id: str | None = Field(default=None, max_length=64)
 
 
+def norm_id(v: str | None) -> str | None:
+    """Mã định danh phương tiện: bỏ mọi dấu cách, viết hoa, để cùng một máy không khai được hai lần."""
+    return "".join(v.split()).upper() if v is not None else None
+
+
 class AircraftIn(BaseModel):
     uas_id: str = Field(min_length=4, max_length=40, description="Số sê-ri ANSI/CTA-2063-A")
     vn_registration_no: str | None = Field(default=None, max_length=40)
@@ -163,6 +182,9 @@ class AircraftIn(BaseModel):
     config_ref: str = Field(default="", max_length=100, description="Phiên bản phần mềm bay tự động và cấu hình vô tuyến")
     weather_limits: dict | None = None
 
+    _norm = field_validator("uas_id", "vn_registration_no", mode="before")(lambda v: norm_id(v) if isinstance(v, str) else v)
+    _strip = field_validator("flight_mgmt_device_id", "config_ref")(lambda v: v.strip() if v else v)
+
 
 class AircraftPatch(BaseModel):
     vn_registration_no: str | None = None
@@ -170,21 +192,42 @@ class AircraftPatch(BaseModel):
     flight_mgmt_device_id: str | None = None
     config_ref: str | None = None
     weather_limits: dict | None = None
+    retired: bool | None = Field(default=None, description="true: ngừng dùng, không đặt lịch được nữa; false: dùng lại")
+
+    _norm = field_validator("vn_registration_no")(lambda v: norm_id(v))
+    _strip = field_validator("flight_mgmt_device_id", "config_ref")(lambda v: v.strip() if v else v)
 
 
-def _require_my_customer(request: Request, p: Principal) -> Customer:
+def _aircraft_clash(s: Session, uas_id: str | None, reg_no: str | None, skip: uuid.UUID | None = None) -> str | None:
+    """UAS ID hoặc số đăng ký đã có ở phương tiện khác, không phân biệt chữ hoa, chữ thường, dấu cách (kể cả hồ sơ cũ chưa chuẩn hoá)."""
+    for col, v, name in ((Aircraft.uas_id, uas_id, "UAS ID"), (Aircraft.vn_registration_no, reg_no, "Số đăng ký Việt Nam")):
+        if not v:
+            continue
+        q = select(Aircraft.id).where(func.upper(func.regexp_replace(col, r"\s", "", "g")) == v)
+        if skip:
+            q = q.where(Aircraft.id != skip)
+        if s.scalar(q.limit(1)):
+            return f"{name} {v} đã được đăng ký"
+    return None
+
+
+def _require_my_customer(request: Request, p: Principal, write: bool = False) -> Customer:
+    """`write`: khách đang bị tạm ngừng vẫn xem được hồ sơ của mình, không khai hoặc nộp thêm được."""
     c = my_customer(request, p)
     if c is None:
         raise HTTPException(403, "tài khoản chưa gắn với khách hàng")
-    if c.status != "active":
-        raise HTTPException(403, "khách hàng đang bị tạm ngừng")
+    if write and c.status != "active":
+        raise HTTPException(403, SUSPENDED + (f" Lý do: {c.status_note}." if c.status_note else ""))
     return c
+
+
+SUSPENDED = "Khách hàng đang bị tạm ngừng; liên hệ Trưởng bộ phận quản lý hành lang."
 
 
 @router.post("/pilots", status_code=201)
 def create_pilot(body: PilotIn, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN)),
                  s: Session = Depends(get_session)) -> dict:
-    c = _require_my_customer(request, p)
+    c = _require_my_customer(request, p, write=True)
     o = Pilot(customer_id=c.id, **body.model_dump())
     s.add(o)
     s.commit()
@@ -204,9 +247,9 @@ def list_pilots(request: Request, customer_id: uuid.UUID | None = None, p: Princ
 @router.post("/aircraft", status_code=201)
 def create_aircraft(body: AircraftIn, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN)),
                     s: Session = Depends(get_session)) -> dict:
-    c = _require_my_customer(request, p)
-    if s.scalar(select(Aircraft).where(Aircraft.uas_id == body.uas_id)):
-        raise HTTPException(409, "UAS ID đã được đăng ký")
+    c = _require_my_customer(request, p, write=True)
+    if clash := _aircraft_clash(s, body.uas_id, body.vn_registration_no):
+        raise HTTPException(409, clash)
     o = Aircraft(customer_id=c.id, **body.model_dump())
     s.add(o)
     s.commit()
@@ -236,8 +279,19 @@ def patch_aircraft(aircraft_id: uuid.UUID, body: AircraftPatch, request: Request
                    p: Principal = Depends(require(Perm.REQUEST_OWN)), s: Session = Depends(get_session)) -> dict:
     o = _get(s, Aircraft, aircraft_id)
     check_own(request, p, o.customer_id, write=True)
+    _require_my_customer(request, p, write=True)
     before = dump(o)
     changes = body.model_dump(exclude_unset=True)
+    for k in ("in_testing", "config_ref", "retired"):  # các cột không nhận giá trị trống
+        if k in changes and changes[k] is None:
+            del changes[k]
+    for k in ("vn_registration_no", "flight_mgmt_device_id"):
+        if changes.get(k) == "":
+            changes[k] = None
+    if clash := _aircraft_clash(s, None, changes.get("vn_registration_no"), skip=o.id):
+        raise HTTPException(409, clash)
+    if changes.get("retired") and not o.retired and (busy := request.app.state.scheduling.open_requests_of(o.id)):
+        raise HTTPException(409, f"phương tiện còn yêu cầu bay đang chờ hoặc đã xếp ({', '.join(busy)}); huỷ các yêu cầu này trước")
     for k, v in changes.items():
         setattr(o, k, v)
     if "flight_mgmt_device_id" in changes and changes["flight_mgmt_device_id"] != before["flight_mgmt_device_id"]:
@@ -310,6 +364,7 @@ def submit_document(body: DocumentIn, request: Request, p: Principal = Depends(r
                     s: Session = Depends(get_session)) -> dict:
     cid = _owner_customer(s, body.owner_type, body.owner_id)
     check_own(request, p, cid, write=True)
+    _require_my_customer(request, p, write=True)
     if body.scope is not None and body.kind not in ("flight_permit", "test_permit"):
         raise HTTPException(422, "chỉ giấy phép bay, giấy phép thử nghiệm mới ghi phạm vi")
     d = Document(customer_id=cid, status="submitted", **body.model_dump(exclude={"scope"}), scope=_scope_dump(body.scope))
@@ -359,6 +414,7 @@ def verify_device(aircraft_id: uuid.UUID, request: Request, p: Principal = Depen
     o.flight_mgmt_device_verified = True
     s.commit()
     _audit(request, p, "registry.aircraft.verify_device", o, before, dump(o), detail={"via": "manual"})
+    _dossier_changed(request, p, aircraft_id=o.id)
     return dump(o)
 
 
@@ -398,6 +454,7 @@ def verify_registration(aircraft_id: uuid.UUID, request: Request,
         o.flight_mgmt_device_verified = True
     s.commit()
     _audit(request, p, "registry.aircraft.verify_registration", o, before, dump(o), detail={**detail, "document_id": str(d.id)})
+    _dossier_changed(request, p, aircraft_id=o.id)
     return {"verified": True, "document": dump(d), "flight_mgmt_device_verified": o.flight_mgmt_device_verified}
 
 

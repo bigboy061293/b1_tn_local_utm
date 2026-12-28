@@ -11,7 +11,7 @@ làm việc theo khối dùng lại nguyên vẹn:
 
 | Phần sẵn có | Dùng cho bay khu vực |
 |---|---|
-| Hồ sơ, điều kiện chặn (F-01) | Như hành lang: giấy tờ, CT-1…8, giấy phép người điều khiển, số tạm và giữ chỗ 3 ngày làm việc |
+| Hồ sơ, điều kiện chặn (F-01) | Như hành lang: giấy tờ, CT-1…8, giấy phép người điều khiển, số tạm và giữ số thứ tự 3 ngày làm việc |
 | Số thứ tự, hàng chờ | Số chính thức `KV-YYYYMMDD-NNNN` (hành lang vẫn là `HL-…`), số tạm `TAM-…` dùng chung |
 | Kỳ xếp lịch 16:00 (F-02) | Cùng một kỳ, cùng thứ tự xét: nhóm ưu tiên → quyền đặt lại → hạng khách → số thứ tự |
 | Xác nhận lần cuối T − 3, nhắc việc, thông báo | Như hành lang |
@@ -59,7 +59,7 @@ của giấy phép. Khách ghi khi nộp giấy tờ; Trưởng bộ phận ghi 
 Mỗi khung bay khu vực phải nằm trọn trong phạm vi của **một** giấy phép đã xác nhận, còn hiệu lực trọn khung: vùng nằm trong vùng
 được phép, trần không cao hơn, sàn không thấp hơn, giờ trong giờ được bay.
 - Khai vượt phạm vi của giấy phép đã ghi phạm vi: từ chối ngay (422).
-- Chưa có giấy phép nào ghi phạm vi: nhận số tạm, lý do chặn `PERMIT_SCOPE`, giữ chỗ 3 ngày làm việc như thiếu hồ sơ khác.
+- Chưa có giấy phép nào ghi phạm vi: nhận số tạm, lý do chặn `PERMIT_SCOPE`, giữ số thứ tự 3 ngày làm việc như thiếu hồ sơ khác.
 - Kiểm lại ở mọi lần kiểm hồ sơ (kiểm lại, kỳ xếp lịch, xác nhận T − 3): giấy phép đổi hoặc hết hạn thì khung bị chặn.
 
 Các giới hạn chung ở Mục 5 và 7 là trần hệ thống; giấy phép có thể chặt hơn, không thể nới hơn.
@@ -101,7 +101,7 @@ Trong kỳ 16:00, khung bay khu vực xếp chung một danh sách với khung h
 | `MISSION_MODE` | Nhiệm vụ an ninh – quốc phòng trên khối hành lang chạm vùng, trùng giờ |
 | `AREA_FULL` | Đã đủ `area_max_concurrent` (2) chuyến khu vực đồng thời; không tính vào 2 chuyến của hành lang |
 | `AIRSPACE_TAKEN` | Không tách biệt với chuyến đã xếp (hành lang hoặc khu vực) trùng giờ |
-| `AREA_TAKEN` | (chuyến hành lang) khối trùng giờ với vùng khu vực đã xếp cho yêu cầu ưu tiên hơn |
+| `AREA_TAKEN` | (chuyến hành lang) khối trùng giờ với vùng khu vực đã xếp |
 
 Hai vùng **tách biệt** khi tầng cách nhau ≥30 m (`area_vertical_sep_m`) hoặc ranh ngang cách nhau ≥300 m (`area_separation_m`).
 Khi kích hoạt nhiệm vụ trên khối hành lang, chuyến khu vực có vùng chạm khối đó cũng bị huỷ và được quyền đặt lại.

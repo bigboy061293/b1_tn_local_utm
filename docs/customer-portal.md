@@ -8,7 +8,7 @@ Giao diện web cho khách hàng (nhà khai thác bay, bộ phận đào tạo) 
 
 - **Đặt lịch bay:** chọn phương tiện, người điều khiển, nhóm ưu tiên, khối đang mở, ngày và khung. Bảng khung hiện khối
   còn trống và số yêu cầu đang chờ. Trước khi gửi, cổng **xem trước điều kiện hồ sơ** và nói rõ thiếu gì; vẫn gửi được,
-  khi đó nhận số tạm và giữ chỗ 3 ngày làm việc.
+  khi đó nhận số tạm và giữ số thứ tự (không giữ khung) tối đa 3 ngày làm việc.
 - **Theo dõi yêu cầu:** số thứ tự, vị trí trong hàng chờ, trạng thái từng khung, lý do không xếp được, lịch sử chặn;
   kiểm lại hồ sơ sau khi bổ sung; huỷ yêu cầu.
 - **Hồ sơ:** khai phương tiện (kèm tra số đăng ký qua I-02), người điều khiển; nộp giấy tờ và xem trạng thái xác nhận.

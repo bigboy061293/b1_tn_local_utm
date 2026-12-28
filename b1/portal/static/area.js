@@ -5,7 +5,7 @@ const TZ = "+07:00";
 const tomorrow = () => { const d = new Date(Date.now() + 7 * 3600e3 + 86400e3); return d.toISOString().slice(0, 10); };
 
 export async function areaPage(main, { api, esc, toast, badge, fmtTime, lists }) {
-  const [{ aircraft, pilots }, reqs, docs] = await Promise.all([lists(), api("/v1/scheduling/requests"), api("/v1/registry/documents")]);
+  const [{ usable: aircraft, pilots }, reqs, docs] = await Promise.all([lists(), api("/v1/scheduling/requests"), api("/v1/registry/documents")]);
   const mine = reqs.items.filter((r) => r.kind === "area");
   const permits = docs.items.filter((d) => ["flight_permit", "test_permit"].includes(d.kind) && d.status === "verified" && d.scope);
   main.style.maxWidth = "1400px";
@@ -31,6 +31,8 @@ export async function areaPage(main, { api, esc, toast, badge, fmtTime, lists })
           <div><label>Trần (m so với mặt đất)</label><input name="ceiling_m" type="number" min="1" value="120" required></div>
           <div id="radiusBox" hidden><label>Bán kính (m)</label><input name="radius_m" type="number" min="50" value="500"></div>
           <div><label>Nhóm ưu tiên</label><select name="priority_group">${[1, 2, 3, 4].map((g) => `<option ${g === 3 ? "selected" : ""}>${g}</option>`).join("")}</select></div>
+          <div id="basisBox" hidden><label>Căn cứ xin nhóm 1 hoặc 2 *</label><input name="priority_basis" minlength="5" maxlength="300">
+            <small class="muted">Trưởng bộ phận xác nhận thì nhóm này mới được tính.</small></div>
         </div>
         <div class="inline" style="margin-top:8px"><label><input type="checkbox" name="bvlos" checked> Bay ngoài tầm nhìn</label></div>
         <h2>Khung giờ bay (giờ Việt Nam)</h2>
@@ -102,7 +104,12 @@ export async function areaPage(main, { api, esc, toast, badge, fmtTime, lists })
     return b;
   };
   const full = () => ({ ...body(), aircraft_id: f.aircraft_id.value, pilot_id: f.pilot_id.value,
-    priority_group: +f.priority_group.value, bvlos: f.bvlos.checked });
+    priority_group: +f.priority_group.value, bvlos: f.bvlos.checked,
+    ...(+f.priority_group.value < 3 ? { priority_basis: f.priority_basis.value.trim() } : {}) });
+  f.priority_group.addEventListener("change", () => {
+    const claim = +f.priority_group.value < 3;
+    main.querySelector("#basisBox").hidden = !claim; f.priority_basis.required = claim;
+  });
   const show = (j) => {
     const r = main.querySelector("#result");
     busyLayer.clearLayers();

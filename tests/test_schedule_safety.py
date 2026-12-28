@@ -112,7 +112,7 @@ def test_takeoff_clearance_rechecks_dossier(app, client, onboard, make_user, liv
     elif breaks == "insurance":
         client.post(f"/v1/registry/documents/{o['docs']['insurance']}/verify", headers=o["staff"], json={"decision": "rejected", "note": "sai"})
     elif breaks == "suspend":
-        client.patch(f"/v1/registry/customers/{o['customer_id']}", headers=o["staff"], json={"status": "suspended"})
+        client.patch(f"/v1/registry/customers/{o['customer_id']}", headers=o["staff"], json={"status": "suspended", "status_note": "nợ phí"})
     r = client.post(f"/v1/flights/{fid}/takeoff-clearance", headers=make_user(Role.DUTY_SAFETY_OFFICER)[1], json=CLEARANCE_BODY)
     if breaks is None:
         assert r.status_code == 200, r.text

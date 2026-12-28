@@ -65,6 +65,7 @@ class AreaRequestIn(AreaIn):
     aircraft_id: uuid.UUID
     pilot_id: uuid.UUID
     priority_group: int = Field(default=3, ge=1, le=4, description="Nhóm ưu tiên theo Phụ lục 05 của Đề án Hành lang")
+    priority_basis: str | None = Field(default=None, max_length=300, description="Căn cứ xin nhóm 1 hoặc 2; Trưởng bộ phận xác nhận mới tính")
     bvlos: bool = True
 
 
@@ -104,11 +105,14 @@ def submit(body: AreaRequestIn, request: Request, p: Principal = Depends(require
         raise HTTPException(403, "tài khoản chưa gắn với khách hàng đang hoạt động")
     try:
         r, missing, chk = _svc(request).submit(p.actor(), c.id, aircraft_id=body.aircraft_id, pilot_id=body.pilot_id,
-                                               priority_group=body.priority_group, bvlos=body.bvlos, spec=body.spec())
+                                               priority_group=body.priority_group, bvlos=body.bvlos, spec=body.spec(), priority_basis=body.priority_basis)
     except RequestError as e:
         raise HTTPException(422, str(e))
     out = _out(request, s, s.get(FlightRequest, r.id), missing)
-    out["warnings"] = chk.warnings
+    busy = _svc(request).busy(chk.polygon, body.floor_m, body.ceiling_m, [(w.starts_at, w.ends_at) for w in body.windows])
+    out["warnings"] = chk.warnings + ([f"trùng giờ và không tách biệt với chuyến đã xếp ({', '.join(sorted({b['queue_no'] for b in busy}))}): "
+                                       "khung này sẽ không xếp được, nên điều chỉnh vùng hoặc giờ"] if busy else []) \
+        + [w["message"] for w in request.app.state.scheduling.submit_warnings(r)]
     return out
 
 

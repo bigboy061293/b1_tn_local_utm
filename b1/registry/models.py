@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -28,6 +28,7 @@ class Customer(_Stamp, Base):
     tier: Mapped[str] = mapped_column(String(1), default="C")  # hạng A/B/C, dùng khi xét trùng khung (Mục 4.3)
     kind: Mapped[str] = mapped_column(String(20), default="operator")  # operator | training
     status: Mapped[str] = mapped_column(String(20), default="active")
+    status_note: Mapped[str | None] = mapped_column(String(300))  # lý do tạm ngừng, khách đọc được
 
 
 class Pilot(_Stamp, Base):
@@ -55,6 +56,7 @@ class Aircraft(_Stamp, Base):
     # Phiên bản phần mềm bay tự động và cấu hình vô tuyến khách khai. Đổi giá trị này làm mất hiệu lực CT-1…8.
     config_ref: Mapped[str] = mapped_column(String(100), default="")
     weather_limits: Mapped[dict | None] = mapped_column(JSONB)
+    retired: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # khách ngừng dùng: không đặt lịch được nữa
 
 
 DOC_KINDS = ("registration_certificate", "temporary_registration", "technical_status_certificate", "pilot_licence",

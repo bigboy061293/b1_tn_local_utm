@@ -1895,7 +1895,7 @@
      "Xếp lịch"
     ],
     "summary": "List Requests",
-    "description": "`status` nhận nhiều giá trị cách nhau dấu phẩy. `with_missing=true` (cán bộ): kèm hồ sơ còn thiếu của từng yêu cầu,\nkiểm như kỳ xếp lịch, và khách hàng, khung bay; dùng cho màn hình duyệt hồ sơ.",
+    "description": "`status` nhận nhiều giá trị cách nhau dấu phẩy. `with_missing=true` (cán bộ): kèm hồ sơ còn thiếu của từng yêu cầu,\nkiểm như kỳ xếp lịch, và khách hàng, khung bay, yêu cầu tranh cùng khung; dùng cho\nmàn hình duyệt hồ sơ. `open=true`: chỉ yêu cầu còn khung đang chờ (bỏ yêu cầu xếp được một phần đã hết khung chờ).",
     "operationId": "list_requests_v1_scheduling_requests_get",
     "parameters": [
      {
@@ -1923,6 +1923,16 @@
        "default": false,
        "title": "With Missing"
       }
+     },
+     {
+      "name": "open",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Open"
+      }
      }
     ],
     "responses": {
@@ -1934,6 +1944,50 @@
          "type": "object",
          "additionalProperties": true,
          "title": "Response List Requests V1 Scheduling Requests Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/scheduling/check": {
+   "post": {
+    "tags": [
+     "Xếp lịch"
+    ],
+    "summary": "Check",
+    "description": "Kiểm trước khi nộp: hồ sơ còn thiếu gì cho từng khung đã chọn, cảnh báo trùng giờ và bảo hiểm. Không lưu yêu cầu.",
+    "operationId": "check_v1_scheduling_check_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CheckBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Check V1 Scheduling Check Post"
         }
        }
       }
@@ -2093,6 +2147,62 @@
          "type": "object",
          "additionalProperties": true,
          "title": "Response Cancel V1 Scheduling Requests  Request Id  Cancel Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/scheduling/requests/{request_id}/priority": {
+   "post": {
+    "tags": [
+     "Xếp lịch"
+    ],
+    "summary": "Set Priority",
+    "description": "Trưởng bộ phận xác nhận nhóm ưu tiên khách khai, hoặc đổi nhóm. Nhóm 1, 2 chưa xác nhận được xét như nhóm 3.",
+    "operationId": "set_priority_v1_scheduling_requests__request_id__priority_post",
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Request Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PriorityBody"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Set Priority V1 Scheduling Requests  Request Id  Priority Post"
         }
        }
       }
@@ -8864,6 +8974,18 @@
        }
       ],
       "title": "Weather Limits"
+     },
+     "retired": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retired",
+      "description": "true: ngừng dùng, không đặt lịch được nữa; false: dùng lại"
      }
     },
     "type": "object",
@@ -9178,6 +9300,19 @@
       "description": "Nhóm ưu tiên theo Phụ lục 05 của Đề án Hành lang",
       "default": 3
      },
+     "priority_basis": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Priority Basis",
+      "description": "Căn cứ xin nhóm 1 hoặc 2; Trưởng bộ phận xác nhận mới tính"
+     },
      "bvlos": {
       "type": "boolean",
       "title": "Bvlos",
@@ -9222,6 +9357,41 @@
      "sysid"
     ],
     "title": "BindingIn"
+   },
+   "CheckBody": {
+    "properties": {
+     "aircraft_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Aircraft Id"
+     },
+     "pilot_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Pilot Id"
+     },
+     "bvlos": {
+      "type": "boolean",
+      "title": "Bvlos",
+      "default": true
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ItemBody"
+      },
+      "type": "array",
+      "maxItems": 40,
+      "minItems": 1,
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "aircraft_id",
+     "pilot_id",
+     "items"
+    ],
+    "title": "CheckBody"
    },
    "CheckIn": {
     "properties": {
@@ -9645,6 +9815,19 @@
        }
       ],
       "title": "Status"
+     },
+     "status_note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status Note",
+      "description": "Lý do tạm ngừng, khách đọc được; bắt buộc khi tạm ngừng"
      }
     },
     "type": "object",
@@ -10403,6 +10586,21 @@
     ],
     "title": "PlanIn"
    },
+   "PriorityBody": {
+    "properties": {
+     "group": {
+      "type": "integer",
+      "maximum": 4.0,
+      "minimum": 1.0,
+      "title": "Group"
+     }
+    },
+    "type": "object",
+    "required": [
+     "group"
+    ],
+    "title": "PriorityBody"
+   },
    "RecordIn": {
     "properties": {
      "reason": {
@@ -10640,6 +10838,19 @@
       "type": "boolean",
       "title": "Bvlos",
       "default": true
+     },
+     "priority_basis": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Priority Basis",
+      "description": "Căn cứ xin nhóm 1 hoặc 2; Trưởng bộ phận xác nhận mới tính"
      },
      "block_ids": {
       "items": {

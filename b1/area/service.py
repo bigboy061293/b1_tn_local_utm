@@ -360,7 +360,7 @@ class AreaService:
     # ---------- nộp yêu cầu ----------
 
     def submit(self, actor: Actor, customer_id: uuid.UUID, *, aircraft_id: uuid.UUID, pilot_id: uuid.UUID, priority_group: int,
-               bvlos: bool, spec: AreaSpec, now: dt.datetime | None = None):
+               bvlos: bool, spec: AreaSpec, now: dt.datetime | None = None, priority_basis: str | None = None):
         """Kiểm vùng và giờ, rồi nộp qua dịch vụ xếp lịch (kiểm hồ sơ, cấp số) với một khối KV-… riêng cho vùng."""
         now = now or dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
         chk = self.check(spec, now)
@@ -379,7 +379,7 @@ class AreaService:
         items = [ItemIn(w.starts_at.astimezone(TZ).date(), -1, w.starts_at, w.ends_at) for w in spec.windows]
         r, missing = self.scheduling.submit(actor, customer_id, aircraft_id=aircraft_id, pilot_id=pilot_id,
                                             priority_group=priority_group, bvlos=bvlos, block_ids=[block_id], items=items,
-                                            now=now, kind="area", extra_missing=miss)
+                                            now=now, kind="area", extra_missing=miss, priority_basis=priority_basis)
         with self.sm() as s:
             a = OperatingArea(block_id=block_id, request_id=r.id, customer_id=customer_id, name=spec.name.strip()[:80],
                               geometry=chk.polygon, declared=spec.declared(), floor_m=spec.floor_m, floor_ref="AGL",

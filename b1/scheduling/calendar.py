@@ -15,7 +15,7 @@ class Params:
     slot_hours: float = 2.0
     booking_window_days: int = 60
     max_request_days: int = 5             # độ dài tối đa một yêu cầu: 5 ngày liên tục
-    provisional_hold_workdays: int = 3    # hồ sơ chưa đủ: số tạm, giữ chỗ 3 ngày làm việc
+    provisional_hold_workdays: int = 3    # hồ sơ chưa đủ: số tạm, giữ số thứ tự (không giữ khung) 3 ngày làm việc
     scheduling_deadline_workdays: int = 3  # xếp lịch ≤3 ngày làm việc từ khi hồ sơ đầy đủ
     final_confirmation_workdays: int = 3  # xác nhận lần cuối T − 3 ngày làm việc
     run_time: str = "16:00"               # kỳ xếp lịch
@@ -23,6 +23,10 @@ class Params:
     max_concurrent_corridor: int = 2      # tối đa 2 chuyến đồng thời trên toàn hành lang
     max_flights_per_block: int = 1        # mỗi khối tối đa 1 chuyến bay ngoài tầm nhìn; bản này áp cho mọi chuyến
     rebook_right_days: int = 14
+    # Số khung tối đa một khách hàng giữ trên một khối hành lang trong một tuần (thứ Hai đến Chủ nhật), gộp mọi yêu cầu đang chờ
+    # và đã xếp. Không khách nào được giữ cả tuần (Vu chốt 2026-12-28); Trưởng bộ phận chỉnh theo số khách tham gia. Khởi điểm 40%
+    # của 20 khung.
+    max_slots_per_customer_week: int = 8
     holidays: list[str] = field(default_factory=list)  # ngày nghỉ lễ YYYY-MM-DD, do bộ phận quản lý hành lang nhập
     # Bay khu vực ngoài hành lang (b1.area) [đề xuất, chốt trong phương án an toàn và kỳ đánh giá 6 tháng]
     area_enabled: bool = True
@@ -89,6 +93,36 @@ def next_run_day(now: dt.datetime, p: Params) -> dt.date:
     while not is_workday(d, p):
         d += dt.timedelta(days=1)
     return d
+
+
+def last_run_before(day: dt.date, p: Params) -> dt.datetime:
+    """Kỳ xếp lịch tự động cuối cùng còn xếp được khung của ngày `day`: run_time của ngày làm việc gần nhất trước đó."""
+    d = day - dt.timedelta(days=1)
+    while not is_workday(d, p):
+        d -= dt.timedelta(days=1)
+    hh, mm = (int(x) for x in p.run_time.split(":"))
+    return dt.datetime(d.year, d.month, d.day, hh, mm, tzinfo=TZ)
+
+
+def week_of(day: dt.date) -> dt.date:
+    """Thứ Hai của tuần chứa `day`."""
+    return day - dt.timedelta(days=day.weekday())
+
+
+def param_problem(key: str, value, p: Params) -> str | None:
+    """Kiểm giá trị các thông số sửa được trên màn hình; None khi hợp lệ."""
+    if key == "max_slots_per_customer_week":
+        most = 5 * len(p.slot_starts) - 1  # nhỏ hơn số khung một tuần làm việc: không ai giữ được cả tuần
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= most:
+            return f"số khung tối đa mỗi khách mỗi tuần phải là số nguyên từ 1 đến {most}"
+    if key == "holidays":
+        try:
+            ok = isinstance(value, list) and all(dt.date.fromisoformat(x).isoformat() == x for x in value)
+        except (TypeError, ValueError):
+            ok = False
+        if not ok:
+            return "danh sách ngày nghỉ phải là các ngày dạng YYYY-MM-DD"
+    return None
 
 
 def earliest_schedulable_day(now: dt.datetime, p: Params) -> dt.date:
