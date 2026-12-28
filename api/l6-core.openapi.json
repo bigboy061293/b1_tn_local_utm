@@ -3171,7 +3171,7 @@
      "Thông báo"
     ],
     "summary": "Push Subscribe",
-    "description": "Máy này nhận thông báo đẩy. Khách hàng: thông báo của Cổng. Cán bộ có quyền xác nhận cảnh báo: báo động nguy cấp.",
+    "description": "Máy này nhận thông báo đẩy. Khách hàng: thông báo của Cổng. Cán bộ có quyền xác nhận cảnh báo: báo động nguy cấp.\nTài khoản chỉ đọc (cơ quan quản lý, kiểm toán) không đăng ký được (AT-12).",
     "operationId": "push_subscribe_v1_push_subscriptions_post",
     "requestBody": {
      "content": {

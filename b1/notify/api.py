@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from b1.auth import Principal, current_principal, has, require
+from b1.auth import Principal, has, require
 from b1.db import get_session
 from b1.identity.roles import Perm
 from b1.notify.models import Notification
@@ -75,8 +75,9 @@ def push_config(request: Request) -> dict:
 
 
 @push_router.post("/subscriptions", status_code=201)
-def push_subscribe(body: PushSubIn, request: Request, p: Principal = Depends(current_principal)) -> dict:
-    """Máy này nhận thông báo đẩy. Khách hàng: thông báo của Cổng. Cán bộ có quyền xác nhận cảnh báo: báo động nguy cấp."""
+def push_subscribe(body: PushSubIn, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN, Perm.ALERT_ACK))) -> dict:
+    """Máy này nhận thông báo đẩy. Khách hàng: thông báo của Cổng. Cán bộ có quyền xác nhận cảnh báo: báo động nguy cấp.
+    Tài khoản chỉ đọc (cơ quan quản lý, kiểm toán) không đăng ký được (AT-12)."""
     push = request.app.state.push
     if not push.enabled:
         raise HTTPException(503, "máy chủ chưa bật thông báo đẩy")
@@ -94,5 +95,5 @@ class PushUnsubIn(BaseModel):
 
 
 @push_router.post("/subscriptions/remove")
-def push_unsubscribe(body: PushUnsubIn, request: Request, p: Principal = Depends(current_principal)) -> dict:
+def push_unsubscribe(body: PushUnsubIn, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN, Perm.ALERT_ACK))) -> dict:
     return {"removed": request.app.state.push.unsubscribe(user_id=p.user_id, endpoint=body.endpoint)}

@@ -166,7 +166,11 @@ async function setupPush() {
           .catch(async (e) => { await s.unsubscribe(); throw e; });
         if (APP === "ops" && !r.alerts) noAlerts = true;
       }
-    } catch (e) { note.textContent = `Không bật được thông báo: ${e.message}`; return; }
+    } catch (e) {
+      note.textContent = /403|quyền|không có/.test(e.message) && APP === "ops"
+        ? "Chỉ cán bộ xác nhận cảnh báo (Trưởng bộ phận, Cán bộ trực ban) nhận báo động trên điện thoại." : `Không bật được thông báo: ${e.message}`;
+      return;
+    }
     finally { btn.disabled = false; }
     show();
   });

@@ -103,7 +103,7 @@ def test_push_customer_notifications_and_critical_alerts(client, app, onboard, m
     _, duty = make_user(Role.DUTY_SAFETY_OFFICER)
     _, it = make_user(Role.IT_ENGINEER)
     assert client.post("/v1/push/subscriptions", json=_sub(4, "ops"), headers=duty).json()["alerts"] is True
-    assert client.post("/v1/push/subscriptions", json=_sub(5, "ops"), headers=it).json()["alerts"] is False
+    assert client.post("/v1/push/subscriptions", json=_sub(5, "ops"), headers=it).status_code == 403   # không xác nhận cảnh báo
     assert client.post("/v1/push/subscriptions", json={**_sub(6, "ops"), "endpoint": "http://x/1"}, headers=duty).status_code == 422
 
     app.state.notify.notify(o["customer_id"], "scheduled", "Đã xếp lịch", "Khung 1 ngày mai", dedup_key="push-test-1")
