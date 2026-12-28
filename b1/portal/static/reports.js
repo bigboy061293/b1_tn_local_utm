@@ -1,5 +1,6 @@
 // Báo cáo kết quả bay thử (F-10): danh sách nháp và đã ký, xem 11 nhóm, viết mục tiêu, kết luận, ghi chú, ký, tải PDF.
 import { accessToken, init, login, logout } from "./auth.js";
+import { shareMe } from "./roles.js";
 
 const main = document.getElementById("main");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -90,6 +91,7 @@ async function start() {
     return;
   }
   me = await api("/v1/me");
+  shareMe(me);
   canEdit = me.roles.some((r) => r === "corridor_head" || r === "flight_test_technician");
   canSign = me.roles.includes("corridor_head") && me.mfa;
   document.getElementById("who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;

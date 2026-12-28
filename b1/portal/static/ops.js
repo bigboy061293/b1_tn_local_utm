@@ -1,6 +1,6 @@
 // Trang vận hành – Vùng trời (F-03): bản đồ trạng thái khối cập nhật theo luồng sự kiện, kế hoạch kích hoạt, gói dữ liệu, hiệp đồng.
 import { accessToken, init, login, logout } from "./auth.js";
-import { ROLES } from "./roles.js";
+import { ROLES, shareMe } from "./roles.js";
 
 const main = document.getElementById("main");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -184,6 +184,7 @@ async function start() {
       <p><a href="/portal/register">Gửi yêu cầu cấp tài khoản</a></p></div>`;
     return;
   }
+  shareMe(me);
   canManage = me.roles.includes("corridor_head") && me.mfa;
   document.getElementById("who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
   document.getElementById("lo").addEventListener("click", logout);

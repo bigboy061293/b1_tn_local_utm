@@ -2,6 +2,7 @@
 // yêu cầu bay còn thiếu gì, duyệt (xếp ngay) hoặc từ chối yêu cầu đủ hồ sơ; Kỹ thuật viên bay thử ghi kết quả CT-1…8.
 // Yêu cầu không được duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp. Mọi thao tác ghi cần MFA, có nhật ký.
 import { accessToken, init, login, logout } from "./auth.js";
+import { shareMe } from "./roles.js";
 import { sendOnce, vietnameseHints } from "./forms.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -553,6 +554,7 @@ async function start() {
     return;
   }
   me = await api("/v1/me");
+  shareMe(me);
   $("#who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
   $("#lo").addEventListener("click", logout);
   head = me.roles.includes("corridor_head");

@@ -133,3 +133,11 @@ a.button.primary { background: var(--brand); color: #fff; border-color: var(--br
   input[type=checkbox], input[type=radio] { width: 22px; height: 22px; }
   .side a { padding-top: 12px; padding-bottom: 12px; }
 }
+.opsnav a[hidden], .side a[hidden] { display: none; }
+/* Tổng quan khách hàng: việc nhanh và việc cần bổ sung */
+.quick { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 14px; }
+.quick .button { flex: 1 1 140px; text-align: center; }
+.todo h2 { margin-top: 0; font-size: 17px; }
+.todorow { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.todorow small { width: 100%; color: var(--muted); }
+@media (pointer: coarse) { .quick .button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; } }

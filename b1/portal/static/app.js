@@ -84,7 +84,13 @@ const pages = {
     for (const x of n.items) { const k = x.ref ? official[x.ref] || x.ref : x.id; groups.set(k, [...(groups.get(k) || []), x]); }
     const one = (x) => `<div class="notif ${x.read_at ? "read" : ""}" data-id="${x.id}">
           <div class="t">${esc(x.title)}</div><div>${esc(x.body)}</div><small>${fmtTime(x.created_at)}</small></div>`;
+    // Việc khách hàng cần làm ngay: yêu cầu còn thiếu hồ sơ hoặc đang giữ chỗ tạm, đứng trước số liệu.
+    const todo = active.filter((x) => x.missing?.length || x.status === "provisional");
     main.innerHTML = `<h1>Xin chào, ${esc(customer.name)}</h1>
+      <div class="quick"><a class="button primary" href="#/new">Đặt lịch bay</a><a class="button" href="#/area">Bay khu vực</a>
+        <a class="button" href="#/requests">Yêu cầu của tôi</a></div>
+      ${todo.length ? `<div class="card todo"><h2>Cần bạn bổ sung</h2>${todo.map((x) => `<a class="todorow" href="#/requests/${x.id}">
+        <span class="mono">${esc(x.queue_no)}</span> ${badge(x.status)}<small>${x.missing?.length ? `Thiếu ${x.missing.length} mục hồ sơ` : "Giữ chỗ tạm, cần hoàn tất hồ sơ"}${x.hold_until ? ` trước ${fmtTime(x.hold_until)}` : ""}</small></a>`).join("")}</div>` : ""}
       <div class="grid2">
         <div class="card"><div class="muted">Hạng khách hàng</div><div style="font-size:24px;font-weight:700">${esc(customer.tier)}</div></div>
         <div class="card"><div class="muted">Yêu cầu đang theo dõi</div><div style="font-size:24px;font-weight:700">${active.length}</div></div>

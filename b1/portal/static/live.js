@@ -1,6 +1,7 @@
 // Bản đồ trực tiếp (F-05) và cảnh báo (F-06): chuyến đang bay, vết ADS-B, Broadcast Remote ID, trạng thái trạm, cảnh báo.
 // Vẽ SVG từ hình học khối, không cần nền bản đồ ngoài. Đọc luồng SSE /v1/live/stream: cảnh báo đến ngay, vị trí 5 lần/giây.
 import { accessToken, init, login, logout } from "./auth.js";
+import { shareMe } from "./roles.js";
 import { mountControl } from "./control.js";
 import { COAST_S, PREDICT_S, Trails, labelLines, offset, trackState } from "./tracks.js";
 import { mountBoard } from "./widgets.js";
@@ -364,6 +365,7 @@ async function start() {
     return;
   }
   me = await api("/v1/me");
+  shareMe(me);
   canAck = (me.roles.includes("corridor_head") || me.roles.includes("duty_safety_officer")) && me.mfa;
   document.getElementById("who").innerHTML = `<button id="thm" aria-pressed="false">Nền tối</button><span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
   applyTheme(localStorage.getItem("b1.ops.theme") === "dark");

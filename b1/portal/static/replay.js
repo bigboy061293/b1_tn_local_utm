@@ -1,6 +1,7 @@
 // Phát lại một chuyến (F-10, Mục 4.6): đọc đúng gói hồ sơ đã niêm phong, 10 khung/giây, tốc độ 0,1–10 lần.
 // Bản đồ, chỉ tiêu đường truyền điều khiển, độ cao, tốc độ, sự kiện, thời tiết trên một trục thời gian.
 import { accessToken, init, login, logout } from "./auth.js";
+import { shareMe } from "./roles.js";
 
 const main = document.getElementById("main");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -157,6 +158,7 @@ async function start() {
     return;
   }
   const me = await api("/v1/me");
+  shareMe(me);
   document.getElementById("who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
   document.getElementById("lo").addEventListener("click", logout);
   const [geo, cl, recs] = await Promise.all([api("/v1/airspace/blocks"), api("/v1/surveillance/centerline"), api("/v1/records?limit=100")]);
