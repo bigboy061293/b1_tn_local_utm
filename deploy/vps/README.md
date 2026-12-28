@@ -76,7 +76,9 @@ Lệnh cài: Docker, WireGuard, ufw, certbot, restic; sinh mật khẩu và kho�
 ```bash
 sudo b1ctl.sh status          # trạng thái dịch vụ, security-check, /readyz, DSS
 sudo b1ctl.sh logs api        # nhật ký một dịch vụ
-sudo b1ctl.sh update          # git pull (nếu là bản git), dựng lại ảnh, chạy lại (db-setup tự cấp lại quyền sau nâng cấp lược đồ)
+sudo b1ctl.sh update          # git pull (nếu là bản git), dựng lại ảnh, cài lại cron, chạy lại (db-setup tự cấp lại quyền sau nâng cấp lược đồ);
+                              # cấu hình lưu trữ WAL đổi thì tự khởi động lại b1-db
+sudo b1ctl.sh scheduling-run  # chạy kỳ xếp lịch ngay (cron tự gọi 16:00 giờ Việt Nam thứ 2–6)
 sudo b1ctl.sh mfa off         # tạm cho đăng nhập chỉ bằng mật khẩu (giữ mã OTP đã cài); `mfa on` bật lại
 ssh -L 8180:127.0.0.1:8180 <vps>   # rồi mở http://localhost:8180/idp/admin (tài khoản kcadmin trong vps.env)
 ssh -L 3000:127.0.0.1:3000 <vps>   # rồi mở http://localhost:3000 (Grafana: admin / B1_GRAFANA_ADMIN_PASSWORD trong vps.env)
@@ -88,6 +90,12 @@ Cảnh báo an toàn bay không đi đường này: chúng hiện trên màn hì
 
 Chứng chỉ Let's Encrypt tự gia hạn (`/etc/cron.d/b1-vps`). Mốc nhật ký truy vết đóng hằng tháng vào `/var/log/b1/audit-anchor.log`:
 gửi giá trị này ra ngoài B1 (thư, văn bản) để sau kiểm được nhật ký không bị sửa.
+
+Kỳ xếp lịch chạy 16:00 giờ Việt Nam thứ 2–6 (`/etc/cron.d/b1-vps`, ngày nghỉ trong Cài đặt xếp lịch tự bỏ qua), nhật ký ở
+`/var/log/b1/scheduling.log`. Lỗi hoặc quá 74 giờ không chạy thì Prometheus báo `B1SchedulingRunFailed` / `B1SchedulingRunMissing`.
+
+Khoá thông báo đẩy (VAPID) ở `/etc/b1/secrets/vapid.pem`, tạo một lần khi install hoặc update và giữ nguyên về sau:
+đổi khoá thì mọi điện thoại đã đăng ký nhận thông báo đẩy phải đăng ký lại.
 
 ## Tài khoản người dùng
 
