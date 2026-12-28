@@ -109,8 +109,6 @@ async function submit(ev) {
 }
 
 async function start() {
-  const d = await (await fetch("/v1/disclaimers")).json();
-  $("#disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!(await init())) {
     main.innerHTML = `<div class="login card"><h1>Đăng ký tài khoản B1</h1>
       <p>Đăng nhập bằng tài khoản của bên cấp danh tính trước, rồi gửi yêu cầu cấp quyền vào B1.</p>

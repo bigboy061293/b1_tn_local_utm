@@ -1,6 +1,7 @@
 // Bản đồ trực tiếp (F-05) và cảnh báo (F-06): chuyến đang bay, vết ADS-B, Broadcast Remote ID, trạng thái trạm, cảnh báo.
 // Vẽ SVG từ hình học khối, không cần nền bản đồ ngoài. Đọc luồng SSE /v1/live/stream: cảnh báo đến ngay, vị trí 5 lần/giây.
 import { accessToken, init, login, logout } from "./auth.js";
+import { shareMe } from "./roles.js";
 import { mountControl } from "./control.js";
 import { COAST_S, PREDICT_S, Trails, labelLines, offset, trackState } from "./tracks.js";
 import { mountBoard } from "./widgets.js";
@@ -157,10 +158,33 @@ function drawFlight(f, placed, k) {
     ${parts}<title>${esc(f.uas_id)}: Km ${f.km}, lệch ${f.lateral_m} m, ${f.alt_agl != null ? Math.round(f.alt_agl) + " m so với mặt đất" : ""}, mẫu cách ${f.age_s} s</title></g>`;
 }
 
+function setPhoneView(v) {
+  document.getElementById("board").dataset.view = v;
+  document.querySelectorAll(".phoneview [data-view]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  drawAlarmBar();
+  if (v === "map" && P) drawLive();
+}
+
+// Điện thoại: báo động nguy cấp chưa xác nhận ghim ở đáy màn hình khi người trực đang xem khung khác khung cảnh báo.
+function drawAlarmBar() {
+  const bar = document.getElementById("alarmbar"); if (!bar) return;
+  const open = [...alerts.values()].filter(isAlarm).sort((x, y) => y.raised_at.localeCompare(x.raised_at));
+  const c = document.getElementById("acount"); if (c) c.textContent = alerts.size ? String(alerts.size) : "";
+  const view = document.getElementById("board")?.dataset.view;
+  bar.hidden = !open.length || view === "alerts";
+  if (bar.hidden) return;
+  const a = open[0], f = live.flights.find((x) => x.flight_id === a.flight_id);
+  bar.innerHTML = `<div><strong>${open.length > 1 ? `${open.length} báo động · ` : ""}${esc(KIND[a.kind] || a.kind)}</strong>
+    <small>${esc(f ? (f.request_ref || f.uas_id) : "")} ${esc(a.message)}</small></div>
+    <div class="row">${canAck ? `<button data-ack="${a.id}">Xác nhận</button>` : ""}<button data-goview="alerts">Xem</button></div>`;
+}
+
 function select(id, fromPeer = false) {
   selId = fromPeer ? id : id && id !== selId ? id : null;
   drawLive(); drawAlerts();
   if (!fromPeer) chan?.postMessage({ type: "select", id: selId });
+  // Điện thoại: chọn chuyến từ cảnh báo hoặc bảng chuyến thì chuyển sang bản đồ để thấy vị trí.
+  if (!fromPeer && selId && matchMedia("(max-width: 760px)").matches && document.getElementById("board")?.dataset.view !== "map") setPhoneView("map");
 }
 
 function popOut(id) {
@@ -284,6 +308,7 @@ function drawAlerts() {
       <div>${esc(a.message)}</div>
       ${canAck ? `<div class="row">${a.state === "open" ? `<button data-ack="${a.id}">Xác nhận</button>` : ""}<button data-res="${a.id}">Đóng</button></div>` : ""}</div>`; }).join("")}</div>`).join("")
     : `<p class="muted">Không có cảnh báo đang mở.</p>`;
+  drawAlarmBar();
 }
 
 function onAlertEvent(e) {
@@ -334,14 +359,13 @@ async function stream() {
 }
 
 async function start() {
-  const d = await (await fetch("/v1/disclaimers")).json();
-  document.getElementById("disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!(await init())) {
     main.innerHTML = `<div class="login card"><h1>Bản đồ trực tiếp</h1><p>Dành cho cán bộ bộ phận quản lý hành lang.</p><button class="primary" id="lg">Đăng nhập</button><p><a href="/">Chọn vai trò khác</a></p></div>`;
     document.getElementById("lg").addEventListener("click", login);
     return;
   }
   me = await api("/v1/me");
+  shareMe(me);
   canAck = (me.roles.includes("corridor_head") || me.roles.includes("duty_safety_officer")) && me.mfa;
   document.getElementById("who").innerHTML = `<button id="thm" aria-pressed="false">Nền tối</button><span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
   applyTheme(localStorage.getItem("b1.ops.theme") === "dark");
@@ -351,13 +375,16 @@ async function start() {
   });
   document.getElementById("lo").addEventListener("click", logout);
   main.innerHTML = `<div class="boardbar muted"><span>Kéo tiêu đề để di chuyển khung, kéo góc dưới phải để đổi kích thước, nút ⧉ để tách khung ra cửa sổ riêng (kéo sang màn hình khác). Bố cục lưu trên máy này.</span>
-      <button class="sm" id="lreset">Khôi phục bố cục mặc định</button></div><div id="board"></div>`;
-  const legend = `<div class="legend"><span><i class="lg-ok"></i>Chuyến tuân thủ</span><span><i class="lg-bad"></i>Không tuân thủ hoặc nguy cấp</span>
+      <button class="sm" id="lreset">Khôi phục bố cục mặc định</button></div>
+    <div class="phoneview" role="tablist" aria-label="Chọn khung">${[["map", "Bản đồ"], ["alerts", "Cảnh báo"], ["flights", "Chuyến"], ["more", "Khác"]]
+      .map(([v, t]) => `<button role="tab" data-view="${v}" aria-selected="${v === "map"}">${t}${v === "alerts" ? ' <b id="acount"></b>' : ""}</button>`).join("")}</div>
+    <div id="board" data-view="map"></div><div id="alarmbar" class="alarmbar" hidden></div>`;
+  const legend = `<details class="legendbox"${matchMedia("(max-width: 760px)").matches ? "" : " open"}><summary>Chú giải</summary><div class="legend"><span><i class="lg-ok"></i>Chuyến tuân thủ</span><span><i class="lg-bad"></i>Không tuân thủ hoặc nguy cấp</span>
       <span><i class="lg-adsb"></i>ADS-B</span><span><i class="lg-rid"></i>Remote ID lạ</span><span><i class="lg-normal"></i>Vùng bình thường ±500 m</span>
       <span><i class="lg-cont"></i>Vùng dự phòng ±750 m</span><span><i class="lg-trail"></i>Vệt 20 giây</span><span><i class="lg-vec"></i>Vector dự báo</span>
       <span><i class="lg-coast"></i>Ngoại suy (mất mẫu quá 2 giây)</span><span><i class="lg-lost"></i>Mất vết (quá 15 giây)</span></div>
       <p class="muted hint">Trỏ chuột vào chuyến để xem nhãn đầy đủ, nhấp để chọn; lăn chuột để phóng to, kéo để dịch, nhấp đúp để về toàn tuyến.
-      Chỉ nhận biết giao thông hợp tác (telemetry, Remote ID, ADS-B). Ngưỡng vùng là giá trị demo (D6).</p>`;
+      Ngưỡng vùng là giá trị demo (D6).</p></details>`;
   board = mountBoard(document.getElementById("board"), [
     { id: "map", title: "Bản đồ trực tiếp", x: 0, y: 0, w: 7, h: 20, minW: 3, minH: 8,
       head: `<div class="mapbar"><button class="sm" data-zoom="in" aria-label="Phóng to">+</button><button class="sm" data-zoom="out" aria-label="Thu nhỏ">−</button>
@@ -387,6 +414,8 @@ async function start() {
     setTimeout(() => { chan?.removeEventListener("message", hear); saved.forEach((id) => { if (!alive.has(id)) markPopped(id, false); }); }, 800);
   }
   document.getElementById("lreset").addEventListener("click", () => board.reset());
+  // Điện thoại: mỗi lần một khung (Bản đồ, Cảnh báo, Chuyến, Khác = trạm và thang dừng); máy tính không dùng nút này.
+  document.querySelector(".phoneview").addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (b) setPhoneView(b.dataset.view); });
   // Bảng chuyến vẽ lại 5 lần/giây: bắt nút "Dừng" ngay khi nhấn xuống, kẻo nút bị thay giữa lúc nhấn và nhả.
   main.addEventListener("pointerdown", (ev) => {
     if (ev.target.dataset.stopflight) ctl.stopFlight(ev.target.dataset.stopflight, ev.target.dataset.label);
@@ -394,6 +423,7 @@ async function start() {
   document.addEventListener("pointerdown", unlockAudio);
   main.addEventListener("click", async (ev) => {
     if (ev.target.dataset.stopflight) { ctl.stopFlight(ev.target.dataset.stopflight, ev.target.dataset.label); return; }
+    if (ev.target.dataset.goview) { setPhoneView(ev.target.dataset.goview); return; }
     const zb = ev.target.dataset.zoom;
     if (zb) { if (zb === "all") setView({ x: 0, y: 0, w: P.W }); else zoomAt(zb === "in" ? 0.6 : 1 / 0.6, view.x + view.w / 2, view.y + view.h / 2); return; }
     if (dragged && ev.target.closest("#map")) { dragged = false; return; }

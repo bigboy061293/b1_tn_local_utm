@@ -11,7 +11,7 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
 | Đối tượng | Khách hàng (nhà khai thác bay, bộ phận đào tạo), Trưởng bộ phận quản lý hành lang, Cán bộ an toàn bay trực ban, Kỹ thuật viên bay thử, cơ quan quản lý (chỉ đọc), kỹ sư công nghệ thông tin |
 | Video kèm theo | 6 video, mỗi video 1–3 phút (tổng khoảng 11 phút), phụ đề tiếng Việt, trong thư mục `video/` (xem [Mục 1.3](#13-danh-sách-video)) |
 
-> **Bốn tuyên bố cố định** luôn hiện ở đầu mọi màn hình B1 và không tắt được:
+> **Phạm vi của B1** (vẫn áp dụng, nhưng không còn hiện trên giao diện web):
 > B1 không thay thế hệ thống quản lý bay quốc gia; B1 không phải sản phẩm tin tức hàng không, không thay AIP, NOTAM;
 > "phê duyệt" trên B1 là phê duyệt lịch bay nội bộ, không phải phép bay; hệ thống chỉ nhận biết giao thông hợp tác,
 > không phát hiện phương tiện bay không hợp tác.

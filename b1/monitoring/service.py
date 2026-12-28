@@ -56,6 +56,8 @@ def corridor_path(corridor_dir: str) -> pathlib.Path:
 
 
 class MonitorService:
+    push = None  # PushService, gắn khi khởi động ứng dụng
+
     def __init__(self, sm: sessionmaker[Session], settings, audit: AuditService, airspace, operations):
         self.sm, self.s, self.audit, self.airspace, self.operations = sm, settings, audit, airspace, operations
         self.th = rules.Thresholds(settings.normal_half_width_m, settings.contingency_half_width_m,
@@ -237,6 +239,9 @@ class MonitorService:
                 return []
             opened[k] = (a.id, a.severity)
         self._track_latency(ev)
+        # Báo động nguy cấp mới hoặc vừa nâng lên nguy cấp: đẩy tới điện thoại cán bộ trực (kênh phụ, gửi nền).
+        if self.push is not None and c.severity == "critical" and kind in ("alert.raised", "alert.escalated"):
+            self.push.to_ops("Báo động nguy cấp B1", c.message[:300], tag=f"b1-alert-{a.id}")
         return [ev]
 
     def _event_only(self, c: rules.Condition, fid, t_source, t_receive) -> list[dict]:

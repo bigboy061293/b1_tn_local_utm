@@ -2,6 +2,7 @@
 // yêu cầu bay còn thiếu gì, duyệt (xếp ngay) hoặc từ chối yêu cầu đủ hồ sơ; Kỹ thuật viên bay thử ghi kết quả CT-1…8.
 // Yêu cầu không được duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp. Mọi thao tác ghi cần MFA, có nhật ký.
 import { accessToken, init, login, logout } from "./auth.js";
+import { shareMe } from "./roles.js";
 import { sendOnce, vietnameseHints } from "./forms.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -547,14 +548,13 @@ async function ctAircraft(a, cname) {
 }
 
 async function start() {
-  const d = await (await fetch("/v1/disclaimers")).json();
-  $("#disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!(await init())) {
     main.innerHTML = `<div class="login card"><h1>Hồ sơ khách hàng</h1><button class="primary" id="lg">Đăng nhập</button><p><a href="/">Chọn vai trò khác</a></p></div>`;
     $("#lg").addEventListener("click", login);
     return;
   }
   me = await api("/v1/me");
+  shareMe(me);
   $("#who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
   $("#lo").addEventListener("click", logout);
   head = me.roles.includes("corridor_head");

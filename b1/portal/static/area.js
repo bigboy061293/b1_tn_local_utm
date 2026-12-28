@@ -21,6 +21,7 @@ export async function areaPage(main, { api, esc, toast, badge, fmtTime, lists })
     <div class="area-layout">
       <div><div id="map" class="satmap"></div>
         <div class="inline" style="margin-top:8px">
+          <button type="button" class="primary" id="hereCircle">Vùng tròn quanh vị trí của tôi</button>
           <label><input type="radio" name="mode" value="poly" checked> Đa giác: bấm từng đỉnh</label>
           <label><input type="radio" name="mode" value="circle"> Tròn: bấm tâm</label>
           <button type="button" id="undo">Bỏ đỉnh cuối</button><button type="button" id="clear">Xoá vùng</button>
@@ -77,6 +78,20 @@ export async function areaPage(main, { api, esc, toast, badge, fmtTime, lists })
     }
   };
   map.on("click", (e) => { if (mode() === "circle") center = e.latlng; else pts.push(e.latlng); draw(); });
+  // Cách nhanh trên điện thoại: lấy vị trí GPS làm tâm, vùng tròn theo bán kính (mặc định 500 m), rồi chỉnh bán kính hoặc bấm tâm khác.
+  main.querySelector("#hereCircle").addEventListener("click", () => {
+    const btn = main.querySelector("#hereCircle"), shape = main.querySelector("#shape");
+    if (!navigator.geolocation) { shape.textContent = "Trình duyệt không hỗ trợ định vị. Bấm lên bản đồ để đặt tâm."; return; }
+    btn.disabled = true; shape.textContent = "Đang lấy vị trí…";
+    navigator.geolocation.getCurrentPosition((g) => {
+      btn.disabled = false;
+      const r = main.querySelector('input[name="mode"][value="circle"]'); r.checked = true; r.dispatchEvent(new Event("change"));
+      center = L.latLng(g.coords.latitude, g.coords.longitude);
+      draw(); map.fitBounds(layer.getBounds().pad(0.3));
+      f.radius_m.focus();
+    }, (err) => { btn.disabled = false; shape.textContent = `Không lấy được vị trí: ${err.message}. Bấm lên bản đồ để đặt tâm.`; },
+    { enableHighAccuracy: true, timeout: 15000 });
+  });
   main.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListener("change", () => {
     main.querySelector("#radiusBox").hidden = mode() !== "circle"; draw();
   }));

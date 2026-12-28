@@ -38,7 +38,6 @@ const alerts = [
 ];
 const sse = () => `event: hello\ndata: {"seq": 1}\n\n` + Array.from({ length: 12 }, (_, k) => `event: live\ndata: ${JSON.stringify(live(k))}\n\n`).join("");
 const api = {
-  "/v1/disclaimers": { items: ["B1 không thay thế hệ thống quản lý bay quốc gia.", "Hệ thống chỉ nhận biết giao thông hợp tác."] },
   "/v1/me": { display_name: "Trực ban an toàn", roles: ["duty_safety_officer"], mfa: true },
   "/v1/airspace/state": { blocks: blocksGj.features.map((f, i) => ({ id: `block-${i + 1}`, status: i === 0 ? "active" : "inactive" })) },
   "/v1/airspace/blocks": { items: blocksGj.features.map((f, i) => ({ id: `block-${i + 1}`, name: f.properties.name, geometry: f.geometry })) },
@@ -53,7 +52,8 @@ const api = {
   const br = await chromium.launch();
   const ctx = await br.newContext({ viewport: { width: 1440, height: 1500 }, deviceScaleFactor: 1 });
   await ctx.addInitScript(() => sessionStorage.setItem("b1.ops.session", JSON.stringify({ access: "x", exp: Date.now() + 3600e3 })));
-  await ctx.route("**/*", async (r) => {
+  await ctx.route("**/*", route);
+  async function route(r) {
     const u = new URL(r.request().url());
     if (u.pathname === "/ops/live") return r.fulfill({ path: path.join(stat, "live.html") });
     if (u.pathname.startsWith("/portal/static/")) return r.fulfill({ path: path.join(stat, u.pathname.slice("/portal/static/".length)) });
@@ -65,7 +65,7 @@ const api = {
     if (u.pathname in api) return r.fulfill({ json: api[u.pathname] });
     if (u.pathname.startsWith("/v1/")) return r.fulfill({ json: { items: [] } });
     return r.fulfill({ status: 404, body: "" });
-  });
+  }
   const p = await ctx.newPage();
   const errs = [];
   p.on("pageerror", (e) => errs.push(String(e)));
@@ -141,6 +141,28 @@ const api = {
   await p.waitForTimeout(500);
   res.popout.closedAfterReturn = pop.isClosed();
   res.popout.mainPoppedAfter = await p.$$eval(".widget.popped", (ws) => ws.length);
+  // Điện thoại: thanh tab dưới đáy, mỗi lần một khung, báo động ghim ở đáy, xác nhận ngay từ thanh báo động.
+  const { devices } = require("playwright");
+  const mctx = await br.newContext({ ...devices["iPhone 13"] });
+  await mctx.addInitScript(() => sessionStorage.setItem("b1.ops.session", JSON.stringify({ access: "x", exp: Date.now() + 3600e3 })));
+  await mctx.route("**/*", route);
+  const m = await mctx.newPage();
+  m.on("pageerror", (e) => errs.push("mobile: " + String(e)));
+  await m.goto("http://b1.test/ops/live"); await m.waitForSelector("#map .ac"); await m.waitForTimeout(600);
+  const vis = () => m.$$eval("#board .widget", (ws) => ws.filter((w) => getComputedStyle(w).display !== "none").map((w) => w.dataset.widget));
+  res.mobile = { tabbar: await m.$$eval(".tabbar a, .tabbar button", (xs) => xs.map((x) => x.textContent.trim())), views: { map: await vis() },
+    alarmbar: await m.$eval("#alarmbar", (b) => !b.hidden && b.textContent.replace(/\s+/g, " ").trim()), sw: await m.evaluate(() => document.documentElement.scrollWidth) };
+  await m.screenshot({ path: `${out}/mobile-live-map.png` });
+  await m.click(".phoneview [data-view=alerts]"); await m.waitForTimeout(200);
+  res.mobile.views.alerts = await vis(); res.mobile.alarmbarOnAlerts = await m.$eval("#alarmbar", (b) => !b.hidden);
+  await m.screenshot({ path: `${out}/mobile-live-alerts.png` });
+  await m.click(".phoneview [data-view=more]"); await m.waitForTimeout(200); res.mobile.views.more = await vis();
+  await m.click("#alarmbar button[data-ack]"); await m.waitForTimeout(400);
+  res.mobile.alarmbarAfterAck = await m.$eval("#alarmbar", (b) => !b.hidden);
+  await m.click(".tabbar .more"); await m.waitForTimeout(200);
+  res.mobile.sheet = await m.$$eval(".sheet:not([hidden]) a, .sheet:not([hidden]) .who button", (xs) => xs.map((x) => x.textContent.trim()));
+  await m.screenshot({ path: `${out}/mobile-live-more.png` });
+  await mctx.close();
   res.page_errors = errs;
   console.log(JSON.stringify(res, null, 1));
   await br.close();

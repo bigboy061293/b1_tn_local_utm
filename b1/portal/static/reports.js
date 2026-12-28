@@ -1,5 +1,6 @@
 // Báo cáo kết quả bay thử (F-10): danh sách nháp và đã ký, xem 11 nhóm, viết mục tiêu, kết luận, ghi chú, ký, tải PDF.
 import { accessToken, init, login, logout } from "./auth.js";
+import { shareMe } from "./roles.js";
 
 const main = document.getElementById("main");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -84,14 +85,13 @@ async function list() {
 }
 
 async function start() {
-  const d = await (await fetch("/v1/disclaimers")).json();
-  document.getElementById("disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!(await init())) {
     main.innerHTML = `<div class="login card"><h1>Báo cáo kết quả bay thử</h1><button class="primary" id="lg">Đăng nhập</button><p><a href="/">Chọn vai trò khác</a></p></div>`;
     document.getElementById("lg").addEventListener("click", login);
     return;
   }
   me = await api("/v1/me");
+  shareMe(me);
   canEdit = me.roles.some((r) => r === "corridor_head" || r === "flight_test_technician");
   canSign = me.roles.includes("corridor_head") && me.mfa;
   document.getElementById("who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;

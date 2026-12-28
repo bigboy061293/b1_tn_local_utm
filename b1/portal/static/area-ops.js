@@ -1,6 +1,7 @@
 // Vận hành – Bay khu vực ngoài hành lang trên bản đồ vệ tinh: khối hành lang, vùng khu vực đã xếp lịch 7 ngày tới, chuyến đang bay với
 // toạ độ hiện tại (cập nhật mỗi giây từ /v1/live), ô toạ độ con trỏ và vị trí của máy đang dùng.
 import { accessToken, init, login, logout } from "./auth.js";
+import { shareMe } from "./roles.js";
 import { L, fmtLatLng, ringLatLngs, satMap } from "./satmap.js";
 
 const main = document.getElementById("main");
@@ -21,14 +22,13 @@ async function api(path) {
 }
 
 async function start() {
-  const d = await (await fetch("/v1/disclaimers")).json();
-  document.getElementById("disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!(await init())) {
     main.innerHTML = `<div class="login card"><h1>Bay khu vực</h1><p>Dành cho cán bộ bộ phận quản lý hành lang.</p><button class="primary" id="lg">Đăng nhập</button><p><a href="/">Chọn vai trò khác</a></p></div>`;
     document.getElementById("lg").addEventListener("click", login);
     return;
   }
   const me = await api("/v1/me");
+  shareMe(me);
   document.getElementById("who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
   document.getElementById("lo").addEventListener("click", logout);
   main.innerHTML = `<div class="opsgrid live"><section class="card mapcard"><div id="map" class="satmap" style="height:620px"></div>

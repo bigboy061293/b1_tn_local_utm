@@ -1,6 +1,7 @@
 // Phát lại một chuyến (F-10, Mục 4.6): đọc đúng gói hồ sơ đã niêm phong, 10 khung/giây, tốc độ 0,1–10 lần.
 // Bản đồ, chỉ tiêu đường truyền điều khiển, độ cao, tốc độ, sự kiện, thời tiết trên một trục thời gian.
 import { accessToken, init, login, logout } from "./auth.js";
+import { shareMe } from "./roles.js";
 
 const main = document.getElementById("main");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -151,14 +152,13 @@ async function open(recordId) {
 }
 
 async function start() {
-  const d = await (await fetch("/v1/disclaimers")).json();
-  document.getElementById("disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!(await init())) {
     main.innerHTML = `<div class="login card"><h1>Phát lại</h1><p>Dành cho cán bộ bộ phận quản lý hành lang và cơ quan quản lý.</p><button class="primary" id="lg">Đăng nhập</button><p><a href="/">Chọn vai trò khác</a></p></div>`;
     document.getElementById("lg").addEventListener("click", login);
     return;
   }
   const me = await api("/v1/me");
+  shareMe(me);
   document.getElementById("who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
   document.getElementById("lo").addEventListener("click", logout);
   const [geo, cl, recs] = await Promise.all([api("/v1/airspace/blocks"), api("/v1/surveillance/centerline"), api("/v1/records?limit=100")]);

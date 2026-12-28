@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/portal/manifest.webmanifest">
+<meta name="theme-color" content="#0b5c8a">
+<link rel="apple-touch-icon" href="/portal/static/icons/apple-touch-icon.png">
 <title>Cổng khách hàng B1</title>
 <link rel="stylesheet" href="/portal/static/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/portal/static/style.css">
@@ -12,7 +15,6 @@
   <div class="brand"><span class="mark">B1</span><div><strong>Cổng khách hàng</strong><small>Hành lang thử nghiệm Tây Ninh</small></div></div>
   <div class="who" id="who"></div>
 </header>
-<section class="disclaimers" aria-label="Tuyên bố cố định" id="disclaimers"></section>
 <div class="layout">
   <nav class="side" id="nav">
     <a href="#/">Tổng quan</a>
@@ -27,5 +29,6 @@
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="/portal/static/app.js"></script>
+<script type="module" src="/portal/static/nav.js"></script>
 </body>
 </html>

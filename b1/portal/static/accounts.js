@@ -1,6 +1,6 @@
 // Kỹ sư công nghệ thông tin duyệt yêu cầu cấp tài khoản và rà soát tài khoản (F-12). Mọi thao tác cần MFA, có nhật ký.
 import { accessToken, init, login, logout } from "./auth.js";
-import { ORG_KIND, REG_STATUS, ROLES, roleName } from "./roles.js";
+import { ORG_KIND, REG_STATUS, ROLES, roleName, shareMe } from "./roles.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const main = $("#main"), dlg = $("#dlg");
@@ -137,14 +137,13 @@ function rejectDlg(r) {
 }
 
 async function start() {
-  const d = await (await fetch("/v1/disclaimers")).json();
-  $("#disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!(await init())) {
     main.innerHTML = `<div class="login card"><h1>Tài khoản B1</h1><button class="primary" id="lg">Đăng nhập</button><p><a href="/">Chọn vai trò khác</a></p></div>`;
     $("#lg").addEventListener("click", login);
     return;
   }
   const me = await api("/v1/me");
+  shareMe(me);
   $("#who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
   $("#lo").addEventListener("click", logout);
   if (!me.roles.includes("it_engineer")) { main.innerHTML = `<div class="alert bad">Chỉ kỹ sư công nghệ thông tin quản lý tài khoản.</div>`; return; }

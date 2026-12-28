@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     corridor_dir: str = "config/corridor"
     # Khoá ký của B1 (ES256, PEM) cho bản ghi cho phép cất cánh và webhook. Chưa có thì tạo mới (chỉ dùng khi phát triển).
     signing_key_file: str = ".dev/b1_signing_key.pem"
+    # Thông báo đẩy (Web Push, cài B1 như ứng dụng): khoá VAPID (EC P-256, PEM). Chưa có thì tạo mới khi không phải production;
+    # production thiếu tệp thì tắt thông báo đẩy. vapid_subject là địa chỉ liên hệ gửi kèm cho dịch vụ đẩy của trình duyệt.
+    vapid_key_file: str = ".dev/b1_vapid.pem"
+    vapid_subject: str = "mailto:admin@b1.local"
     # Ký điện tử khi cho phép cất cánh: người ký phải đăng nhập lại trong khoảng này (claim auth_time).
     signature_max_auth_age_s: int = 600
     # Chu kỳ luồng sự kiện vùng trời đọc CSDL (giây).

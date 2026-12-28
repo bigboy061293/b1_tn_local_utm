@@ -14,3 +14,4 @@ reportlab==5.0.1
 prometheus-client==0.23.1
 numpy==2.5.3
 httpx==0.29.0
+pywebpush==2.5.0
