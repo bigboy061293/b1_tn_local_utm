@@ -356,7 +356,7 @@ async function start() {
   const d = await (await fetch("/v1/disclaimers")).json();
   $("#disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!(await init())) {
-    main.innerHTML = `<div class="login card"><h1>Hồ sơ khách hàng</h1><button class="primary" id="lg">Đăng nhập</button></div>`;
+    main.innerHTML = `<div class="login card"><h1>Hồ sơ khách hàng</h1><button class="primary" id="lg">Đăng nhập</button><p><a href="/">Chọn vai trò khác</a></p></div>`;
     $("#lg").addEventListener("click", login);
     return;
   }

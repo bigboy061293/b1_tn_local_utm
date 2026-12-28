@@ -43,6 +43,16 @@ export async function init() {
     sessionStorage.removeItem(KEY + ".mfa-retry");
     if (st.path && st.path !== location.pathname) { location.replace(`${st.path}${st.hash || ""}`); return new Promise(() => {}); }
     history.replaceState(null, "", `${BASE}${st.hash || ""}`);
+  } else if (!session && !q.get("login") && sessionStorage.getItem(KEY + ".out")) {
+    // Vừa đăng xuất: về trang chủ để chọn lại vai trò (bên cấp danh tính chỉ cho quay về /portal/ hoặc /ops/).
+    sessionStorage.removeItem(KEY + ".out");
+    location.replace("/");
+    return new Promise(() => {});
+  } else if (q.get("login")) {
+    // Từ trang chủ (?login=1): sang thẳng ô tên đăng nhập, mật khẩu, không dùng lại phiên của người khác trên trình duyệt.
+    // ?login=sso: đổi giữa hai trang bằng chính tài khoản đang đăng nhập.
+    history.replaceState(null, "", `${location.pathname}${location.hash}`);
+    if (!session) { await login(q.get("login") === "sso" ? {} : { prompt: "login" }); return new Promise(() => {}); }
   }
   return !!session;
 }
@@ -55,6 +65,7 @@ function hasMfa(token) {
 }
 
 export async function login(extra = {}) {
+  sessionStorage.removeItem(KEY + ".out");
   const verifier = rand(48), state = rand(16);
   const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   sessionStorage.setItem(KEY + ".pkce", JSON.stringify({ verifier, state, hash: location.hash, path: location.pathname }));
@@ -67,7 +78,9 @@ export async function login(extra = {}) {
 
 export function logout() {
   const id = session?.id;
-  sessionStorage.removeItem(KEY);
+  // Đăng xuất ở bên cấp danh tính kết thúc phiên của cả hai trang, nên bỏ cả hai phiên trong thẻ này.
+  ["b1.portal.session", "b1.ops.session"].forEach((k) => sessionStorage.removeItem(k));
+  sessionStorage.setItem(KEY + ".out", "1");
   session = null;
   const u = new URL(meta.end_session_endpoint);
   u.searchParams.set("client_id", cfg.client_id);

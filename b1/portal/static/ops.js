@@ -1,5 +1,6 @@
 // Trang vận hành – Vùng trời (F-03): bản đồ trạng thái khối cập nhật theo luồng sự kiện, kế hoạch kích hoạt, gói dữ liệu, hiệp đồng.
 import { accessToken, init, login, logout } from "./auth.js";
+import { ROLES } from "./roles.js";
 
 const main = document.getElementById("main");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -174,7 +175,7 @@ async function start() {
   const d = await (await fetch("/v1/disclaimers")).json();
   document.getElementById("disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!(await init())) {
-    main.innerHTML = `<div class="login card"><h1>Trang vận hành</h1><p>Dành cho cán bộ bộ phận quản lý hành lang.</p><button class="primary" id="lg">Đăng nhập</button></div>`;
+    main.innerHTML = `<div class="login card"><h1>Trang vận hành</h1><p>Dành cho cán bộ bộ phận quản lý hành lang.</p><button class="primary" id="lg">Đăng nhập</button><p><a href="/">Chọn vai trò khác</a></p></div>`;
     document.getElementById("lg").addEventListener("click", login);
     return;
   }
@@ -188,6 +189,12 @@ async function start() {
   canManage = me.roles.includes("corridor_head") && me.mfa;
   document.getElementById("who").innerHTML = `<span>${esc(me.display_name)}</span><button id="lo">Đăng xuất</button>`;
   document.getElementById("lo").addEventListener("click", logout);
+  if (me.roles.length && me.roles.every((r) => ROLES[r]?.[1] === "customer")) {
+    main.innerHTML = `<div class="login card"><h1>Đây là tài khoản khách hàng</h1>
+      <p>Bạn chọn vai trò người quản lý, nhưng tài khoản ${esc(me.display_name)} thuộc nhóm khách hàng.</p>
+      <p><a class="button primary" href="/portal/?login=sso">Sang Cổng khách hàng</a></p></div>`;
+    return;
+  }
   const cons = await api("/v1/airspace/constraints");
   fences = cons.features.filter((f) => f.properties.kind === "hard_geofence" && f.geometry);
   main.innerHTML = `<h1>Vùng trời</h1>
