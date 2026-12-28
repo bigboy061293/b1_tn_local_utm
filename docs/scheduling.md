@@ -16,14 +16,22 @@ Theo Đặc tả B1 v0.1: F-02, Mục 4.3 (quy tắc xếp lịch), Mục 2.3 (p
    - kiểm lại mọi số tạm và mọi yêu cầu đang chờ; thiếu thì chặn và ghi lý do lần nữa;
    - xếp theo thứ tự: nhóm ưu tiên → quyền đặt lại còn hạn → hạng khách hàng A, B, C → thời điểm đến;
    - giới hạn: chỉ khối đang mở; mỗi khối 1 chuyến mỗi khung; toàn hành lang tối đa 2 chuyến mỗi khung;
+   - một phương tiện, một người điều khiển chỉ có một chuyến mỗi lúc, tính cả chuyến ở khối khác và bay khu vực
+     (`AIRCRAFT_BUSY`, `PILOT_BUSY`);
    - khung được xếp tạo chuyến bay ở dịch vụ chuyến bay (trạng thái `scheduled`, chờ cho phép cất cánh);
    - lưu mọi quyết định và lý do vào `scheduling_run.decisions`, kèm mã băm đầu vào, để giải trình.
 4. **Xác nhận lần cuối T − 3 ngày làm việc**: kiểm lại hồ sơ kèm bảo hiểm; thiếu thì huỷ khung, huỷ chuyến, ghi lý do.
+   Sau mốc này B1 vẫn kiểm lại: mỗi kỳ xếp lịch và ngay khi hồ sơ đổi (giấy tờ bị từ chối, CT không đạt, khách bị tạm
+   ngừng, đổi cấu hình). Hồ sơ hỏng thì giữ lịch, báo khách, hiện ở màn hình Hồ sơ (`GET /v1/scheduling/at-risk`), và
+   chuyến không được cho phép cất cánh (điều kiện `DOSSIER`).
 5. **Công khai** cho mọi tài khoản: khung còn trống (`/availability`), số thứ tự và vị trí trong hàng chờ (`/queue`),
    không lộ tên khách hàng.
 
 Ngày làm việc: thứ Hai đến thứ Sáu trừ ngày lễ trong thông số `holidays`. Mọi thông số ở Mục 4.3 sửa được qua
 `PUT /v1/scheduling/params/{key}` (Trưởng bộ phận, có nhật ký), không sửa mã.
+
+Mỗi lúc chỉ một kỳ xếp lịch, lượt duyệt, lượt huỷ hoặc từ chối đọc và ghi chỗ đã chiếm (khoá tư vấn PostgreSQL), nên hai lượt
+duyệt gửi cùng lúc không cùng chiếm một khung.
 
 ## AT-01 trên bản này
 

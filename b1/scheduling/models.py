@@ -63,7 +63,7 @@ class BlockReason(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     request_id: Mapped[uuid.UUID] = mapped_column(index=True)
     item_id: Mapped[uuid.UUID | None] = mapped_column()
-    stage: Mapped[str] = mapped_column(String(20))  # submit | recheck | run | final
+    stage: Mapped[str] = mapped_column(String(20))  # submit | recheck | run | final | review | watch
     rule: Mapped[str] = mapped_column(String(40))
     detail: Mapped[str | None] = mapped_column(String(300))
     run_id: Mapped[uuid.UUID | None] = mapped_column()

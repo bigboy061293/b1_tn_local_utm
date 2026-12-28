@@ -18,6 +18,7 @@ class NotifyService:
         with self.sm() as s:
             res = s.execute(insert(Notification).values(
                 id=uuid.uuid4(), customer_id=customer_id, kind=kind, ref=ref, title=title[:200], body=body[:2000],
-                dedup_key=dedup_key or str(uuid.uuid4())).on_conflict_do_nothing(index_elements=["dedup_key"]))
+                dedup_key=dedup_key or str(uuid.uuid4())).on_conflict_do_nothing(index_elements=["dedup_key"])
+                .returning(Notification.id)).first()
             s.commit()
-            return res.rowcount == 1
+            return res is not None

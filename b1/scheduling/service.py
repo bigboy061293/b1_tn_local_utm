@@ -18,7 +18,7 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 
-from sqlalchemy import select, true
+from sqlalchemy import select, text, true
 from sqlalchemy.orm import Session, sessionmaker
 
 from b1.airspace.models import is_area_block
@@ -29,6 +29,16 @@ from b1.registry.models import Aircraft, Customer
 from b1.registry.service import RegistryService
 from b1.scheduling.calendar import TZ, Params, add_workdays, slot_window, sub_workdays
 from b1.scheduling.models import BlockReason, FlightRequest, Param, QueueCounter, RequestItem, SchedulingRun
+
+# Khoá tư vấn của PostgreSQL: mỗi lúc chỉ một kỳ xếp lịch, một lượt duyệt, một lượt huỷ hoặc từ chối đọc và ghi chỗ đã chiếm.
+# Không có khoá, hai lượt duyệt gửi cùng lúc cùng thấy khung còn trống và cùng xếp.
+SCHEDULE_LOCK = 0x42315343
+
+
+def _lock_schedule(s: Session) -> None:
+    """Giữ đến khi giao dịch của `s` kết thúc."""
+    s.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": SCHEDULE_LOCK})
+
 
 TIER_RANK = {"A": 0, "B": 1, "C": 2}
 
@@ -71,9 +81,9 @@ class SchedulingService:
         self.weather = None  # dự báo thời tiết: "không bay" chỉ cảnh báo, không chặn xếp lịch (Vu chốt 2026-12-03)
         self.area = None  # b1.area: tách biệt 4 chiều với vùng bay khu vực, tạo khối loại area khi xếp lịch
 
-    def _tell(self, r: FlightRequest, kind: str, title: str, body: str, dedup: str | None = None) -> None:
-        if self.notify:
-            self.notify.notify(r.customer_id, kind, title, body, ref=r.queue_no, dedup_key=dedup)
+    def _tell(self, r: FlightRequest, kind: str, title: str, body: str, dedup: str | None = None) -> bool:
+        """Trả True nếu là thông báo mới (chưa có cùng `dedup`)."""
+        return bool(self.notify) and self.notify.notify(r.customer_id, kind, title, body, ref=r.queue_no, dedup_key=dedup)
 
     def _weather_warning(self, r: FlightRequest, i: RequestItem) -> dict | None:
         """Dự báo "không bay" cho khung vừa xếp: báo khách hàng và ghi vào kết quả kỳ xếp lịch, vẫn giữ lịch."""
@@ -140,6 +150,66 @@ class SchedulingService:
         if r.kind == "area" and self.area is not None:  # bay khu vực: vùng, trần, giờ phải khớp phạm vi giấy phép bay
             elig.missing += self.area.permit_missing(r, items)
         return elig
+
+    def flight_dossier(self, flight_id: uuid.UUID):
+        """Hồ sơ của chuyến đã xếp, kiểm như lần xác nhận cuối (kèm bảo hiểm). None khi chuyến không do xếp lịch tạo."""
+        with self.sm() as s:
+            i = s.scalar(select(RequestItem).where(RequestItem.flight_id == flight_id))
+            if i is None:
+                return None
+            return self._check(s.get(FlightRequest, i.request_id), [i], stage="final")
+
+    def flights_at_risk(self, now: dt.datetime | None = None, *, aircraft_id: uuid.UUID | None = None,
+                        pilot_id: uuid.UUID | None = None, customer_id: uuid.UUID | None = None) -> list[tuple]:
+        """Chuyến đã xếp, chưa bay, mà hồ sơ không còn đủ: [(yêu cầu, khung, thiếu)]. Bảo hiểm chỉ tính khi đã tới mốc T − 3."""
+        now = now or _now()
+        p = self.params()
+        today = now.astimezone(TZ).date()
+        q = select(RequestItem, FlightRequest).join(FlightRequest, RequestItem.request_id == FlightRequest.id).where(
+            RequestItem.status == "scheduled", RequestItem.ends_at > now)
+        for col, v in ((FlightRequest.aircraft_id, aircraft_id), (FlightRequest.pilot_id, pilot_id),
+                       (FlightRequest.customer_id, customer_id)):
+            if v is not None:
+                q = q.where(col == v)
+        out = []
+        with self.sm() as s:
+            rows = s.execute(q.order_by(RequestItem.starts_at)).all()
+        for i, r in rows:
+            f = self.ops.flight(i.flight_id) if i.flight_id else None
+            if f is not None and f["state"] not in ("scheduled", "cleared", "suspended"):
+                continue
+            final = sub_workdays(i.day, p.final_confirmation_workdays, p) <= today
+            elig = self._check(r, [i], stage="final" if final else "request")
+            if not elig.eligible:
+                out.append((r, i, elig.missing))
+        return out
+
+    def watch_dossiers(self, actor: Actor, now: dt.datetime | None = None, **who) -> int:
+        """Kiểm lại hồ sơ của các chuyến đã xếp khi hồ sơ vừa đổi (giấy tờ bị từ chối, CT hỏng, khách bị tạm ngừng, đổi cấu hình)
+        và sau mỗi kỳ xếp lịch. Không tự huỷ: ghi lý do, báo khách; Trưởng bộ phận thấy ở màn hình Hồ sơ; chuyến không được cho
+        phép cất cánh khi hồ sơ còn thiếu. Mỗi yêu cầu một thông báo mỗi ngày cho cùng một bộ thiếu sót. Trả số chuyến có vấn đề."""
+        now = now or _now()
+        risky = self.flights_at_risk(now, **who)
+        by_req: dict[uuid.UUID, list[tuple]] = defaultdict(list)
+        for x in risky:
+            by_req[x[0].id].append(x)
+        for rows in by_req.values():
+            r = rows[0][0]
+            missing = list({(m.rule, m.detail): m for _, _, ms in rows for m in ms}.values())
+            sig = hashlib.sha256(json.dumps(sorted([m.rule, m.detail] for m in missing) + sorted(str(i.id) for _, i, _ in rows),
+                                            ensure_ascii=False).encode()).hexdigest()[:16]
+            slots = ", ".join(f"{i.day:%d/%m/%Y} {item_label(i)}" for _, i, _ in rows)
+            if self._tell(r, "dossier_at_risk", f"Chuyến đã xếp lịch không còn đủ hồ sơ ({r.queue_no})",
+                          f"Khung {slots}. Thiếu: {self._missing_text(missing)}. Lịch vẫn giữ, nhưng chưa bổ sung đủ thì chuyến "
+                          "không được cho phép cất cánh.", dedup=f"risk:{r.id}:{now.astimezone(TZ).date()}:{sig}"):
+                with self.sm() as s:
+                    for m in missing:
+                        s.add(BlockReason(request_id=r.id, stage="watch", rule=m.rule, detail=m.detail[:300]))
+                    s.commit()
+                self.audit.record(actor, "scheduling.dossier_at_risk", target_type="flight_request", target_id=r.id,
+                                  detail={"queue_no": r.queue_no, "items": [str(i.id) for _, i, _ in rows],
+                                          "missing": [m.as_dict() for m in missing]})
+        return len(risky)
 
     def _log_block(self, s: Session, actor: Actor, r: FlightRequest, stage: str, missing, item: RequestItem | None = None,
                    run_id: uuid.UUID | None = None) -> None:
@@ -291,6 +361,7 @@ class SchedulingService:
 
     def cancel(self, actor: Actor, request_id: uuid.UUID) -> FlightRequest:
         with self.sm() as s:
+            _lock_schedule(s)
             r = s.get(FlightRequest, request_id, with_for_update=True)
             before = r.status
             for it in s.scalars(select(RequestItem).where(RequestItem.request_id == r.id)).all():
@@ -350,6 +421,7 @@ class SchedulingService:
     def reject(self, actor: Actor, request_id: uuid.UUID, note: str) -> FlightRequest:
         """Trưởng bộ phận từ chối yêu cầu, ghi lý do (khách đọc được). Khung chưa bay bị huỷ, chuyến đã xếp bị huỷ."""
         with self.sm() as s:
+            _lock_schedule(s)
             r = s.get(FlightRequest, request_id, with_for_update=True)
             if r is None:
                 raise RequestError("không có yêu cầu")
@@ -379,6 +451,7 @@ class SchedulingService:
         run_id = uuid.uuid4()
         decisions: list[dict] = []
         with self.sm() as s:
+            _lock_schedule(s)
             # 1. Số tạm: quá hạn giữ chỗ thì hết hiệu lực; còn hạn thì kiểm lại, đủ thì lên số chính thức, thiếu thì ghi chặn.
             q1 = select(FlightRequest).where(FlightRequest.status == "provisional")
             if only:
@@ -441,7 +514,7 @@ class SchedulingService:
                 if i.slot >= 0:
                     occupied[(i.day, i.slot)].append(set(rr.block_ids))
                 placed.append({"queue_no": rr.queue_no, "kind": rr.kind, "block_ids": rr.block_ids, "starts_at": i.starts_at,
-                               "ends_at": i.ends_at})
+                               "ends_at": i.ends_at, "aircraft_id": rr.aircraft_id, "pilot_id": rr.pilot_id})
             eligible_items.sort(key=lambda i: (order_key(reqs[i.request_id], now), i.day, i.slot, i.starts_at))
             inputs = [[reqs[i.request_id].queue_no, str(i.day), i.slot] for i in eligible_items]
             for i in eligible_items:
@@ -449,7 +522,13 @@ class SchedulingService:
                 blocks = set(r.block_ids)
                 here = occupied[(i.day, i.slot)]
                 lock = conflict = None
-                if r.kind == "area":
+                # Một phương tiện, một người điều khiển chỉ ở một nơi mỗi lúc, dù chuyến kia ở khối khác hay bay khu vực.
+                overlap = [x for x in placed if x["starts_at"] < i.ends_at and x["ends_at"] > i.starts_at]
+                if busy := next((x for x in overlap if x["aircraft_id"] == r.aircraft_id), None):
+                    reason, conflict = "AIRCRAFT_BUSY", busy["queue_no"]
+                elif busy := next((x for x in overlap if x["pilot_id"] == r.pilot_id), None):
+                    reason, conflict = "PILOT_BUSY", busy["queue_no"]
+                elif r.kind == "area":
                     touched = self.area.corridor_blocks_touching(r.block_ids, p) if self.area else []
                     mission = self.mission_conflict(touched, i.starts_at, i.ends_at) if self.mission_conflict and touched else None
                     same_time = [x for x in placed if x["kind"] == "area" and x["starts_at"] < i.ends_at and x["ends_at"] > i.starts_at]
@@ -499,6 +578,8 @@ class SchedulingService:
                                 "AIRSPACE_TAKEN": f"Vùng bay không tách biệt với chuyến đã xếp cho yêu cầu ưu tiên hơn ({conflict}): "
                                                   f"cần cách ngang ít nhất {p.area_separation_m:g} m hoặc cách tầng "
                                                   f"{p.area_vertical_sep_m:g} m. Có thể chọn vùng hoặc giờ khác.",
+                                "AIRCRAFT_BUSY": f"Phương tiện {r.uas_id} đã có chuyến khác trong khung giờ này ({conflict}).",
+                                "PILOT_BUSY": f"Người điều khiển đã có chuyến khác trong khung giờ này ({conflict}).",
                                 "AREA_DISABLED": "Bay khu vực chưa được bật trên hệ thống."}[reason],
                                dedup=f"ns:{i.id}")
                     d = {"queue_no": r.queue_no, "item_id": str(i.id), "day": str(i.day), "slot": i.slot,
@@ -515,7 +596,7 @@ class SchedulingService:
                 if i.slot >= 0:
                     here.append(blocks)
                 placed.append({"queue_no": r.queue_no, "kind": r.kind, "block_ids": r.block_ids, "starts_at": i.starts_at,
-                               "ends_at": i.ends_at})
+                               "ends_at": i.ends_at, "aircraft_id": r.aircraft_id, "pilot_id": r.pilot_id})
                 where = (f"vùng bay {r.block_ids[0]}" if r.kind == "area" else ", ".join(b.replace("block-", "Khối ") for b in r.block_ids))
                 self._tell(r, "scheduled", f"Đã xếp lịch {i.day} {item_label(i)} ({r.queue_no})",
                            f"Từ {i.starts_at.astimezone(TZ):%H:%M} đến {i.ends_at.astimezone(TZ):%H:%M} ngày {i.day:%d/%m/%Y}, "
@@ -579,6 +660,8 @@ class SchedulingService:
             s.commit()
         self.audit.record(actor, "scheduling.run.approval" if only else "scheduling.run", target_type="scheduling_run", target_id=run_id,
                           detail={"run_at": now, "summary": run.summary, "inputs_hash": run.inputs_hash})
+        if not only:  # sau xác nhận cuối T − 3 vẫn kiểm lại hồ sơ mỗi kỳ đến ngày bay
+            self.watch_dossiers(actor, now)
         return run
 
     # --- tra cứu ----------------------------------------------------------------------------------------------------

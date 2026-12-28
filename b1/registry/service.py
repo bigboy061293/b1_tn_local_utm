@@ -9,7 +9,7 @@ import datetime as dt
 import uuid
 from dataclasses import dataclass, field
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from b1.registry.models import CT_TESTS, Aircraft, ConformanceResult, Customer, Document, Pilot
@@ -54,6 +54,12 @@ def _covers(d: Document, start: dt.datetime, end: dt.datetime) -> bool:
     return (d.valid_from is None or d.valid_from <= start) and (d.valid_to is None or d.valid_to >= end)
 
 
+def latest_ct_first() -> tuple:
+    """Thứ tự kết quả CT, mới nhất trước: theo phút thử, cùng phút thì lần ghi sau thắng. Màn hình và kiểm hồ sơ dùng chung quy
+    tắc này (giờ thử nhập tay chỉ tới phút, nên ghi "Không đạt" rồi "Đạt" trong một phút phải phân biệt bằng giờ ghi)."""
+    return func.date_trunc("minute", ConformanceResult.tested_at).desc(), ConformanceResult.created_at.desc()
+
+
 class RegistryService:
     def __init__(self, sm: sessionmaker[Session]):
         self.sm = sm
@@ -92,7 +98,10 @@ class RegistryService:
         with self.sm() as s:
             ac, pi = s.get(Aircraft, aircraft_id), s.get(Pilot, pilot_id)
             cu = s.get(Customer, ac.customer_id) if ac else None
-            if not ac or not pi or not cu or pi.customer_id != ac.customer_id or cu.status != "active":
+            if ac and pi and cu and pi.customer_id == ac.customer_id and cu.status != "active":
+                out.missing.append(Missing("OWNERSHIP", "khách hàng đang bị tạm ngừng"))
+                return out
+            if not ac or not pi or not cu or pi.customer_id != ac.customer_id:
                 out.missing.append(Missing("OWNERSHIP", "phương tiện/người điều khiển không hợp lệ"))
                 return out
 
@@ -117,8 +126,10 @@ class RegistryService:
                 out.missing.append(Missing("PERMIT", ac.uas_id))
 
             results = s.scalars(select(ConformanceResult).where(ConformanceResult.aircraft_id == ac.id)
-                                .order_by(ConformanceResult.tested_at)).all()
-            latest = {r.test: r for r in results}  # lần thử mới nhất của mỗi bài
+                                .order_by(*latest_ct_first())).all()
+            latest: dict[str, ConformanceResult] = {}
+            for r in results:
+                latest.setdefault(r.test, r)  # lần thử mới nhất của mỗi bài
             bad = [t for t in CT_TESTS if t not in latest or not latest[t].passed or latest[t].valid_until < end
                    or latest[t].config_ref != ac.config_ref]
             if bad:
