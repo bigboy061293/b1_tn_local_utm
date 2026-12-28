@@ -61,7 +61,8 @@ Gọi `POST /v1/flights/{id}/takeoff-clearance` ([Phụ lục A](Phu-luc-A-Lenh-
 
 B1 tự kiểm thêm và trả **409** kèm danh sách nếu thiếu: `WINDOW` (từ 30 phút trước giờ bắt đầu đến trước giờ kết thúc),
 `BLOCKS_ACTIVE` (mọi khối của chuyến đang kích hoạt phủ trọn khung giờ), `ON_DUTY` (Trưởng bộ phận đang có ca trực), `CHECKLIST`,
-`SIGNER_REAUTH` (đăng nhập lại trong 10 phút), `NOT_STOPPED` (không có lệnh dừng cấp 2, 3 trong phạm vi), `WEATHER`, `USS_INTENT`.
+`SIGNER_REAUTH` (đăng nhập lại trong 10 phút), `NOT_STOPPED` (không có lệnh dừng cấp 2, 3 trong phạm vi), `WEATHER`, `USS_INTENT`,
+`DOSSIER` (hồ sơ của chuyến còn đủ: giấy tờ, bảo hiểm, thiết bị, CT-1…8, khách không bị tạm ngừng).
 Đủ điều kiện thì B1 lập bản ghi cho phép và **ký điện tử** (JWS ES256); ai cũng kiểm được bằng khoá công khai ở
 `/v1/signing-keys`. Chuyến chuyển "đã cho phép"; khi phương tiện bật động cơ và gửi telemetry, chuyến chuyển "đang bay".
 

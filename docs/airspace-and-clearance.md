@@ -74,6 +74,7 @@ B1 tự kiểm thêm, thiếu điều kiện nào thì trả 409 kèm danh sách
 | `BLOCKS_ACTIVE` | Mọi khối của chuyến đang kích hoạt phủ trọn khung giờ của chuyến |
 | `ON_DUTY` | Trưởng bộ phận có ca trực đang hiệu lực (Đặc tả Mục 1.1: "khi trực") |
 | `CHECKLIST` | Đủ 5 mục đạt |
+| `DOSSIER` | Hồ sơ của chuyến còn đủ và còn hiệu lực, kiểm như lần xác nhận cuối (kèm bảo hiểm, CT-1…8, khách đang hoạt động) |
 | `SIGNER_REAUTH` | Người ký đăng nhập lại trong 10 phút trước khi ký (claim `auth_time`) |
 
 Hiện các mục thời tiết, trạm RIS, mạng, giám sát tuân thủ do người cho phép xác nhận. Từ bước 4, khi có dữ liệu trạm,

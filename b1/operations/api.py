@@ -87,6 +87,12 @@ def preconditions(request: Request, p: Principal, f: Flight, body: ClearanceIn, 
         out.append({"code": "NOT_STOPPED", "ok": not stops,
                     "detail": "không có lệnh dừng khối, dừng hành lang đang hiệu lực" if not stops
                     else "đang có lệnh dừng: " + ", ".join(f"{x['ref']} (cấp {x['level']})" for x in stops)})
+    elig = st.scheduling.flight_dossier(f.id)
+    if elig is None:  # chuyến không đi qua yêu cầu bay (chuyến nạp tay trên bản sao số)
+        out.append({"code": "DOSSIER", "ok": True, "detail": "chuyến không gắn với yêu cầu bay; cán bộ tự kiểm hồ sơ"})
+    else:
+        out.append({"code": "DOSSIER", "ok": elig.eligible, "detail": "hồ sơ còn đủ và còn hiệu lực" if elig.eligible
+                    else "hồ sơ không còn đủ: " + "; ".join(f"{m.as_dict()['message']} ({m.detail})" for m in elig.missing)})
     if st.settings.uss_enabled:
         ok, why = st.uss.ready_for_takeoff(f.id)
         out.append({"code": "USS_INTENT", "ok": ok, "detail": why})

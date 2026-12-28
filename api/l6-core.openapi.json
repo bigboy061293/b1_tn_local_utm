@@ -1708,7 +1708,7 @@
      "Đăng ký và hồ sơ"
     ],
     "summary": "List Conformance",
-    "description": "Kết quả CT-1…8 đã ghi của phương tiện, mới nhất trước.",
+    "description": "Kết quả CT-1…8 đã ghi của phương tiện, mới nhất trước: dòng đầu tiên của mỗi bài là kết quả đang tính vào hồ sơ.",
     "operationId": "list_conformance_v1_registry_aircraft__aircraft_id__conformance_get",
     "parameters": [
      {
@@ -1944,6 +1944,30 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/scheduling/at-risk": {
+   "get": {
+    "tags": [
+     "Xếp lịch"
+    ],
+    "summary": "At Risk",
+    "description": "Chuyến đã xếp, chưa bay, mà hồ sơ không còn đủ (CT hỏng, giấy tờ hết hạn hoặc bị từ chối, khách bị tạm ngừng). B1 giữ lịch\nnhưng không cho phép cất cánh; Trưởng bộ phận nhắc khách bổ sung hoặc từ chối yêu cầu.",
+    "operationId": "at_risk_v1_scheduling_at_risk_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response At Risk V1 Scheduling At Risk Get"
         }
        }
       }

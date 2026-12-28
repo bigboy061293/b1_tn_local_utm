@@ -58,11 +58,18 @@ const reload = () => route();
 
 // ---------- Việc cần làm ----------
 async function todo() {
-  const [rq, rv] = await Promise.all([api("/v1/scheduling/requests?status=provisional,queued,partial&with_missing=true"), api("/v1/registry/review")]);
+  const [rq, rv, risk] = await Promise.all([api("/v1/scheduling/requests?status=provisional,queued,partial&with_missing=true"),
+    api("/v1/registry/review"), api("/v1/scheduling/at-risk")]);
   const reqs = rq.items.slice().reverse();
-  const n = rv.documents.length + rv.devices.length;
+  const n = rv.documents.length + rv.devices.length + risk.items.length;
   $("#ntodo").textContent = n; $("#ntodo").hidden = !n;
   $("#pane").innerHTML = `
+    ${risk.items.length ? `<div class="card" id="risk"><h2 style="margin-top:0">Chuyến đã xếp nhưng hồ sơ không còn đủ <span class="badge bad">${risk.items.length}</span></h2>
+      <p class="muted">B1 giữ lịch và đã báo khách, nhưng không cho phép cất cánh khi hồ sơ còn thiếu. Nhắc khách bổ sung, hoặc từ chối yêu cầu để trả khung${head ? "" : " (Trưởng bộ phận)"}.</p>
+      <table class="acts"><tr><th>Số thứ tự</th><th>Khách hàng</th><th>Phương tiện</th><th>Khung bay</th><th>Hồ sơ thiếu</th>${head ? "<th></th>" : ""}</tr>
+        ${risk.items.map((x) => `<tr class="link" data-cust="${x.customer_id}"><td class="mono">${esc(x.queue_no)}</td><td>${esc(x.customer_name || "")}</td><td class="mono">${esc(x.uas_id)}</td>
+          <td>${esc(slotText(x.item))}<br><small class="muted">${x.block_ids.map((b) => esc(blockLabel(b))).join(", ")}</small></td><td>${missingCell(x.missing, false)}</td>
+          ${head ? `<td><button class="danger" data-rejectrisk="${x.request_id}">Từ chối…</button></td>` : ""}</tr>`).join("")}</table></div>` : ""}
     <div class="card"><h2 style="margin-top:0">Yêu cầu bay đang chờ</h2>
       <p class="muted">Hồ sơ còn thiếu: xác nhận giấy tờ và thiết bị ở hai bảng dưới (kết quả CT-1…8 do Kỹ thuật viên bay thử ghi).
         Cột "Hồ sơ còn thiếu" chia theo người phải làm: chờ bạn xác nhận, chờ Kỹ thuật viên, hay chờ khách nộp.
@@ -88,22 +95,25 @@ async function todo() {
   $("#pane").querySelectorAll("tr.link").forEach((tr) => tr.addEventListener("click", () => { location.hash = `#/customers/${tr.dataset.cust}`; }));
   wireDocs(rv.documents); wireDevices();
   $("#pane").querySelectorAll("[data-approve]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); approveDlg(reqs.find((r) => r.id === b.dataset.approve)); }));
+  $("#pane").querySelectorAll("[data-rejectrisk]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation();
+    rejectReqDlg({ ...risk.items.find((x) => x.request_id === b.dataset.rejectrisk), id: b.dataset.rejectrisk }); }));
   $("#pane").querySelectorAll("[data-rejectreq]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); rejectReqDlg(reqs.find((r) => r.id === b.dataset.rejectreq)); }));
 }
 
 // Cột "Hồ sơ còn thiếu" chia theo người phải làm: Trưởng bộ phận có việc ngay, hay phải chờ Kỹ thuật viên, chờ khách nộp.
 const WAIT = { head: ["Chờ bạn xác nhận (đã nộp, đã khai)", "warn"], technician: ["Chờ Kỹ thuật viên bay thử ghi CT", ""],
   customer: ["Chờ khách nộp hoặc khai bổ sung", "bad"] };
-function missingCell(missing) {
+function missingCell(missing, hint = true) {
   const groups = ["head", "technician", "customer"].map((w) => [w, missing.filter((m) => (m.waiting_on || "customer") === w)]).filter(([, l]) => l.length);
   const noneForHead = !groups.some(([w]) => w === "head");
   return groups.map(([w, l]) => `<div class="mgrp"><span class="badge ${WAIT[w][1]}">${WAIT[w][0]}</span><ul class="miss">${l.map((m) =>
       `<li>${esc(RULE[m.rule] || m.rule)}${m.detail ? `: <span class="muted">${esc(m.detail)}</span>` : ""}</li>`).join("")}</ul></div>`).join("")
-    + (noneForHead ? `<p class="muted" style="margin:4px 0 0">Chưa có việc cho Trưởng bộ phận lúc này. Khách nộp xong, giấy tờ hiện ở bảng "Giấy tờ chờ xác nhận".</p>` : "");
+    + (hint && noneForHead ? `<p class="muted" style="margin:4px 0 0">Chưa có việc cho Trưởng bộ phận lúc này. Khách nộp xong, giấy tờ hiện ở bảng "Giấy tờ chờ xác nhận".</p>` : "");
 }
 
 const ITEM_REASON = { BLOCK_TAKEN: "khối đã có chuyến", CORRIDOR_FULL: "hành lang đủ 2 chuyến", BLOCK_CLOSED: "khối chưa mở",
   STATION_DOWN: "mất trạm RIS", MISSION_MODE: "nhiệm vụ an ninh – quốc phòng", AREA_TAKEN: "trùng vùng bay khu vực",
+  AIRCRAFT_BUSY: "phương tiện đã có chuyến khác cùng giờ", PILOT_BUSY: "người điều khiển đã có chuyến khác cùng giờ",
   AREA_FULL: "đủ chuyến khu vực", AIRSPACE_TAKEN: "vùng không tách biệt", SLOT_PASSED: "đã qua giờ" };
 const slotText = (i) => `${dayStr(i.day)} ${new Date(i.starts_at).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" })}`;
 
@@ -134,7 +144,7 @@ function approveDlg(r) {
 
 function rejectReqDlg(r) {
   dlg.innerHTML = `<form method="dialog" id="rqf"><h2 style="margin-top:0">Từ chối yêu cầu <span class="mono">${esc(r.queue_no)}</span></h2>
-    <p>${esc(r.customer_name || "")} · <span class="mono">${esc(r.uas_id)}</span>. Các khung chưa bay bị huỷ; khách nhận thông báo kèm lý do.</p>
+    <p>${esc(r.customer_name || "")} · <span class="mono">${esc(r.uas_id)}</span>. Mọi khung chưa bay của yêu cầu bị huỷ, kể cả chuyến đã xếp; khách nhận thông báo kèm lý do.</p>
     <label for="rqn">Lý do (khách đọc được) *</label><textarea id="rqn" rows="3" minlength="5" maxlength="300" style="width:100%" required></textarea>
     <div id="rqerr"></div>
     <div class="inline" style="justify-content:flex-end;margin-top:12px"><button type="button" id="rqc">Huỷ</button><button class="danger" id="rqok" type="submit">Từ chối yêu cầu</button></div></form>`;
@@ -300,7 +310,7 @@ async function customerDetail(id) {
 // ---------- CT-1…8 ----------
 function ctValid(a, results) {
   const latest = {};
-  for (const r of results) if (!latest[r.test] || r.tested_at > latest[r.test].tested_at) latest[r.test] = r;
+  for (const r of results) latest[r.test] ||= r;  // máy chủ trả mới nhất trước, đúng thứ tự kiểm hồ sơ
   return CT.filter((t) => latest[t] && latest[t].passed && new Date(latest[t].valid_until) > new Date() && latest[t].config_ref === a.config_ref);
 }
 
@@ -321,7 +331,7 @@ async function ct(aid) {
 async function ctAircraft(a, cname) {
   const res = (await api(`/v1/registry/aircraft/${a.id}/conformance`)).items;
   const latest = {};
-  for (const r of res) if (!latest[r.test] || r.tested_at > latest[r.test].tested_at) latest[r.test] = r;
+  for (const r of res) latest[r.test] ||= r;
   const now = new Date(), local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   $("#ctbox").innerHTML = `<div class="card"><h2 style="margin-top:0"><span class="mono">${esc(a.uas_id)}</span> · ${esc(cname)}</h2>
       <p>Cấu hình hiện tại: <span class="mono">${esc(a.config_ref || "—")}</span></p>

@@ -29,6 +29,7 @@ const REASON = { BLOCK_TAKEN: "Khối đã xếp cho yêu cầu ưu tiên hơn",
   INELIGIBLE: "Hồ sơ chưa đủ", SLOT_PASSED: "Đã qua khung", FINAL_CHECK_FAILED: "Không qua xác nhận cuối T − 3",
   CUSTOMER_CANCELLED: "Khách huỷ", HOLD_EXPIRED: "Hết hạn giữ chỗ", AMENDED: "Đã điều chỉnh, thay bằng khung mới",
   AIRSPACE_TAKEN: "Vùng trùng giờ với chuyến ưu tiên hơn", AREA_TAKEN: "Khối trùng giờ với vùng bay khu vực ưu tiên hơn",
+  AIRCRAFT_BUSY: "Phương tiện đã có chuyến khác cùng giờ", PILOT_BUSY: "Người điều khiển đã có chuyến khác cùng giờ",
   AREA_FULL: "Đủ số chuyến khu vực đồng thời", REJECTED: "Trưởng bộ phận từ chối", MISSION_MODE: "Nhiệm vụ an ninh – quốc phòng", STATION_DOWN: "Mất trạm RIS" };
 const RULE = { OWNERSHIP: "Phương tiện, người điều khiển không hợp lệ", REGISTRATION: "Đăng ký phương tiện",
   TECHNICAL_STATUS: "Tình trạng kỹ thuật", PILOT_LICENCE: "Giấy phép người điều khiển", FLIGHT_MGMT_DEVICE: "Thiết bị quản lý hoạt động bay",
@@ -187,7 +188,7 @@ const pages = {
       ${x.items.map((i) => `<tr><td>${fmtDate(i.starts_at)}</td><td>${fmtTime(i.starts_at).split(" ")[0]} – ${fmtTime(i.ends_at).split(" ")[0]}</td>
         <td>${badge(i.status)}</td><td>${esc(REASON[i.last_reason] || i.last_reason || "")}</td></tr>`).join("")}</table>
       ${x.block_reasons.length ? `<h2>Lịch sử chặn</h2><table><tr><th>Lúc</th><th>Giai đoạn</th><th>Quy tắc</th><th>Chi tiết</th></tr>
-        ${x.block_reasons.slice().reverse().map((b) => `<tr><td>${fmtTime(b.at)}</td><td>${esc({ submit: "Khi nộp", recheck: "Kiểm lại", run: "Kỳ xếp lịch", final: "Xác nhận T − 3", review: "Trưởng bộ phận" }[b.stage] || b.stage)}</td>
+        ${x.block_reasons.slice().reverse().map((b) => `<tr><td>${fmtTime(b.at)}</td><td>${esc({ submit: "Khi nộp", recheck: "Kiểm lại", run: "Kỳ xếp lịch", final: "Xác nhận T − 3", review: "Trưởng bộ phận", watch: "Kiểm lại chuyến đã xếp" }[b.stage] || b.stage)}</td>
         <td>${esc(RULE[b.rule] || b.rule)}</td><td>${esc(b.detail || "")}</td></tr>`).join("")}</table>` : ""}
       <p class="inline">${x.provisional ? `<button class="primary" id="recheck">Kiểm lại hồ sơ</button>` : ""}
         ${canCancel ? `<button class="danger" id="cancel">Huỷ yêu cầu</button>` : ""}</p><div id="msg"></div>`;

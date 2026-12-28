@@ -115,6 +115,17 @@ def list_requests(request: Request, status: str | None = None, with_missing: boo
     return {"items": out}
 
 
+@router.get("/at-risk")
+def at_risk(request: Request, p: Principal = Depends(require(Perm.FLIGHT_READ_ALL)), s: Session = Depends(get_session)) -> dict:
+    """Chuyến đã xếp, chưa bay, mà hồ sơ không còn đủ (CT hỏng, giấy tờ hết hạn hoặc bị từ chối, khách bị tạm ngừng). B1 giữ lịch
+    nhưng không cho phép cất cánh; Trưởng bộ phận nhắc khách bổ sung hoặc từ chối yêu cầu."""
+    rows = _svc(request).flights_at_risk()
+    names = dict(s.execute(select(Customer.id, Customer.name).where(Customer.id.in_({r.customer_id for r, _, _ in rows}))).all())
+    return {"items": [{"request_id": r.id, "queue_no": r.queue_no, "customer_id": r.customer_id,
+                       "customer_name": names.get(r.customer_id), "uas_id": r.uas_id, "block_ids": r.block_ids, "item": dump(i),
+                       "missing": [{**m.as_dict(), "waiting_on": _waiting_on(s, r, m.rule)} for m in ms]} for r, i, ms in rows]}
+
+
 # Quy tắc hồ sơ -> loại giấy tờ thoả nó (b1.registry.service.eligibility).
 _RULE_DOCS = {"REGISTRATION": ("registration_certificate", "temporary_registration"), "TECHNICAL_STATUS": ("technical_status_certificate",),
               "PILOT_LICENCE": ("pilot_licence",), "PERMIT": ("test_permit", "flight_permit"),

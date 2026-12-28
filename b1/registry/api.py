@@ -13,6 +13,7 @@ from b1.auth import Principal, has, require
 from b1.connectors.i02 import NotAvailable
 from b1.db import get_session
 from b1.identity.roles import Perm
+from b1.registry.service import latest_ct_first
 from b1.registry.models import CT_TESTS, DOC_KINDS, Aircraft, ConformanceResult, Customer, Document, Pilot
 
 router = APIRouter(prefix="/v1/registry", tags=["Đăng ký và hồ sơ"])
@@ -26,6 +27,11 @@ def dump(o) -> dict:
 def _audit(request: Request, p: Principal, action: str, obj, before=None, after=None, outcome="ok", detail=None):
     request.app.state.audit.record(p.actor(), action, outcome, target_type=obj.__tablename__, target_id=obj.id,
                                    before=before, after=after, detail=detail)
+
+
+def _dossier_changed(request: Request, p: Principal, **who) -> None:
+    """Báo dịch vụ xếp lịch: hồ sơ vừa đổi, kiểm lại các chuyến đã xếp của phương tiện, người điều khiển hoặc khách hàng này."""
+    request.app.state.scheduling.watch_dossiers(p.actor(), **who)
 
 
 def my_customer(request: Request, p: Principal) -> Customer | None:
@@ -86,6 +92,8 @@ def patch_customer(customer_id: uuid.UUID, body: CustomerPatch, request: Request
         setattr(c, k, v)
     s.commit()
     _audit(request, p, "registry.customer.update", c, before, dump(c))
+    if body.status is not None and body.status != before["status"]:
+        _dossier_changed(request, p, customer_id=c.id)
     return dump(c)
 
 
@@ -236,6 +244,7 @@ def patch_aircraft(aircraft_id: uuid.UUID, body: AircraftPatch, request: Request
         o.flight_mgmt_device_verified = False  # đổi thiết bị: phải xác nhận lại
     s.commit()
     _audit(request, p, "registry.aircraft.update", o, before, dump(o))
+    _dossier_changed(request, p, aircraft_id=o.id)
     return dump(o)
 
 
@@ -336,6 +345,7 @@ def verify_document(document_id: uuid.UUID, body: VerifyIn, request: Request,
     d.verified_by, d.verified_via, d.verified_at = p.user_id, "manual", dt.datetime.now(dt.timezone.utc)
     s.commit()
     _audit(request, p, "registry.document.verify", d, before, dump(d))
+    _dossier_changed(request, p, **{f"{d.owner_type}_id": d.owner_id})
     return dump(d)
 
 
@@ -412,17 +422,18 @@ def record_conformance(aircraft_id: uuid.UUID, body: ConformanceIn, request: Req
     s.add(r)
     s.commit()
     _audit(request, p, "registry.conformance.record", r, after=dump(r))
+    _dossier_changed(request, p, aircraft_id=o.id)
     return dump(r)
 
 
 @router.get("/aircraft/{aircraft_id}/conformance")
 def list_conformance(aircraft_id: uuid.UUID, request: Request, p: Principal = Depends(require(*OWN_OR_ALL)),
                      s: Session = Depends(get_session)) -> dict:
-    """Kết quả CT-1…8 đã ghi của phương tiện, mới nhất trước."""
+    """Kết quả CT-1…8 đã ghi của phương tiện, mới nhất trước: dòng đầu tiên của mỗi bài là kết quả đang tính vào hồ sơ."""
     o = _get(s, Aircraft, aircraft_id)
     check_own(request, p, o.customer_id)
     rows = s.scalars(select(ConformanceResult).where(ConformanceResult.aircraft_id == o.id)
-                     .order_by(ConformanceResult.tested_at.desc(), ConformanceResult.test)).all()
+                     .order_by(*latest_ct_first())).all()
     return {"items": [dump(r) for r in rows]}
 
 

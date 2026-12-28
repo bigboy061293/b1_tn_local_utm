@@ -159,7 +159,8 @@ xếp bằng duyệt chiếm chỗ như mọi khung đã xếp khác.
 
 1. Kiểm lại mọi số tạm và yêu cầu đang chờ; thiếu thì chặn và ghi lý do.
 2. Xếp theo thứ tự: **nhóm ưu tiên → quyền đặt lại còn hạn → hạng khách hàng A, B, C → thời điểm đến**.
-3. Giới hạn: chỉ khối đang mở; **mỗi khối 1 chuyến mỗi khung; toàn hành lang tối đa 2 chuyến mỗi khung**.
+3. Giới hạn: chỉ khối đang mở; **mỗi khối 1 chuyến mỗi khung; toàn hành lang tối đa 2 chuyến mỗi khung**; một phương tiện hoặc
+   một người điều khiển không có hai chuyến cùng giờ, kể cả một chuyến hành lang và một chuyến bay khu vực.
 4. Khung được xếp tạo chuyến bay ở trạng thái "đã xếp lịch", chờ cho phép cất cánh. Mọi quyết định và lý do được lưu kèm mã băm
    đầu vào để giải trình.
 
@@ -171,6 +172,7 @@ lại khung đã xếp cho người khác; chỉ nhiệm vụ an ninh – quốc
 |---|---|---|
 | Khối đã xếp cho yêu cầu ưu tiên hơn (`BLOCK_TAKEN`) | Yêu cầu khác đứng trước theo thứ tự xếp | Chọn khung, ngày khác |
 | Hành lang đủ 2 chuyến (`CORRIDOR_FULL`) | Đã có 2 chuyến trong khung trên toàn hành lang | Chọn khung khác |
+| Phương tiện, người điều khiển đã có chuyến khác cùng giờ (`AIRCRAFT_BUSY`, `PILOT_BUSY`) | Chuyến kia đã xếp, ở khối khác hoặc bay khu vực | Chọn giờ khác, hoặc đổi phương tiện, người điều khiển |
 | Khối chưa mở (`BLOCK_CLOSED`) | Khối chưa được mở cho đặt lịch | Chọn khối đang mở |
 | Hồ sơ chưa đủ (`INELIGIBLE`) | Một mã chặn ở [Mục 3.4](#34-đặt-lịch-bay-khách-hàng) | Bổ sung, bấm "Kiểm lại hồ sơ" |
 | Không qua xác nhận cuối T − 3 (`FINAL_CHECK_FAILED`) | Thiếu bảo hiểm hoặc hồ sơ hết hạn | Bổ sung, đặt lại |
@@ -182,6 +184,11 @@ lại khung đã xếp cho người khác; chỉ nhiệm vụ an ninh – quốc
 ![Thao tác qua API: khách khác đặt cùng khung, Trưởng bộ phận chạy kỳ xếp lịch](../huong-dan-su-dung/img/api-xep-lich.jpg)
 
 ![Kết quả trên Cổng: xếp được một phần](../huong-dan-su-dung/img/portal-xep-mot-phan.jpg)
+
+**Hồ sơ hỏng sau khi đã xếp.** CT không đạt, giấy tờ bị từ chối hoặc hết hạn, khách bị tạm ngừng, đổi cấu hình: B1 kiểm lại ngay khi
+hồ sơ đổi và ở mỗi kỳ xếp lịch, kể cả sau mốc T − 3. Lịch vẫn giữ, khách nhận thông báo, và Trưởng bộ phận thấy chuyến trong bảng
+**Chuyến đã xếp nhưng hồ sơ không còn đủ** ở đầu thẻ "Việc cần làm" (`/ops/registry`). Chưa bổ sung đủ thì chuyến không được cho
+phép cất cánh ([Mục 4.3](04-Vung-troi-va-cho-phep-cat-canh.md#43-cho-phép-cất-cánh-cán-bộ-an-toàn-bay-trực-ban-hoặc-trưởng-bộ-phận)); muốn trả khung thì bấm **Từ chối…**.
 
 **Xác nhận lần cuối T − 3 ngày làm việc:** B1 kiểm lại hồ sơ kèm bảo hiểm; thiếu thì huỷ khung, huỷ chuyến, ghi lý do và báo
 khách. **Thông báo** hiện ở trang Tổng quan của Cổng: đã nhận yêu cầu, hồ sơ chưa đủ, đã xếp hay không, huỷ ở lần xác nhận cuối,
