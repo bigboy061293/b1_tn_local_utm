@@ -1,5 +1,6 @@
 // Trang vận hành – Vùng trời (F-03): bản đồ trạng thái khối cập nhật theo luồng sự kiện, kế hoạch kích hoạt, gói dữ liệu, hiệp đồng.
 import { accessToken, init, login, logout } from "./auth.js";
+import { errorText } from "./forms.js";
 import { ROLES, shareMe } from "./roles.js";
 
 const main = document.getElementById("main");
@@ -18,8 +19,7 @@ async function api(path, opts = {}) {
   if (opts.raw) { if (!r.ok) throw new Error(`lỗi ${r.status}`); return r; }
   const data = await r.json().catch(() => null);
   if (!r.ok) {
-    const d = data?.detail;
-    throw new Error(Array.isArray(d) ? d.map((x) => `${x.loc?.slice(-1)[0]}: ${x.msg}`).join("; ") : (d?.message || d || `lỗi ${r.status}`));
+    throw new Error(errorText(data?.detail, r.status));
   }
   return data;
 }

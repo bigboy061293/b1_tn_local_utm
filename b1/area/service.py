@@ -35,6 +35,7 @@ from b1.area.models import OperatingArea
 from b1.audit.service import Actor, AuditService
 from b1.registry.service import Missing
 from b1.scheduling.calendar import TZ, Params
+from b1.scheduling.models import RequestItem
 from b1.scheduling.service import ItemIn, RequestError
 
 
@@ -371,11 +372,13 @@ class AreaService:
             self.audit.record(actor, "area.request.submit", "rejected", target_type="customer", target_id=customer_id,
                               detail={"problems": chk.problems, "declared": spec.declared()})
             raise RequestError("; ".join(chk.problems))
+        touches = self._touching([Volume(geo.outer_ring(chk.polygon), spec.floor_m, spec.ceiling_m)], self.scheduling.params())
         block_id = f"{AREA_PREFIX}{uuid.uuid4().hex[:8]}"
         items = [ItemIn(w.starts_at.astimezone(TZ).date(), -1, w.starts_at, w.ends_at) for w in spec.windows]
         r, missing = self.scheduling.submit(actor, customer_id, aircraft_id=aircraft_id, pilot_id=pilot_id,
                                             priority_group=priority_group, bvlos=bvlos, block_ids=[block_id], items=items,
-                                            now=now, kind="area", extra_missing=miss, priority_basis=priority_basis)
+                                            now=now, kind="area", extra_missing=miss, priority_basis=priority_basis,
+                                            touches=touches)
         with self.sm() as s:
             a = OperatingArea(block_id=block_id, request_id=r.id, customer_id=customer_id, name=spec.name.strip()[:80],
                               geometry=chk.polygon, declared=spec.declared(), floor_m=spec.floor_m, floor_ref="AGL",
@@ -411,7 +414,8 @@ class AreaService:
             raise RequestError("; ".join(chk.problems))
         before = self._out(a)
         items = [ItemIn(w.starts_at.astimezone(TZ).date(), -1, w.starts_at, w.ends_at) for w in spec.windows]
-        r = self.scheduling.amend_area(actor, request_id, items)
+        r = self.scheduling.amend_area(actor, request_id, items, self._touching(
+            [Volume(geo.outer_ring(chk.polygon), spec.floor_m, spec.ceiling_m)], self.scheduling.params()))
         with self.sm() as s:
             a = s.get(OperatingArea, a.id, with_for_update=True)
             a.name, a.geometry, a.declared = spec.name.strip()[:80], chk.polygon, spec.declared()
@@ -489,9 +493,11 @@ class AreaService:
         return out
 
     def corridor_blocks_touching(self, block_ids: list[str], p: Params | None = None) -> list[str]:
-        """Khối hành lang không tách biệt với vùng bay khu vực (để xét nhiệm vụ an ninh – quốc phòng trên khối đó)."""
-        p = p or self.scheduling.params()
-        mine = [v for v in (self.volume(b) for b in block_ids if is_area_block(b)) if v is not None]
+        """Khối hành lang không tách biệt với vùng bay khu vực (để xét nhiệm vụ an ninh – quốc phòng và hạn mức tuần trên khối đó)."""
+        return self._touching([v for v in (self.volume(b) for b in block_ids if is_area_block(b)) if v is not None],
+                              p or self.scheduling.params())
+
+    def _touching(self, mine: list[Volume], p: Params) -> list[str]:
         out = []
         for bid, b in self.airspace.block_extents().items():
             if b.get("kind") == "area":
@@ -514,6 +520,14 @@ class AreaService:
             if v is not None and any(not self.separated(v, t, p) for t in theirs):
                 out.append(bid)
         return sorted(out)
+
+    def quota_problems(self, customer_id: uuid.UUID, polygon: dict, spec: AreaSpec) -> list[str]:
+        """Khách sẽ vượt mức khung mỗi tuần trên khối hành lang mà vùng chạm (báo trước khi nộp; nộp và xếp lịch kiểm lại)."""
+        p = self.scheduling.params()
+        touches = self._touching([Volume(geo.outer_ring(polygon), spec.floor_m, spec.ceiling_m)], p)
+        its = [RequestItem(day=w.starts_at.astimezone(TZ).date(), slot=-1, starts_at=w.starts_at, ends_at=w.ends_at) for w in spec.windows]
+        with self.sm() as s:
+            return self.scheduling.quota_problems(s, customer_id, "area", touches, its, p)
 
     def materialize(self, actor: Actor, block_id: str, start: dt.datetime, end: dt.datetime) -> None:
         """Vùng vừa được xếp lịch: tạo (hoặc nới khung hiệu lực của) khối loại area trong dịch vụ vùng trời."""

@@ -1,6 +1,7 @@
 // Xin cấp tài khoản B1 (F-12). Người dùng đã đăng nhập ở bên cấp danh tính nhưng chưa có tài khoản B1 gửi yêu cầu ở đây;
 // kỹ sư công nghệ thông tin duyệt ở /ops/accounts. Gửi yêu cầu không tự cho quyền gì.
 import { accessToken, init, login, logout } from "./auth.js";
+import { errorText } from "./forms.js";
 import { REG_STATUS, ROLES, roleName } from "./roles.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -16,9 +17,8 @@ async function call(path, opts = {}) {
   const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` },
                                 body: opts.body ? JSON.stringify(opts.body) : undefined });
   const data = await r.json().catch(() => null);
-  const d = data?.detail;
   return { ok: r.ok, status: r.status, data,
-           error: Array.isArray(d) ? d.map((x) => `${x.loc?.slice(-1)[0]}: ${x.msg}`).join("; ") : d || `lỗi ${r.status}` };
+           error: errorText(data?.detail, r.status) };
 }
 
 const GROUPS = { staff: "Cán bộ hành lang", customer: "Khách hàng", oversight: "Cơ quan quản lý, kiểm toán" };

@@ -3,7 +3,7 @@
 // Yêu cầu không được duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp. Mọi thao tác ghi cần MFA, có nhật ký.
 import { accessToken, init, login, logout } from "./auth.js";
 import { shareMe } from "./roles.js";
-import { sendOnce, vietnameseHints } from "./forms.js";
+import { errorText, sendOnce, vietnameseHints } from "./forms.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const main = $("#main"), dlg = $("#dlg");
@@ -41,7 +41,7 @@ async function send(path, opts) {
   const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` },
                                 body: opts.body ? JSON.stringify(opts.body) : undefined });
   const data = await r.json().catch(() => null);
-  if (!r.ok) { const d = data?.detail; throw new Error(Array.isArray(d) ? d.map((x) => `${x.loc?.slice(-1)[0]}: ${x.msg}`).join("; ") : d || `lỗi ${r.status}`); }
+  if (!r.ok) throw new Error(errorText(data?.detail, r.status));
   return data;
 }
 

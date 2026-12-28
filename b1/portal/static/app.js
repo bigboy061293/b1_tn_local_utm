@@ -1,7 +1,7 @@
 import { init, login, logout, accessToken } from "./auth.js";
 import { ROLES } from "./roles.js";
 import { areaPage } from "./area.js";
-import { sendOnce, vietnameseHints } from "./forms.js";
+import { errorText, sendOnce, vietnameseHints } from "./forms.js";
 
 // ---------- tiện ích ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -52,8 +52,7 @@ async function send(path, opts) {
                                 body: opts.body && typeof opts.body !== "string" ? JSON.stringify(opts.body) : opts.body });
   const data = r.status === 204 ? null : await r.json().catch(() => null);
   if (!r.ok) {
-    const d = data?.detail;
-    throw new Error(Array.isArray(d) ? d.map((x) => `${x.loc?.slice(-1)[0]}: ${x.msg}`).join("; ") : d || `lỗi ${r.status}`);
+    throw new Error(errorText(data?.detail, r.status));
   }
   return data;
 }
@@ -90,7 +89,7 @@ const pages = {
       <div class="quick"><a class="button primary" href="#/new">Đặt lịch bay</a><a class="button" href="#/area">Bay khu vực</a>
         <a class="button" href="#/requests">Yêu cầu của tôi</a></div>
       ${todo.length ? `<div class="card todo"><h2>Cần bạn bổ sung</h2>${todo.map((x) => `<a class="todorow" href="#/requests/${x.id}">
-        <span class="mono">${esc(x.queue_no)}</span> ${badge(x.status)}<small>${x.missing?.length ? `Thiếu ${x.missing.length} mục hồ sơ` : "Giữ chỗ tạm, cần hoàn tất hồ sơ"}${x.hold_until ? ` trước ${fmtTime(x.hold_until)}` : ""}</small></a>`).join("")}</div>` : ""}
+        <span class="mono">${esc(x.queue_no)}</span> ${badge(x.status)}<small>${x.missing?.length ? `Thiếu ${x.missing.length} mục hồ sơ` : "Giữ số thứ tự, chưa giữ khung bay; cần hoàn tất hồ sơ"}${x.hold_until ? ` trước ${fmtTime(x.hold_until)}` : ""}</small></a>`).join("")}</div>` : ""}
       <div class="card stats"><div><b>${esc(customer.tier)}</b><span>Hạng khách hàng</span></div>
         <a href="#/requests"><b>${active.length}</b><span>Yêu cầu đang theo dõi</span></a>
         <div><b id="unread"></b><span>Thông báo chưa đọc</span></div></div>
@@ -223,6 +222,7 @@ const pages = {
     });
     $("#back").addEventListener("click", () => go(Math.max(1, Number(f.dataset.step) - 1)));
     $("#steps").addEventListener("click", (e) => { const li = e.target.closest("li.done"); if (li) go(Number(li.dataset.s)); });
+    let choose = !last.aircraft_id;  // chỉ chọn giúp một lần khi mở trang, không bao giờ đổi phương tiện khách đã chọn
     // Phương tiện đủ hồ sơ đứng đầu danh sách; phương tiện còn thiếu vẫn chọn được nhưng chỉ nhận số tạm.
     async function readiness() {
       const day = f.from.min, pilot = f.pilot_id.value;
@@ -233,12 +233,13 @@ const pages = {
       const sorted = [...usable].sort((x, y) => ok.get(y.id) - ok.get(x.id));
       f.aircraft_id.innerHTML = `<optgroup label="Đủ hồ sơ">${sorted.filter((a) => ok.get(a.id)).map((a) => opt(a.id, `${esc(a.model || "")} · ${esc(a.uas_id)}`, a.id === cur)).join("")}</optgroup>`
         + (sorted.some((a) => !ok.get(a.id)) ? `<optgroup label="Còn thiếu hồ sơ (chỉ nhận số tạm)">${sorted.filter((a) => !ok.get(a.id)).map((a) => opt(a.id, `${esc(a.model || "")} · ${esc(a.uas_id)} · thiếu hồ sơ`, a.id === cur)).join("")}</optgroup>` : "");
-      if (!ok.get(cur) && !last.aircraft_id) { const first = sorted.find((a) => ok.get(a.id)); if (first) f.aircraft_id.value = first.id; }
+      if (!ok.get(cur) && choose) { const first = sorted.find((a) => ok.get(a.id)); if (first) f.aircraft_id.value = first.id; }
+      choose = false;
       const now = ok.get(f.aircraft_id.value);
       $("#acNote").textContent = now ? "" : "Phương tiện này còn thiếu hồ sơ với người lái đã chọn: yêu cầu chỉ nhận số tạm.";
     }
     f.pilot_id.addEventListener("change", readiness);
-    f.aircraft_id.addEventListener("change", () => readiness());
+    f.aircraft_id.addEventListener("change", () => { choose = false; readiness(); });
     ["from", "ndays", "aircraft_id", "pilot_id", "bvlos"].forEach((n) => f[n].addEventListener("change", n === "from" || n === "ndays" ? grid : check));
     f.querySelectorAll("input[name=block]").forEach((x) => x.addEventListener("change", grid));
     f.priority_group.addEventListener("change", () => {

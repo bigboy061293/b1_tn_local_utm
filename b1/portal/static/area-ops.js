@@ -1,6 +1,7 @@
 // Vận hành – Bay khu vực ngoài hành lang trên bản đồ vệ tinh: khối hành lang, vùng khu vực đã xếp lịch 7 ngày tới, chuyến đang bay với
 // toạ độ hiện tại (cập nhật mỗi giây từ /v1/live), ô toạ độ con trỏ và vị trí của máy đang dùng.
 import { accessToken, init, login, logout } from "./auth.js";
+import { errorText } from "./forms.js";
 import { shareMe } from "./roles.js";
 import { L, fmtLatLng, ringLatLngs, satMap } from "./satmap.js";
 
@@ -17,7 +18,7 @@ async function api(path) {
   if (!tok) { await login(); throw new Error("cần đăng nhập"); }
   const r = await fetch(path, { headers: { Authorization: `Bearer ${tok}` } });
   const data = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(data?.detail || `lỗi ${r.status}`);
+  if (!r.ok) throw new Error(errorText(data?.detail, r.status));
   return data;
 }
 
