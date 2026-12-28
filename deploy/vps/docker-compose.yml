@@ -19,6 +19,9 @@ x-b1-env: &b1env
   # `b1ctl.sh mfa off` thêm pwd vào đây để tạm cho đăng nhập chỉ bằng mật khẩu; `mfa on` trả về mặc định
   B1_MFA_AMR_VALUES: '${B1_MFA_AMR_VALUES:-["mfa","otp","hwk","swk"]}'
   B1_SIGNING_KEY_FILE: /run/b1/signing_key.pem
+  # Thông báo đẩy: b1ctl tạo khoá một lần (install và update); địa chỉ liên hệ gửi cho dịch vụ đẩy của trình duyệt
+  B1_VAPID_KEY_FILE: /run/b1/vapid.pem
+  B1_VAPID_SUBJECT: mailto:${B1_ACME_EMAIL:-admin@b1.local}
   B1_TRUSTED_PROXIES: '["172.31.1.10"]'
   B1_I02_CONNECTOR: manual
   B1_RECORDS_STORE: file
@@ -240,7 +243,9 @@ services:
   node-exporter:
     image: prom/node-exporter:v1.9.1
     container_name: b1-node-exporter
-    command: ["--path.rootfs=/host", "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)"]
+    # textfile: b1ctl scheduling-run ghi kết quả kỳ xếp lịch vào đây
+    command: ["--path.rootfs=/host", "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)",
+              "--collector.textfile.directory=/host/var/lib/node-exporter-textfile"]
     pid: host
     volumes:
       - /:/host:ro

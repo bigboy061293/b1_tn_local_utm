@@ -155,6 +155,11 @@ signing_key() {
     log "khoá ký ES256 của B1 (lệnh dừng, bản ghi cho phép cất cánh)"
     openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out "$ETC/secrets/signing_key.pem"
   fi
+  if [ ! -f "$ETC/secrets/vapid.pem" ]; then
+    # Tạo một lần, giữ qua update: đổi khoá thì mọi điện thoại đã đăng ký nhận thông báo đẩy phải đăng ký lại
+    log "khoá VAPID cho thông báo đẩy (Web Push)"
+    openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out "$ETC/secrets/vapid.pem"
+  fi
   # B1 chạy bằng người dùng b1 trong container: chỉ tài khoản đó đọc được bí mật
   chown -R "$uid" "$ETC/secrets" /srv/b1/records /var/lib/b1
   chmod 700 "$ETC/secrets" && find "$ETC/secrets" -type f -exec chmod 600 {} +
@@ -342,11 +347,35 @@ monitoring_setup() {
 }
 
 install_cron() {
+  install -d -m 755 /var/lib/node-exporter-textfile /var/log/b1
   cat > /etc/cron.d/b1-vps <<EOF
 # Gia hạn chứng chỉ Let's Encrypt (certbot tự chạy deploy hook), đóng mốc nhật ký truy vết hằng tháng
 17 3 * * * root [ -d /etc/letsencrypt/live ] && certbot renew -q --webroot -w /var/www/certbot --deploy-hook "$VPS/b1ctl.sh tls-deploy"
 0 6 1 * * root docker exec b1-api python -m b1.admin audit-anchor >> /var/log/b1/audit-anchor.log 2>&1
+# Kỳ xếp lịch 16:00 giờ Việt Nam (09:00 UTC), thứ 2–6; lệnh tự bỏ qua ngày nghỉ trong Cài đặt xếp lịch
+0 9 * * 1-5 root $VPS/b1ctl.sh scheduling-run >> /var/log/b1/scheduling.log 2>&1
 EOF
+  # cron chạy theo múi giờ của máy: giờ trên chỉ đúng khi máy để UTC
+  [ "$(date +%z)" = "+0000" ] || sed -i 's/^0 9 \* \* 1-5 /0 16 * * 1-5 /' /etc/cron.d/b1-vps
+  [ "$(date +%z)" = "+0000" ] || [ "$(date +%z)" = "+0700" ] || log "CẢNH BÁO: máy không để UTC hay +07:00; sửa giờ kỳ xếp lịch trong /etc/cron.d/b1-vps"
+}
+
+# Chạy kỳ xếp lịch (cron gọi lúc 16:00 thứ 2–6). Ghi kết quả cho node-exporter để Prometheus cảnh báo khi lỗi hoặc không chạy.
+cmd_scheduling_run() {
+  need_root
+  local tf=/var/lib/node-exporter-textfile rc=0
+  install -d -m 755 "$tf"
+  echo "$(date -u +%FT%TZ) kỳ xếp lịch"
+  docker exec -e TZ=Asia/Ho_Chi_Minh b1-api python -m b1.scheduling.cron || rc=$?
+  {
+    echo "# HELP b1_scheduling_cron_last_run_timestamp_seconds Lần cuối cron gọi kỳ xếp lịch"
+    echo "# TYPE b1_scheduling_cron_last_run_timestamp_seconds gauge"
+    echo "b1_scheduling_cron_last_run_timestamp_seconds $(date +%s)"
+    echo "# HELP b1_scheduling_cron_last_exit_code Mã thoát của lần chạy cuối (0 là được)"
+    echo "# TYPE b1_scheduling_cron_last_exit_code gauge"
+    echo "b1_scheduling_cron_last_exit_code $rc"
+  } > "$tf/b1_scheduling.prom.$$" && mv "$tf/b1_scheduling.prom.$$" "$tf/b1_scheduling.prom"
+  return $rc
 }
 
 cmd_admin_user() {
@@ -577,8 +606,17 @@ cmd_update() {
   if [ -d "$REPO/.git" ]; then git -C "$REPO" pull --ff-only
   else log "$REPO không phải bản git: dùng mã đang có (chép bản mới vào đây trước khi update)"; fi
   docker build -q -t "b1-api:$(envget B1_VERSION)" "$REPO" >/dev/null
+  signing_key      # tạo khoá còn thiếu (VAPID với bản cài cũ), giữ khoá đã có
   monitoring_setup
+  install_cron
+  local conf; conf=$(sha256sum "$REPO/deploy/backup/postgresql-backup.conf" | cut -c1-64)
   compose up -d
+  # postgresql-backup.conf gắn vào container theo tệp: thay mã nguồn thì phải khởi động lại CSDL mới đọc bản mới
+  if [ -f "$ETC/.pg-backup-conf.sha" ] && [ "$(cat "$ETC/.pg-backup-conf.sha")" != "$conf" ]; then
+    log "cấu hình lưu trữ WAL đổi: khởi động lại b1-db"
+    compose restart db
+  fi
+  echo "$conf" > "$ETC/.pg-backup-conf.sha"
 }
 
 case ${1:-} in
@@ -598,5 +636,6 @@ case ${1:-} in
   mfa) cmd_mfa "${2:-}";;
   user) [ $# -ge 5 ] || die "user <tên đăng nhập> \"Họ tên\" --role <vai trò> [--org \"Tên đơn vị\"]"; shift; cmd_user "$@";;
   test-users) cmd_test_users;;
+  scheduling-run) cmd_scheduling_run;;
   *) sed -n '2,15p' "$0"; exit 1;;
 esac

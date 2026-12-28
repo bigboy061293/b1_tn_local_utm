@@ -45,3 +45,14 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "Không đọc được số liệu máy chủ (node-exporter)"
+      - alert: B1SchedulingRunFailed
+        expr: b1_scheduling_cron_last_exit_code{job="node"} != 0
+        labels: {severity: critical}
+        annotations:
+          summary: "Kỳ xếp lịch 16:00 lỗi (mã thoát {{ $value }}). Xem /var/log/b1/scheduling.log; Trưởng bộ phận có thể chạy lại bằng tay"
+      - alert: B1SchedulingRunMissing
+        # thứ 6 16:00 tới thứ 2 16:00 là 72 giờ: quá 74 giờ là đã lỡ ít nhất một ngày làm việc
+        expr: time() - b1_scheduling_cron_last_run_timestamp_seconds{job="node"} > 74 * 3600
+        labels: {severity: critical}
+        annotations:
+          summary: "Cron chưa gọi kỳ xếp lịch quá 74 giờ. Kiểm /etc/cron.d/b1-vps"
