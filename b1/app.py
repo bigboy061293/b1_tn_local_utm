@@ -27,6 +27,7 @@ from b1.opsmon.api import router as opsmon_router
 from b1.opsmon.metrics import Metrics
 from b1.degradation.service import DegradationService
 from b1.db import init_db, make_engine, make_sessionmaker
+from b1.gate import DbGate
 from b1.gateway.api import router as gateway_router
 from b1.identity.api import router as identity_router
 from b1.identity.registration import router as registration_router
@@ -176,6 +177,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.monitor.periodic.append(app.state.rid.tick)
     app.state.metrics = Metrics(app.version)
     app.state.metrics.instrument(app)
+    app.add_middleware(DbGate)
     app.add_middleware(HttpMetrics, metrics=app.state.metrics)
     app.add_middleware(SecurityHeaders, settings=settings)
     app.state.control.listeners.append(app.state.incidents.on_control)

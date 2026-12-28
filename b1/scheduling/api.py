@@ -80,12 +80,11 @@ class CheckBody(BaseModel):
 
 
 @router.post("/check")
-def check(body: CheckBody, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN)),
-          s: Session = Depends(get_session)) -> dict:
+def check(body: CheckBody, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN))) -> dict:
     """Kiểm trước khi nộp: hồ sơ còn thiếu gì cho từng khung đã chọn, cảnh báo trùng giờ và bảo hiểm. Không lưu yêu cầu."""
     c = my_customer(request, p)
-    ac = s.get(Aircraft, body.aircraft_id)
-    if c is None or ac is None or ac.customer_id != c.id:
+    ac = request.app.state.registry.aircraft(body.aircraft_id)
+    if c is None or ac is None or ac["customer_id"] != c.id:
         raise HTTPException(404, "không có phương tiện")
     try:
         missing, warnings = _svc(request).check_draft(c.id, aircraft_id=body.aircraft_id, pilot_id=body.pilot_id, bvlos=body.bvlos,
@@ -93,6 +92,25 @@ def check(body: CheckBody, request: Request, p: Principal = Depends(require(Perm
     except RequestError as e:
         raise HTTPException(422, str(e))
     return {"eligible": not missing, "missing": [m.as_dict() for m in missing], "warnings": warnings}
+
+
+class ReadyBody(BaseModel):
+    pilot_id: uuid.UUID
+    bvlos: bool = True
+    item: ItemBody
+
+
+@router.post("/check-aircraft")
+def check_aircraft(body: ReadyBody, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN))) -> dict:
+    """Phương tiện nào của khách đủ hồ sơ với người điều khiển và khung này: một lượt gọi cho mọi phương tiện đang dùng."""
+    c = my_customer(request, p)
+    if c is None:
+        raise HTTPException(404, "tài khoản chưa gắn với khách hàng")
+    try:
+        ready = _svc(request).ready_aircraft(c.id, body.pilot_id, body.bvlos, ItemIn(body.item.day, body.item.slot))
+    except RequestError as e:
+        raise HTTPException(422, str(e))
+    return {"items": [{"aircraft_id": str(k), "eligible": v} for k, v in ready.items()]}
 
 
 def _late_warnings(request: Request, days: list[dt.date]) -> list[dict]:

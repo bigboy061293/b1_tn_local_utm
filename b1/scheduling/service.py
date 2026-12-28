@@ -263,16 +263,25 @@ class SchedulingService:
     def check_draft(self, customer_id: uuid.UUID, *, aircraft_id: uuid.UUID, pilot_id: uuid.UUID, bvlos: bool, items: list[ItemIn],
                     now: dt.datetime | None = None) -> tuple[list, list[dict]]:
         """Kiểm hồ sơ cho các khung hành lang khách đang chọn, đúng cách kiểm khi nộp, không lưu gì. Trả (thiếu, cảnh báo)."""
-        p = self.params()
-        r = FlightRequest(id=uuid.uuid4(), customer_id=customer_id, aircraft_id=aircraft_id, pilot_id=pilot_id, bvlos=bvlos,
-                          kind="corridor", block_ids=[])
-        its = []
+        r, its = self._draft(customer_id, aircraft_id, pilot_id, bvlos, items)
+        return self._check(r, its, now=now).missing, self._draft_warnings(r, its, now)
+
+    def _draft(self, customer_id: uuid.UUID, aircraft_id: uuid.UUID, pilot_id: uuid.UUID, bvlos: bool,
+               items: list[ItemIn]) -> tuple[FlightRequest, list[RequestItem]]:
+        p, its = self.params(), []
         for i in items:
             if not 0 <= i.slot < len(p.slot_starts):
                 raise RequestError(f"không có khung {i.slot + 1}")
             st, en = slot_window(i.day, i.slot, p)
             its.append(RequestItem(day=i.day, slot=i.slot, starts_at=st, ends_at=en))
-        return self._check(r, its, now=now).missing, self._draft_warnings(r, its, now)
+        return FlightRequest(id=uuid.uuid4(), customer_id=customer_id, aircraft_id=aircraft_id, pilot_id=pilot_id, bvlos=bvlos,
+                             kind="corridor", block_ids=[]), its
+
+    def ready_aircraft(self, customer_id: uuid.UUID, pilot_id: uuid.UUID, bvlos: bool, item: ItemIn) -> dict[uuid.UUID, bool]:
+        """Mỗi phương tiện đang dùng của khách có đủ hồ sơ cho khung này không (kiểm như khi nộp)."""
+        with self.sm() as s:
+            ids = list(s.scalars(select(Aircraft.id).where(Aircraft.customer_id == customer_id, Aircraft.retired.is_(False))))
+        return {a: self._check(*self._draft(customer_id, a, pilot_id, bvlos, [item])).eligible for a in ids}
 
     def _draft_warnings(self, r: FlightRequest, its: list[RequestItem], now: dt.datetime | None) -> list[dict]:
         out = []

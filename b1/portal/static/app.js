@@ -226,9 +226,10 @@ const pages = {
     // Phương tiện đủ hồ sơ đứng đầu danh sách; phương tiện còn thiếu vẫn chọn được nhưng chỉ nhận số tạm.
     async function readiness() {
       const day = f.from.min, pilot = f.pilot_id.value;
-      const res = await Promise.all(usable.map((a) => api("/v1/scheduling/check", { method: "POST",
-        body: { aircraft_id: a.id, pilot_id: pilot, bvlos: f.bvlos.checked, items: [{ day, slot: 0 }] } }).catch(() => null)));
-      const ok = new Map(usable.map((a, i) => [a.id, !!res[i]?.eligible]));
+      const res = await api("/v1/scheduling/check-aircraft", { method: "POST", body: { pilot_id: pilot, bvlos: f.bvlos.checked, item: { day, slot: 0 } } }).catch(() => null);
+      if (!res) return;  // không hỏi được: giữ danh sách như cũ, bước 3 vẫn kiểm hồ sơ
+      const ready = new Map(res.items.map((x) => [x.aircraft_id, x.eligible]));
+      const ok = new Map(usable.map((a) => [a.id, !!ready.get(a.id)]));
       const cur = f.aircraft_id.value;
       const sorted = [...usable].sort((x, y) => ok.get(y.id) - ok.get(x.id));
       f.aircraft_id.innerHTML = `<optgroup label="Đủ hồ sơ">${sorted.filter((a) => ok.get(a.id)).map((a) => opt(a.id, `${esc(a.model || "")} · ${esc(a.uas_id)}`, a.id === cur)).join("")}</optgroup>`
