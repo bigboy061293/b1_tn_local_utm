@@ -4,7 +4,7 @@ from __future__ import annotations
 import pathlib
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 STATIC = pathlib.Path(__file__).resolve().parent / "static"
 router = APIRouter(include_in_schema=False)
@@ -86,3 +86,38 @@ def portal_config(request: Request) -> dict:
     return {"issuer": s.oidc_issuer, "client_id": s.portal_client_id, "api": "",
             "require_mfa": s.require_mfa_all, "mfa_amr": s.mfa_amr_values,
             "map": {"satellite": s.map_satellite_url, "boundaries": s.map_boundaries_url, "attribution": s.map_attribution}}
+
+
+# ---------- cài như ứng dụng (PWA) ----------
+# Hai ứng dụng riêng: Cổng khách hàng (/portal/) và Vận hành (/ops/). Service worker đặt ngay dưới mỗi phạm vi.
+_APPS = {
+    "portal": ("B1 Khách hàng", "B1 KH", "Đặt lịch bay và theo dõi yêu cầu trên hành lang B1 Tây Ninh."),
+    "ops": ("B1 Vận hành", "B1 VH", "Theo dõi chuyến bay, cảnh báo và hồ sơ của bộ phận quản lý hành lang B1."),
+}
+_ICONS = [{"src": "/portal/static/icons/b1-192.png", "sizes": "192x192", "type": "image/png"},
+          {"src": "/portal/static/icons/b1-512.png", "sizes": "512x512", "type": "image/png"},
+          {"src": "/portal/static/icons/b1-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]
+
+
+def _manifest(app: str) -> JSONResponse:
+    name, short, desc = _APPS[app]
+    return JSONResponse({"name": name, "short_name": short, "description": desc, "lang": "vi", "id": f"/{app}/",
+                         "start_url": f"/{app}/", "scope": f"/{app}/", "display": "standalone", "background_color": "#f4f6f8",
+                         "theme_color": "#0b5c8a", "icons": _ICONS}, media_type="application/manifest+json",
+                        headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/portal/manifest.webmanifest")
+def portal_manifest() -> JSONResponse:
+    return _manifest("portal")
+
+
+@router.get("/ops/manifest.webmanifest")
+def ops_manifest() -> JSONResponse:
+    return _manifest("ops")
+
+
+@router.get("/portal/sw.js")
+@router.get("/ops/sw.js")
+def service_worker() -> FileResponse:
+    return FileResponse(STATIC / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})

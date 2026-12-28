@@ -36,7 +36,9 @@ from b1.monitoring.service import MonitorService
 from b1.netrid.api import device_router as netrid_device_router
 from b1.netrid.api import router as netrid_router
 from b1.netrid.service import NetridService
+from b1.notify.api import push_router
 from b1.notify.api import router as notify_router
+from b1.notify.push import PushService
 from b1.notify.service import NotifyService
 from b1.operations.api import duty_router, weather_router
 from b1.operations.api import router as operations_router
@@ -103,7 +105,9 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.registry = RegistryService(app.state.sessionmaker)
     app.state.i02 = i02.make(settings.i02_connector, settings.i02_mock_file)
     app.state.operations = OperationsService(app.state.sessionmaker)
-    app.state.notify = NotifyService(app.state.sessionmaker)
+    app.state.push = PushService(app.state.sessionmaker, settings.vapid_key_file, settings.vapid_subject,
+                                 create=settings.deployment != "production")
+    app.state.notify = NotifyService(app.state.sessionmaker, app.state.push)
     app.state.scheduling = SchedulingService(app.state.sessionmaker, app.state.registry, app.state.operations, app.state.audit,
                                              app.state.notify)
     app.state.airspace = AirspaceService(app.state.sessionmaker, app.state.audit)
@@ -113,6 +117,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.state.monitor = MonitorService(app.state.sessionmaker, settings, app.state.audit, app.state.airspace, app.state.operations)
     app.state.surveillance = SurveillanceService(app.state.sessionmaker, settings, app.state.monitor, app.state.airspace)
     app.state.monitor.surveillance = app.state.surveillance
+    app.state.monitor.push = app.state.push
     app.state.telemetry = TelemetryService(app.state.sessionmaker, settings, app.state.operations, app.state.monitor)
     app.state.ctsessions = CtService(app.state.sessionmaker, app.state.registry, app.state.monitor, app.state.audit)
     app.state.commands = CommandService(app.state.sessionmaker, settings, app.state.signer, app.state.monitor, app.state.audit)
@@ -182,6 +187,7 @@ def create_app(settings: Settings | None = None, *, create_schema: bool = True) 
     app.include_router(scheduling_router)
     app.include_router(area_router)
     app.include_router(notify_router)
+    app.include_router(push_router)
     app.include_router(gateway_router)
     app.include_router(portal_router)
     app.mount("/portal/static", StaticFiles(directory=PORTAL_STATIC), name="portal-static")

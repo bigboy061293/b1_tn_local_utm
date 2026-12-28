@@ -9,8 +9,9 @@ from b1.notify.models import Notification
 
 
 class NotifyService:
-    def __init__(self, sm: sessionmaker[Session]):
+    def __init__(self, sm: sessionmaker[Session], push=None):
         self.sm = sm
+        self.push = push  # PushService: đẩy thông báo mới tới máy đã bật thông báo của khách
 
     def notify(self, customer_id: uuid.UUID, kind: str, title: str, body: str, *, ref: str | None = None,
                dedup_key: str | None = None) -> bool:
@@ -21,4 +22,6 @@ class NotifyService:
                 dedup_key=dedup_key or str(uuid.uuid4())).on_conflict_do_nothing(index_elements=["dedup_key"])
                 .returning(Notification.id)).first()
             s.commit()
-            return res is not None
+        if res is not None and self.push is not None:
+            self.push.to_customer(customer_id, title[:200], body[:300])
+        return res is not None

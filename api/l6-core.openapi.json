@@ -3141,6 +3141,117 @@
     }
    }
   },
+  "/v1/push/config": {
+   "get": {
+    "tags": [
+     "Thông báo"
+    ],
+    "summary": "Push Config",
+    "description": "Khoá công khai VAPID để trình duyệt đăng ký nhận thông báo đẩy. enabled=false khi máy chủ chưa có khoá.",
+    "operationId": "push_config_v1_push_config_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Push Config V1 Push Config Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/push/subscriptions": {
+   "post": {
+    "tags": [
+     "Thông báo"
+    ],
+    "summary": "Push Subscribe",
+    "description": "Máy này nhận thông báo đẩy. Khách hàng: thông báo của Cổng. Cán bộ có quyền xác nhận cảnh báo: báo động nguy cấp.",
+    "operationId": "push_subscribe_v1_push_subscriptions_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PushSubIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Push Subscribe V1 Push Subscriptions Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/push/subscriptions/remove": {
+   "post": {
+    "tags": [
+     "Thông báo"
+    ],
+    "summary": "Push Unsubscribe",
+    "operationId": "push_unsubscribe_v1_push_subscriptions_remove_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PushUnsubIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Push Unsubscribe V1 Push Subscriptions Remove Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/gateway/v1/applications": {
    "post": {
     "tags": [
@@ -10967,6 +11078,69 @@
      "group"
     ],
     "title": "PriorityBody"
+   },
+   "PushKeys": {
+    "properties": {
+     "p256dh": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 20,
+      "title": "P256Dh"
+     },
+     "auth": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 8,
+      "title": "Auth"
+     }
+    },
+    "type": "object",
+    "required": [
+     "p256dh",
+     "auth"
+    ],
+    "title": "PushKeys"
+   },
+   "PushSubIn": {
+    "properties": {
+     "endpoint": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 10,
+      "pattern": "^https://",
+      "title": "Endpoint"
+     },
+     "keys": {
+      "$ref": "#/components/schemas/PushKeys"
+     },
+     "scope": {
+      "type": "string",
+      "pattern": "^(portal|ops)$",
+      "title": "Scope"
+     }
+    },
+    "type": "object",
+    "required": [
+     "endpoint",
+     "keys",
+     "scope"
+    ],
+    "title": "PushSubIn"
+   },
+   "PushUnsubIn": {
+    "properties": {
+     "endpoint": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 10,
+      "title": "Endpoint"
+     }
+    },
+    "type": "object",
+    "required": [
+     "endpoint"
+    ],
+    "title": "PushUnsubIn"
    },
    "RecordIn": {
     "properties": {

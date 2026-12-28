@@ -23,3 +23,19 @@ class Notification(Base):
     dedup_key: Mapped[str] = mapped_column(String(200))  # tránh gửi trùng (ví dụ cùng một lần nhắc)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     read_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PushSubscription(Base):
+    """Máy đã bật thông báo đẩy (Web Push). scope: portal (khách hàng) hoặc ops (cán bộ).
+    can_ack: cán bộ có quyền xác nhận cảnh báo lúc đăng ký, chỉ những máy này nhận cảnh báo nguy cấp."""
+    __tablename__ = "push_subscription"
+    __table_args__ = (UniqueConstraint("endpoint"), {"schema": "notify"})
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    scope: Mapped[str] = mapped_column(String(10))
+    can_ack: Mapped[bool] = mapped_column(default=False)
+    endpoint: Mapped[str] = mapped_column(String(1000))
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

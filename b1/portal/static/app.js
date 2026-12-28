@@ -91,11 +91,9 @@ const pages = {
         <a class="button" href="#/requests">Yêu cầu của tôi</a></div>
       ${todo.length ? `<div class="card todo"><h2>Cần bạn bổ sung</h2>${todo.map((x) => `<a class="todorow" href="#/requests/${x.id}">
         <span class="mono">${esc(x.queue_no)}</span> ${badge(x.status)}<small>${x.missing?.length ? `Thiếu ${x.missing.length} mục hồ sơ` : "Giữ chỗ tạm, cần hoàn tất hồ sơ"}${x.hold_until ? ` trước ${fmtTime(x.hold_until)}` : ""}</small></a>`).join("")}</div>` : ""}
-      <div class="grid2">
-        <div class="card"><div class="muted">Hạng khách hàng</div><div style="font-size:24px;font-weight:700">${esc(customer.tier)}</div></div>
-        <div class="card"><div class="muted">Yêu cầu đang theo dõi</div><div style="font-size:24px;font-weight:700">${active.length}</div></div>
-        <div class="card"><div class="muted">Thông báo chưa đọc</div><div id="unread" style="font-size:24px;font-weight:700"></div></div>
-      </div>
+      <div class="card stats"><div><b>${esc(customer.tier)}</b><span>Hạng khách hàng</span></div>
+        <a href="#/requests"><b>${active.length}</b><span>Yêu cầu đang theo dõi</span></a>
+        <div><b id="unread"></b><span>Thông báo chưa đọc</span></div></div>
       <div class="inline" style="justify-content:space-between"><h2>Thông báo</h2><button id="readall">Đánh dấu đã đọc hết</button></div>
       ${n.items.length ? [...groups].map(([k, l]) => `${one(l[0])}${l.length > 1 ? `<details class="older"><summary>${l.length - 1} thông báo trước của ${esc(k)}</summary>${l.slice(1).map(one).join("")}</details>` : ""}`).join("")
         : `<p class="muted">Chưa có thông báo.</p>`}`;
@@ -127,20 +125,28 @@ const pages = {
     const lateNote = start > tomorrow ? `<div class="alert warn">Đã qua giờ chốt ${esc(av0.run_time || "16:00")} của kỳ xếp lịch hôm nay, hoặc hôm nay là ngày nghỉ.
       Kỳ xếp lịch tự động kế tiếp chỉ xếp được khung từ ngày ${fmtDate(`${start}T12:00:00`)}; khung sớm hơn sẽ không được xếp.
       Cần bay sớm hơn thì liên hệ Trưởng bộ phận quản lý hành lang.</div>` : "";
+    // Ba bước: 1 phương tiện và người lái, 2 khối và ngày, 3 xác nhận. Nút đi tiếp và nút gửi luôn ở đáy màn hình.
+    // Lựa chọn lần trước (phương tiện, người lái, nhóm, hình thức, khối) nhớ trên máy này.
+    const last = JSON.parse(localStorage.getItem("b1.portal.lastBooking") || "{}");
+    const opt = (v, t, sel) => `<option value="${v}" ${sel ? "selected" : ""}>${t}</option>`;
     main.innerHTML = `<h1>Đặt lịch bay</h1>
-      <form class="card" id="f">
+      <ol class="steps" id="steps"><li data-s="1">Phương tiện, người lái</li><li data-s="2">Khối và ngày</li><li data-s="3">Xác nhận</li></ol>
+      <form class="card wizard" id="f" data-step="1">
+        <fieldset class="step" data-s="1"><legend>Bước 1. Phương tiện và người lái</legend>
         <div class="grid2">
-          <div><label>Phương tiện bay</label><select name="aircraft_id" required>${usable.map((a) => `<option value="${a.id}">${esc(a.model || "")} · ${esc(a.uas_id)}</option>`).join("")}</select></div>
-          <div><label>Người điều khiển</label><select name="pilot_id" required>${pilots.map((p) => `<option value="${p.id}">${esc(p.full_name)}</option>`).join("")}</select></div>
-          <div><label>Nhóm ưu tiên (Phụ lục 05)</label><select name="priority_group">${[1, 2, 3, 4].map((g) => `<option ${g === 3 ? "selected" : ""}>${g}</option>`).join("")}</select></div>
+          <div><label>Phương tiện bay</label><select name="aircraft_id" required>${usable.map((a) => opt(a.id, `${esc(a.model || "")} · ${esc(a.uas_id)}`, a.id === last.aircraft_id)).join("")}</select>
+            <small class="muted" id="acNote"></small></div>
+          <div><label>Người điều khiển</label><select name="pilot_id" required>${pilots.map((p) => opt(p.id, esc(p.full_name), p.id === last.pilot_id)).join("")}</select></div>
+          <div><label>Nhóm ưu tiên (Phụ lục 05)</label><select name="priority_group">${[1, 2, 3, 4].map((g) => `<option ${g === (last.priority_group || 3) ? "selected" : ""}>${g}</option>`).join("")}</select></div>
           <div id="basisBox" hidden><label>Căn cứ xin nhóm 1 hoặc 2 (công văn, nhiệm vụ…) *</label><input name="priority_basis" minlength="5" maxlength="300">
             <small class="muted">Trưởng bộ phận xác nhận thì nhóm này mới được tính; chưa xác nhận thì xét như nhóm 3.</small></div>
-          <div><label>Hình thức bay</label><div class="inline"><label><input type="checkbox" name="bvlos" checked> Ngoài tầm nhìn</label></div></div>
-        </div>
+          <div><label>Hình thức bay</label><div class="inline"><label><input type="checkbox" name="bvlos" ${last.bvlos === false ? "" : "checked"}> Ngoài tầm nhìn</label></div></div>
+        </div></fieldset>
+        <fieldset class="step" data-s="2"><legend>Bước 2. Khối và ngày</legend>
         <h2>Khối</h2>
         <div class="inline">${["block-1", "block-2", "block-3", "block-4"].map((b, i) => {
-          const open = params.open_blocks.includes(b);
-          return `<label><input type="checkbox" name="block" value="${b}" ${open ? "" : "disabled"} ${i === 0 && open ? "checked" : ""}> Khối ${i + 1}${open ? "" : " (chưa mở)"}</label>`; }).join("")}</div>
+          const open = params.open_blocks.includes(b), want = last.block_ids ? last.block_ids.includes(b) : i === 0;
+          return `<label><input type="checkbox" name="block" value="${b}" ${open ? "" : "disabled"} ${want && open ? "checked" : ""}> Khối ${i + 1}${open ? "" : " (chưa mở)"}</label>`; }).join("")}</div>
         <h2>Khung bay</h2>
         <div class="inline">
           <div><label>Từ ngày</label><input type="date" name="from" value="${start}" min="${start}" max="${addDays(tomorrow, params.booking_window_days - 1)}"></div>
@@ -149,9 +155,12 @@ const pages = {
         ${lateNote}
         <p class="muted">Chọn khung trong bảng. Mỗi khung ${params.slot_hours} giờ. Ô xám là khung đã kín. Mỗi khách giữ tối đa
           ${params.max_slots_per_customer_week} khung mỗi tuần trên một khối, tính cả yêu cầu đang chờ.</p>
-        <div id="grid"></div>
-        <div id="check"></div>
-        <p><button class="primary" id="submit" type="submit">Gửi yêu cầu</button></p>
+        <div id="grid"></div></fieldset>
+        <fieldset class="step" data-s="3"><legend>Bước 3. Xác nhận</legend>
+        <div id="summary"></div>
+        <div id="check"></div></fieldset>
+        <div class="wizbar"><button type="button" id="back">Quay lại</button><span id="wizinfo" class="muted"></span>
+          <button type="button" class="primary" id="next">Tiếp</button><button class="primary" id="submit" type="submit">Gửi yêu cầu</button></div>
       </form><div id="result"></div>`;
     const f = $("#f"), picked = new Set();
     const items = () => [...picked].map((k) => ({ day: k.split("|")[0], slot: Number(k.split("|")[1]) }));
@@ -174,7 +183,7 @@ const pages = {
           return `<td><button type="button" class="slot ${free ? "free" : "taken"} ${picked.has(k) ? "picked" : ""}" data-k="${k}" ${free ? "" : "disabled"}>
             ${picked.has(k) ? "Đã chọn" : free ? "Còn trống" : blocks().some((b) => x.area_blocks?.includes(b)) ? "Kín (bay khu vực)" : "Đã kín"}${x.waiting_items ? `<br><small>${x.waiting_items} đang chờ</small>` : ""}</button></td>`; }).join("")}</tr>`).join("")}</table>`;
       $("#grid").querySelectorAll(".slot.free").forEach((b) => b.addEventListener("click", () => { picked.has(b.dataset.k) ? picked.delete(b.dataset.k) : picked.add(b.dataset.k); grid(); }));
-      check();
+      info(); check();
     }
     async function check() {
       const box = $("#check"), seq = ++checkSeq;
@@ -187,6 +196,49 @@ const pages = {
           ${params.provisional_hold_workdays} ngày làm việc để bổ sung (không muộn hơn kỳ xếp lịch cuối trước ngày bay). Khung bay <strong>chưa được giữ</strong>: người khác vẫn có thể được xếp trước.${missingList(e.missing)}</div>`)
         + e.warnings.map((w) => `<div class="alert warn">${esc(w.message)}</div>`).join("");
     }
+    // Bước hiện tại; đi tiếp chỉ khi bước này đủ.
+    const go = (n) => {
+      f.dataset.step = String(n);
+      $("#steps").querySelectorAll("li").forEach((li) => { li.classList.toggle("on", li.dataset.s === String(n)); li.classList.toggle("done", Number(li.dataset.s) < n); });
+      if (n === 3) summary();
+      info(); scrollTo({ top: 0 });
+    };
+    const info = () => { $("#wizinfo").textContent = f.dataset.step === "2" ? `Đã chọn ${picked.size} khung` : ""; };
+    function summary() {
+      const ac = usable.find((a) => a.id === f.aircraft_id.value), pi = pilots.find((p) => p.id === f.pilot_id.value);
+      $("#summary").innerHTML = `<dl class="sum"><dt>Phương tiện</dt><dd>${esc(ac?.model || "")} · <span class="mono">${esc(ac?.uas_id || "")}</span></dd>
+        <dt>Người điều khiển</dt><dd>${esc(pi?.full_name || "")}</dd><dt>Nhóm ưu tiên</dt><dd>${esc(f.priority_group.value)}</dd>
+        <dt>Hình thức</dt><dd>${f.bvlos.checked ? "Ngoài tầm nhìn" : "Trong tầm nhìn"}</dd><dt>Khối</dt><dd>${esc(blocksText(blocks()))}</dd>
+        <dt>Khung bay</dt><dd>${items().map((i) => `${fmtDate(`${i.day}T12:00:00`)} khung ${i.slot + 1} (${params.slot_starts[i.slot]})`).join("<br>")}</dd></dl>`;
+    }
+    $("#next").addEventListener("click", () => {
+      const s = Number(f.dataset.step);
+      if (s === 1) {
+        if (Number(f.priority_group.value) < 3 && f.priority_basis.value.trim().length < 5) { f.priority_basis.reportValidity(); return; }
+        return go(2);
+      }
+      if (!blocks().length) return toast("Chọn ít nhất một khối");
+      if (!picked.size) return toast("Chọn ít nhất một khung bay");
+      go(3);
+    });
+    $("#back").addEventListener("click", () => go(Math.max(1, Number(f.dataset.step) - 1)));
+    $("#steps").addEventListener("click", (e) => { const li = e.target.closest("li.done"); if (li) go(Number(li.dataset.s)); });
+    // Phương tiện đủ hồ sơ đứng đầu danh sách; phương tiện còn thiếu vẫn chọn được nhưng chỉ nhận số tạm.
+    async function readiness() {
+      const day = f.from.min, pilot = f.pilot_id.value;
+      const res = await Promise.all(usable.map((a) => api("/v1/scheduling/check", { method: "POST",
+        body: { aircraft_id: a.id, pilot_id: pilot, bvlos: f.bvlos.checked, items: [{ day, slot: 0 }] } }).catch(() => null)));
+      const ok = new Map(usable.map((a, i) => [a.id, !!res[i]?.eligible]));
+      const cur = f.aircraft_id.value;
+      const sorted = [...usable].sort((x, y) => ok.get(y.id) - ok.get(x.id));
+      f.aircraft_id.innerHTML = `<optgroup label="Đủ hồ sơ">${sorted.filter((a) => ok.get(a.id)).map((a) => opt(a.id, `${esc(a.model || "")} · ${esc(a.uas_id)}`, a.id === cur)).join("")}</optgroup>`
+        + (sorted.some((a) => !ok.get(a.id)) ? `<optgroup label="Còn thiếu hồ sơ (chỉ nhận số tạm)">${sorted.filter((a) => !ok.get(a.id)).map((a) => opt(a.id, `${esc(a.model || "")} · ${esc(a.uas_id)} · thiếu hồ sơ`, a.id === cur)).join("")}</optgroup>` : "");
+      if (!ok.get(cur) && !last.aircraft_id) { const first = sorted.find((a) => ok.get(a.id)); if (first) f.aircraft_id.value = first.id; }
+      const now = ok.get(f.aircraft_id.value);
+      $("#acNote").textContent = now ? "" : "Phương tiện này còn thiếu hồ sơ với người lái đã chọn: yêu cầu chỉ nhận số tạm.";
+    }
+    f.pilot_id.addEventListener("change", readiness);
+    f.aircraft_id.addEventListener("change", () => readiness());
     ["from", "ndays", "aircraft_id", "pilot_id", "bvlos"].forEach((n) => f[n].addEventListener("change", n === "from" || n === "ndays" ? grid : check));
     f.querySelectorAll("input[name=block]").forEach((x) => x.addEventListener("change", grid));
     f.priority_group.addEventListener("change", () => {
@@ -200,6 +252,8 @@ const pages = {
       const body = { aircraft_id: f.aircraft_id.value, pilot_id: f.pilot_id.value, priority_group: Number(f.priority_group.value),
         bvlos: f.bvlos.checked, block_ids: blocks(), items: items() };
       if (body.priority_group < 3) body.priority_basis = f.priority_basis.value.trim();
+      localStorage.setItem("b1.portal.lastBooking", JSON.stringify({ aircraft_id: body.aircraft_id, pilot_id: body.pilot_id,
+        priority_group: body.priority_group, bvlos: body.bvlos, block_ids: body.block_ids }));
       $("#submit").disabled = true;
       try {
         const r = await api("/v1/scheduling/requests", { method: "POST", body });
@@ -209,9 +263,10 @@ const pages = {
         $("#result").innerHTML += (r.warnings || []).map((w) => `<div class="alert warn">${esc(w.message)}</div>`).join("");
         picked.clear();
       } catch (e) { $("#result").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
-      finally { $("#submit").disabled = false; grid(); }
+      finally { $("#submit").disabled = false; grid(); go(1); $("#result").scrollIntoView(); }
     });
-    grid();
+    grid(); go(1); readiness();
+    f.priority_group.dispatchEvent(new Event("change"));
   },
 
   async "/requests"() {

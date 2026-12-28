@@ -2,6 +2,7 @@
 // "Thêm" mở một tấm chứa các mục còn lại và khối tài khoản (tên, Nền tối, Đăng xuất) chuyển từ đầu trang xuống.
 // Máy tính giữ nguyên thanh điều hướng cũ. Dùng chung cho cổng khách hàng (#nav) và các trang vận hành (.opsnav).
 
+import { accessToken } from "./auth.js";
 import { opsProfile } from "./roles.js";
 
 const nav = document.querySelector("#nav, .opsnav");
@@ -18,7 +19,9 @@ if (nav) {
   bar.className = "tabbar"; bar.setAttribute("aria-label", "Điều hướng chính");
   const sheet = document.createElement("div");
   sheet.id = "sheet"; sheet.className = "sheet"; sheet.hidden = true;
-  sheet.innerHTML = `<div class="sheet-panel" role="dialog" aria-label="Thêm"><div class="sheet-links"></div><div class="sheet-who"></div></div>`;
+  sheet.innerHTML = `<div class="sheet-panel" role="dialog" aria-label="Thêm"><div class="sheet-links"></div>
+    <div class="sheet-push" hidden><button type="button" id="pushbtn">Bật thông báo trên máy này</button><small class="muted" id="pushnote"></small></div>
+    <div class="sheet-who"></div></div>`;
   document.body.append(sheet, bar);
   const more = document.createElement("button");
   more.type = "button"; more.className = "more"; more.textContent = "Thêm";
@@ -79,3 +82,94 @@ if (nav) {
   place(); phone.addEventListener("change", place);
   document.body.classList.add("has-tabbar");
 }
+
+// Bảng thành thẻ trên điện thoại: mỗi dòng một thẻ, cột đầu là thông tin chính, các cột sau có nhãn lấy từ tiêu đề cột.
+// Áp cho mọi bảng dữ liệu (trừ bảng chọn khung bay), kể cả bảng vẽ lại sau khi tải; CSS chỉ đổi dạng ở màn hình hẹp.
+function stackTables(root = document) {
+  root.querySelectorAll("table:not(.slots):not(.nostack)").forEach((t) => {
+    const head = t.querySelector("tr");
+    if (!head || !head.querySelector("th") || head.querySelector("td")) return;
+    const labels = [...head.children].map((th) => th.textContent.trim());
+    head.classList.add("thead");
+    t.classList.add("stack");
+    t.querySelectorAll("tr").forEach((tr) => {
+      if (tr === head) return;
+      [...tr.children].forEach((td, i) => { if (!td.hasAttribute("data-label")) td.setAttribute("data-label", labels[i] || ""); });
+    });
+  });
+}
+// Lời hướng dẫn dài (đoạn chữ xám trên 160 ký tự) gập vào nút "?" trên điện thoại; máy tính vẫn hiện đủ.
+function foldHelp(root) {
+  root.querySelectorAll("p.muted:not(.helptext)").forEach((el) => {
+    if (el.textContent.trim().length < 160 || el.closest("table, .sheet")) return;
+    el.classList.add("helptext");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "helpbtn"; b.textContent = "? Hướng dẫn"; b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", () => { const on = el.classList.toggle("open"); b.setAttribute("aria-expanded", String(on)); });
+    el.before(b);
+  });
+}
+const mainEl = document.querySelector("main");
+if (mainEl) {
+  let queued = false;
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; stackTables(mainEl); foldHelp(mainEl); }); } })
+    .observe(mainEl, { childList: true, subtree: true });
+  stackTables(mainEl); foldHelp(mainEl);
+}
+
+
+// ---------- cài như ứng dụng và thông báo đẩy ----------
+// Service worker đặt dưới /portal/ hoặc /ops/ (mỗi cổng là một ứng dụng). Nút trong tấm "Thêm" bật thông báo đẩy:
+// khách hàng nhận thông báo của Cổng, cán bộ có quyền xác nhận cảnh báo nhận báo động nguy cấp.
+const APP = location.pathname.startsWith("/ops") ? "ops" : "portal";
+const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+async function authed(path, body) {
+  const tok = await accessToken();
+  if (!tok) throw new Error("cần đăng nhập");
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(d?.detail || `lỗi ${r.status}`);
+  return d;
+}
+async function setupPush() {
+  if (!("serviceWorker" in navigator) || location.search.includes("w=")) return;
+  const reg = await navigator.serviceWorker.register(`/${APP}/sw.js`, { scope: `/${APP}/` }).catch(() => null);
+  const box = document.querySelector(".sheet-push"), btn = document.getElementById("pushbtn"), note = document.getElementById("pushnote");
+  if (!reg || !box || !("PushManager" in window) || !("Notification" in window)) {
+    if (box && /iPhone|iPad/.test(navigator.userAgent)) { box.hidden = false; btn.hidden = true;
+      note.textContent = "Muốn nhận thông báo trên iPhone: bấm Chia sẻ › Thêm vào Màn hình chính, rồi mở B1 từ biểu tượng đó."; }
+    return;
+  }
+  const cfg = await fetch("/v1/push/config").then((r) => r.json()).catch(() => null);
+  if (!cfg?.enabled) return;
+  box.hidden = false;
+  let noAlerts = false;
+  const show = async () => {
+    const sub = await reg.pushManager.getSubscription();
+    btn.textContent = sub ? "Tắt thông báo trên máy này" : "Bật thông báo trên máy này";
+    btn.dataset.on = sub ? "1" : "";
+    note.textContent = Notification.permission === "denied" ? "Trình duyệt đang chặn thông báo của B1: mở cài đặt trang web để cho phép."
+      : sub && noAlerts ? "Tài khoản này không xác nhận cảnh báo nên máy này không nhận báo động."
+      : sub ? (APP === "ops" ? "Máy này nhận báo động nguy cấp khi B1 không mở." : "Máy này nhận thông báo khi yêu cầu được xếp lịch, duyệt hoặc cần bổ sung.")
+      : "";
+  };
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    try {
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) { await authed("/v1/push/subscriptions/remove", { endpoint: sub.endpoint }).catch(() => null); await sub.unsubscribe(); }
+      else {
+        if ((await Notification.requestPermission()) !== "granted") return;
+        const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(cfg.public_key) });
+        const j = s.toJSON();
+        const r = await authed("/v1/push/subscriptions", { endpoint: j.endpoint, keys: j.keys, scope: APP })
+          .catch(async (e) => { await s.unsubscribe(); throw e; });
+        if (APP === "ops" && !r.alerts) noAlerts = true;
+      }
+    } catch (e) { note.textContent = `Không bật được thông báo: ${e.message}`; return; }
+    finally { btn.disabled = false; }
+    show();
+  });
+  show();
+}
+setupPush();
