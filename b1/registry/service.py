@@ -44,6 +44,9 @@ class Missing:
         return {"rule": self.rule, "message": RULES[self.rule], "detail": self.detail}
 
 
+CUSTOMER_SUSPENDED = "khách hàng đang bị tạm ngừng"
+
+
 @dataclass
 class Eligibility:
     missing: list[Missing] = field(default_factory=list)
@@ -105,7 +108,7 @@ class RegistryService:
             ac, pi = s.get(Aircraft, aircraft_id), s.get(Pilot, pilot_id)
             cu = s.get(Customer, ac.customer_id) if ac else None
             if ac and pi and cu and pi.customer_id == ac.customer_id and cu.status != "active":
-                out.missing.append(Missing("OWNERSHIP", "khách hàng đang bị tạm ngừng"))
+                out.missing.append(Missing("OWNERSHIP", CUSTOMER_SUSPENDED))
                 return out
             if not ac or not pi or not cu or pi.customer_id != ac.customer_id:
                 out.missing.append(Missing("OWNERSHIP", "phương tiện/người điều khiển không hợp lệ"))

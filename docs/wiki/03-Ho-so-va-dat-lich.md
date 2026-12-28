@@ -76,6 +76,7 @@ và chờ bổ sung. Trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA �
 1. Thẻ **Việc cần làm**, bảng **Yêu cầu bay đang chờ**: mỗi yêu cầu số tạm hoặc đang chờ xếp, kèm khách hàng, phương tiện, khung
    bay, khối và cột **Hồ sơ còn thiếu** (yêu cầu xếp theo thứ tự ưu tiên của kỳ xếp lịch; cùng quy tắc kỳ xếp lịch dùng, mã ở bảng [Mục 3.4](#34-đặt-lịch-bay-khách-hàng)). Cột ghi "Đủ" thì duyệt được (bước 6).
    Mục còn thiếu được chia theo người phải làm:
+   - **Chờ mở lại khách hàng (đang tạm ngừng)**: Trưởng bộ phận mở lại ở hồ sơ khách hàng thì mục này mới hết.
    - **Chờ bạn xác nhận (đã nộp, đã khai)**: khách đã nộp giấy tờ hoặc đã khai thiết bị; Trưởng bộ phận làm ở bước 2, 3.
    - **Chờ Kỹ thuật viên bay thử ghi CT**: bước 4.
    - **Chờ khách nộp hoặc khai bổ sung**: Trưởng bộ phận chưa làm được gì, chờ khách (khách thấy cùng danh sách trên Cổng). Khi
@@ -215,7 +216,8 @@ lại khung đã xếp cho người khác; chỉ nhiệm vụ an ninh – quốc
 **Hồ sơ hỏng sau khi đã xếp.** CT không đạt, giấy tờ bị từ chối hoặc hết hạn, khách bị tạm ngừng, đổi cấu hình: B1 kiểm lại ngay khi
 hồ sơ đổi và ở mỗi kỳ xếp lịch, kể cả sau mốc T − 3. Lịch vẫn giữ, khách nhận thông báo, và Trưởng bộ phận thấy chuyến trong bảng
 **Chuyến đã xếp nhưng hồ sơ không còn đủ** ở đầu thẻ "Việc cần làm" (`/ops/registry`). Chưa bổ sung đủ thì chuyến không được cho
-phép cất cánh ([Mục 4.3](04-Vung-troi-va-cho-phep-cat-canh.md#43-cho-phép-cất-cánh-cán-bộ-an-toàn-bay-trực-ban-hoặc-trưởng-bộ-phận)); muốn trả khung thì bấm **Từ chối…**.
+phép cất cánh ([Mục 4.3](04-Vung-troi-va-cho-phep-cat-canh.md#43-cho-phép-cất-cánh-cán-bộ-an-toàn-bay-trực-ban-hoặc-trưởng-bộ-phận)); muốn trả khung thì bấm **Từ chối…**. Hồ sơ đủ lại thì khách nhận thêm thông báo "đã đủ trở lại". Khách bị
+tạm ngừng chỉ nhận một thông báo kèm lý do, không nhận riêng cho từng chuyến.
 
 **Xác nhận lần cuối T − 3 ngày làm việc:** B1 kiểm lại hồ sơ kèm bảo hiểm; thiếu thì huỷ khung, huỷ chuyến, ghi lý do và báo
 khách. **Thông báo** hiện ở trang Tổng quan của Cổng: đã nhận yêu cầu, hồ sơ chưa đủ, đã xếp hay không, huỷ ở lần xác nhận cuối,

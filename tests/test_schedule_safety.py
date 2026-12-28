@@ -152,6 +152,43 @@ def test_scheduled_flight_with_broken_dossier_is_reported(client, onboard, app):
     assert client.get("/v1/scheduling/at-risk", headers=o["customer"]).status_code == 403
 
 
+def _dossier_notes(client, o):
+    return [n for n in client.get("/v1/notifications", headers=o["customer"]).json()["items"] if n["kind"].startswith("dossier_")]
+
+
+def test_customer_is_told_when_the_dossier_is_complete_again(client, onboard):
+    """#83: đủ trở lại thì báo một lần; hỏng lại cùng ngày, cùng lý do vẫn phải báo."""
+    o = onboard()
+    rid = approve(client, o, submit(client, o)["id"]).json()["id"]
+    waiting = submit(client, o, n=21)
+    kinds = lambda no: [n["kind"] for n in _dossier_notes(client, o) if n["ref"] == no]  # noqa: E731  mới nhất trước
+    sched = client.get(f"/v1/scheduling/requests/{rid}", headers=o["customer"]).json()["queue_no"]
+    ct(client, o, "CT-7", True, at="2026-12-01T00:00:00Z")
+    assert _dossier_notes(client, o) == []  # chưa từng thiếu thì không báo "đủ trở lại"
+    ct(client, o, "CT-7", False, at="2026-12-02T00:00:00Z")
+    assert kinds(sched) == ["dossier_at_risk"] and kinds(waiting["queue_no"]) == ["dossier_incomplete"]
+    ct(client, o, "CT-7", True, at="2026-12-03T00:00:00Z")
+    client.post("/v1/scheduling/runs", headers=o["staff"])
+    assert kinds(sched) == ["dossier_restored", "dossier_at_risk"]
+    assert kinds(waiting["queue_no"]) == ["dossier_restored", "dossier_incomplete"]
+    ct(client, o, "CT-7", False, at="2026-12-04T00:00:00Z")
+    assert kinds(sched)[0] == "dossier_at_risk" and len(kinds(sched)) == 3
+
+
+def test_suspension_sends_one_notice_not_one_per_flight(client, onboard):
+    """#82: tạm ngừng chỉ một thông báo kèm lý do; bảng của Trưởng bộ phận ghi việc phải làm là mở lại khách."""
+    o = onboard()
+    ids = [approve(client, o, submit(client, o, n=n)["id"]).json()["id"] for n in (20, 21)]
+    url = f"/v1/registry/customers/{o['customer_id']}"
+    assert client.patch(url, json={"status": "suspended", "status_note": "Chưa nộp báo cáo"}, headers=o["staff"]).status_code == 200
+    client.post("/v1/scheduling/runs", headers=o["staff"])
+    assert _dossier_notes(client, o) == []
+    risk = [x for x in client.get("/v1/scheduling/at-risk", headers=o["staff"]).json()["items"] if x["request_id"] in ids]
+    assert [[m["waiting_on"] for m in x["missing"]] for x in risk] == [["reopen"], ["reopen"]]
+    client.patch(url, json={"status": "active"}, headers=o["staff"])
+    assert _dossier_notes(client, o) == []
+
+
 def test_recheck_continues_after_final_confirmation(client, onboard, app):
     o = onboard()
     rid = approve(client, o, submit(client, o)["id"]).json()["id"]

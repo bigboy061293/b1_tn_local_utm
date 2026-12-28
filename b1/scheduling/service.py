@@ -28,7 +28,7 @@ from b1.audit.service import Actor, AuditService
 from b1.notify.service import NotifyService
 from b1.operations.service import OperationsService
 from b1.registry.models import Aircraft, Customer, Pilot
-from b1.registry.service import Eligibility, Missing, RegistryService, norm_id
+from b1.registry.service import CUSTOMER_SUSPENDED, Eligibility, Missing, RegistryService, norm_id
 from b1.scheduling.calendar import (TZ, Params, add_workdays, last_run_before, param_problem, slot_window, sub_workdays,
                                     week_of)
 from b1.scheduling.models import BlockReason, FlightRequest, Param, QueueCounter, RequestItem, SchedulingRun
@@ -376,15 +376,18 @@ class SchedulingService:
         by_req: dict[uuid.UUID, list[tuple]] = defaultdict(list)
         for x in risky:
             by_req[x[0].id].append(x)
+        restored = self._restored_counts([rows[0][0] for rows in by_req.values()])
         for rows in by_req.values():
             r = rows[0][0]
             missing = list({(m.rule, m.detail): m for _, _, ms in rows for m in ms}.values())
+            if all(m.detail == CUSTOMER_SUSPENDED for m in missing):
+                continue  # đã có một thông báo tạm ngừng kèm lý do; báo thêm từng yêu cầu chỉ che mất lý do đó
             sig = hashlib.sha256(json.dumps(sorted([m.rule, m.detail] for m in missing) + sorted(str(i.id) for _, i, _ in rows),
                                             ensure_ascii=False).encode()).hexdigest()[:16]
             slots = ", ".join(f"{i.day:%d/%m/%Y} {item_label(i)}" for _, i, _ in rows)
             if self._tell(r, "dossier_at_risk", f"Chuyến đã xếp lịch không còn đủ hồ sơ ({r.queue_no})",
                           f"Khung {slots}. Thiếu: {self._missing_text(missing)}. Lịch vẫn giữ, nhưng chưa bổ sung đủ thì chuyến "
-                          "không được cho phép cất cánh.", dedup=f"risk:{r.id}:{now.astimezone(TZ).date()}:{sig}"):
+                          "không được cho phép cất cánh.", dedup=f"risk:{r.id}:{now.astimezone(TZ).date()}:{sig}:{restored.get(r.id, 0)}"):
                 with self.sm() as s:
                     for m in missing:
                         s.add(BlockReason(request_id=r.id, stage="watch", rule=m.rule, detail=m.detail[:300]))
@@ -392,7 +395,43 @@ class SchedulingService:
                 self.audit.record(actor, "scheduling.dossier_at_risk", target_type="flight_request", target_id=r.id,
                                   detail={"queue_no": r.queue_no, "items": [str(i.id) for _, i, _ in rows],
                                           "missing": [m.as_dict() for m in missing]})
+        self._tell_restored(now, set(by_req), **who)
         return len(risky)
+
+    _DOSSIER_KINDS = ("dossier_at_risk", "dossier_incomplete", "dossier_restored")
+
+    def _dossier_history(self, reqs: list[FlightRequest], kinds: tuple[str, ...]) -> dict[str, list[tuple[uuid.UUID, str]]]:
+        return self.notify.history({r.customer_id for r in reqs}, [r.queue_no for r in reqs], kinds)
+
+    def _restored_counts(self, reqs: list[FlightRequest]) -> dict[uuid.UUID, int]:
+        """Số lần mỗi yêu cầu đã được báo "đủ trở lại". Đưa vào khoá chống gửi trùng: hỏng lại cùng ngày vẫn phải báo khách."""
+        past = self._dossier_history(reqs, ("dossier_restored",)) if self.notify else {}
+        return {r.id: len(past.get(r.queue_no, [])) for r in reqs}
+
+    def _tell_restored(self, now: dt.datetime, risky: set[uuid.UUID], **who) -> None:
+        """Yêu cầu từng được báo "không còn đủ hồ sơ" mà nay đủ: báo khách, để thông báo mới nhất đúng với tình trạng hiện tại."""
+        if not self.notify:
+            return
+        with self.sm() as s:
+            q = select(RequestItem, FlightRequest).join(FlightRequest, RequestItem.request_id == FlightRequest.id).where(
+                RequestItem.status.in_(("requested", "scheduled")), RequestItem.ends_at > now, FlightRequest.provisional.is_(False))
+            for k, v in who.items():
+                q = q.where(getattr(FlightRequest, k) == v)
+            open_items: dict[uuid.UUID, tuple[FlightRequest, list[RequestItem]]] = {}
+            for i, r in s.execute(q.order_by(RequestItem.starts_at)):
+                open_items.setdefault(r.id, (r, []))[1].append(i)
+        past = self._dossier_history([r for r, _ in open_items.values()], self._DOSSIER_KINDS)
+        for r, its in open_items.values():
+            last_id, last_kind = (past.get(r.queue_no) or [(None, "dossier_restored")])[-1]
+            if last_kind == "dossier_restored" or r.id in risky:
+                continue
+            waiting = [i for i in its if i.status == "requested"]
+            if waiting and not self._check(r, waiting, now=now).eligible:
+                continue
+            slots = ", ".join(f"{i.day:%d/%m/%Y} {item_label(i)}" for i in its if i.status == "scheduled")
+            self._tell(r, "dossier_restored", f"Hồ sơ của {r.queue_no} đã đủ trở lại",
+                       " ".join(([f"Khung {slots} vẫn giữ như đã xếp."] if slots else [])
+                                + (["Khung đang chờ sẽ được xét ở kỳ xếp lịch 16:00."] if waiting else [])), dedup=f"restored:{last_id}")
 
     def _watch_waiting(self, actor: Actor, now: dt.datetime, **who) -> None:
         """Hồ sơ vừa đổi: số tạm đã đủ thì lên số chính thức ngay (khách khỏi phải bấm kiểm lại); yêu cầu đang chờ mà nay thiếu thì
@@ -403,6 +442,7 @@ class SchedulingService:
                 q = q.where(getattr(FlightRequest, k) == v)
             rows = [(r, list(s.scalars(select(RequestItem).where(RequestItem.request_id == r.id, RequestItem.status == "requested"))))
                     for r in s.scalars(q.order_by(FlightRequest.queue_at)).all()]
+        restored = self._restored_counts([r for r, _ in rows])
         for r, its in rows:
             if not its or (r.hold_until and r.provisional and r.hold_until < now):
                 continue
@@ -416,7 +456,7 @@ class SchedulingService:
             sig = hashlib.sha256(json.dumps(sorted([m.rule, m.detail] for m in elig.missing), ensure_ascii=False).encode()).hexdigest()[:16]
             if self._tell(r, "dossier_incomplete", f"Yêu cầu {r.queue_no} đang chờ không còn đủ hồ sơ",
                           f"Thiếu: {self._missing_text(elig.missing)}. Chưa bổ sung đủ thì yêu cầu không được xếp lịch.",
-                          dedup=f"wait:{r.id}:{now.astimezone(TZ).date()}:{sig}"):
+                          dedup=f"wait:{r.id}:{now.astimezone(TZ).date()}:{sig}:{restored.get(r.id, 0)}"):
                 with self.sm() as s:
                     for m in elig.missing:
                         s.add(BlockReason(request_id=r.id, stage="watch", rule=m.rule, detail=m.detail[:300]))

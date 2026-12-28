@@ -93,7 +93,7 @@ async function todo(_id, data) {
   $("#ntodo").textContent = n; $("#ntodo").hidden = !n;
   $("#pane").innerHTML = `
     ${risk.items.length ? `<div class="card" id="risk"><h2 style="margin-top:0">Chuyến đã xếp nhưng hồ sơ không còn đủ <span class="badge bad">${risk.items.length}</span></h2>
-      <p class="muted">B1 giữ lịch và đã báo khách, nhưng không cho phép cất cánh khi hồ sơ còn thiếu. Nhắc khách bổ sung, hoặc từ chối yêu cầu để trả khung${head ? "" : " (Trưởng bộ phận)"}.</p>
+      <p class="muted">B1 giữ lịch và đã báo khách, nhưng không cho phép cất cánh khi hồ sơ còn thiếu. Nhắc khách bổ sung (khách đang tạm ngừng thì mở lại khách hàng), hoặc từ chối yêu cầu để trả khung${head ? "" : " (Trưởng bộ phận)"}.</p>
       <table class="acts"><tr><th>Số thứ tự</th><th>Khách hàng</th><th>Phương tiện</th><th>Khung bay</th><th>Hồ sơ thiếu</th>${head ? "<th></th>" : ""}</tr>
         ${risk.items.map((x) => `<tr class="link" data-cust="${x.customer_id}"><td class="mono">${esc(x.queue_no)}</td><td>${esc(x.customer_name || "")}</td><td class="mono">${esc(x.uas_id)}</td>
           <td>${esc(slotText(x.item))}<br><small class="muted">${x.block_ids.map((b) => esc(blockLabel(b))).join(", ")}</small></td><td>${missingCell(x.missing, false)}</td>
@@ -105,11 +105,12 @@ async function todo(_id, data) {
         Yêu cầu không duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp theo thứ tự ưu tiên.
         Khách xin nhóm ưu tiên 1, 2 phải nêu căn cứ; chưa <strong>xác nhận nhóm</strong> thì B1 xét như nhóm 3.</p>
       ${reqs.length ? `<table class="acts"><tr><th>Số thứ tự</th><th>Khách hàng</th><th>Phương tiện</th><th>Khung bay</th><th>Khối</th><th>Nhóm</th><th>Trạng thái</th><th>Hồ sơ còn thiếu</th>${head ? "<th></th>" : ""}</tr>
-        ${reqs.map((r) => { const ds = [...new Set(r.items.map((i) => i.day))].sort();
+        ${reqs.map((r) => { const live = r.items.filter((i) => i.status !== "cancelled");  // bỏ khung khách đã rút, đã thay
+          const ds = [...new Set(live.map((i) => i.day))].sort();
           const waiting = dossier(r, rv), nw = waiting.docs.length + (waiting.device ? 1 : 0);
           const blocked = r.hold_expired ? "Đã quá hạn bổ sung hồ sơ, khách phải nộp yêu cầu mới" : r.missing.length ? "Còn thiếu hồ sơ, chưa duyệt được" : "";
           return `<tr class="link" data-cust="${r.customer_id}"><td class="mono">${esc(r.queue_no)}</td><td>${esc(r.customer_name || "")}</td><td class="mono">${esc(r.uas_id)}</td>
-          <td>${dayStr(ds[0])}${ds.length > 1 ? ` – ${dayStr(ds.at(-1))}` : ""} · ${r.items.length} khung${r.rivals.length ? `<br><span class="badge warn">${r.rivals.length} yêu cầu khác cùng khung</span>` : ""}</td><td>${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")}</td>
+          <td>${dayStr(ds[0])}${ds.length > 1 ? ` – ${dayStr(ds.at(-1))}` : ""} · ${live.length} khung${r.rivals.length ? `<br><span class="badge warn">${r.rivals.length} yêu cầu khác cùng khung</span>` : ""}</td><td>${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")}</td>
           <td>${groupCell(r)}</td>
           <td>${reqBadge(r)}${r.provisional && r.hold_until && !r.hold_expired ? `<br><small class="muted">giữ số thứ tự đến ${when(r.hold_until)}</small>` : ""}</td>
           <td>${r.missing.length ? missingCell(r.missing) : `<span class="badge ok">Đủ</span>`}
@@ -138,11 +139,11 @@ async function todo(_id, data) {
 }
 
 // Cột "Hồ sơ còn thiếu" chia theo người phải làm: Trưởng bộ phận có việc ngay, hay phải chờ Kỹ thuật viên, chờ khách nộp.
-const WAIT = { head: ["Chờ bạn xác nhận (đã nộp, đã khai)", "warn"], technician: ["Chờ Kỹ thuật viên bay thử ghi CT", ""],
+const WAIT = { reopen: ["Chờ mở lại khách hàng (đang tạm ngừng)", "bad"], head: ["Chờ bạn xác nhận (đã nộp, đã khai)", "warn"], technician: ["Chờ Kỹ thuật viên bay thử ghi CT", ""],
   customer: ["Chờ khách nộp hoặc khai bổ sung", "bad"] };
 function missingCell(missing, hint = true) {
-  const groups = ["head", "technician", "customer"].map((w) => [w, missing.filter((m) => (m.waiting_on || "customer") === w)]).filter(([, l]) => l.length);
-  const noneForHead = !groups.some(([w]) => w === "head");
+  const groups = ["reopen", "head", "technician", "customer"].map((w) => [w, missing.filter((m) => (m.waiting_on || "customer") === w)]).filter(([, l]) => l.length);
+  const noneForHead = !groups.some(([w]) => w === "head" || w === "reopen");
   return groups.map(([w, l]) => `<div class="mgrp"><span class="badge ${WAIT[w][1]}">${WAIT[w][0]}</span><ul class="miss">${l.map((m) =>
       `<li>${esc(RULE[m.rule] || m.rule)}${m.detail ? `: <span class="muted">${esc(m.detail)}</span>` : ""}</li>`).join("")}</ul></div>`).join("")
     + (hint && noneForHead ? `<p class="muted" style="margin:4px 0 0">Chưa có việc cho Trưởng bộ phận lúc này. Khách nộp xong, giấy tờ hiện ở bảng "Giấy tờ chờ xác nhận".</p>` : "");

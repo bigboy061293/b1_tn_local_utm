@@ -456,6 +456,8 @@ async function route() {
   const m = h.match(/^\/requests\/([0-9a-f-]{36})$/);
   main.style.maxWidth = "";
   showSuspended();
+  // Khách có thể bị tạm ngừng hoặc mở lại khi trang đang mở: đọc lại mỗi lần chuyển trang.
+  api("/v1/registry/customers/me").then((c) => { customer = c; showSuspended(); }).catch(() => {});
   try { await (m ? pages["/requests/:id"](m[1]) : (pages[h] || pages["/"])()); main.focus(); }
   catch (e) { main.innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
 }
