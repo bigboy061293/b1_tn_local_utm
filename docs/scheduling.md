@@ -9,11 +9,23 @@ Theo Đặc tả B1 v0.1: F-02, Mục 4.3 (quy tắc xếp lịch), Mục 2.3 (p
    Khối chưa mở bị từ chối (6 tháng đầu chỉ Khối 1).
 2. **Kiểm hồ sơ ngay** bằng dịch vụ đăng ký (`docs/registry-and-eligibility.md`):
    - đủ: cấp số `HL-YYYYMMDD-NNNN`, ghi thời điểm đến tới từng giây;
-   - thiếu: cấp số tạm `TAM-YYYYMMDD-NNNN`, giữ chỗ 3 ngày làm việc, **ghi lý do chặn từng mã quy tắc** vào bảng
+   - thiếu: cấp số tạm `TAM-YYYYMMDD-NNNN`, giữ số thứ tự (không giữ khung) 3 ngày làm việc nhưng không
+     muộn hơn kỳ xếp lịch cuối trước ngày bay, **ghi lý do chặn từng mã quy tắc** vào bảng
      `scheduling.block_reason` và nhật ký truy vết. Khách bổ sung trong hạn thì nhận số chính thức **giữ nguyên thời điểm
-     đến**; quá hạn thì yêu cầu hết hiệu lực.
+     đến**; quá hạn thì yêu cầu hết hiệu lực. Hồ sơ vừa đủ (xác nhận giấy tờ, thiết bị, ghi CT) thì B1 tự đổi số tạm thành số
+     chính thức và báo khách.
+
+   Hồ sơ kiểm **từng khung**: giấy cũ và giấy mới nối tiếp nhau vẫn đủ. Khung đã tới mốc T − 3 thì kiểm cả bảo hiểm ngay lúc nộp
+   và duyệt; khung xa hơn thì chỉ nhắc hạn phải có bảo hiểm.
+
+   Từ chối ngay (422) khi khung đã kín (có chuyến, đủ số chuyến toàn hành lang, vùng khu vực đã chiếm khối) hoặc khách vượt **hạn
+   mức**: `max_slots_per_customer_week` khung mỗi khách, mỗi khối, mỗi tuần thứ Hai đến Chủ nhật, gộp yêu cầu đang chờ và đã xếp
+   (khởi điểm 8 = 40% của 20 khung; từ 1 đến 19, không ai giữ được cả tuần; Vu chốt 28/12/2026). Trưởng bộ phận sửa ở màn hình Hồ sơ,
+   thẻ Cài đặt xếp lịch. Khi duyệt và ở kỳ 16:00, khung vượt hạn mức nhận lý do `QUOTA`.
 3. **Kỳ xếp lịch 16:00** các ngày làm việc (`python -m b1.scheduling.cron`, hoặc Trưởng bộ phận bấm chạy):
    - kiểm lại mọi số tạm và mọi yêu cầu đang chờ; thiếu thì chặn và ghi lý do lần nữa;
+   - nhóm 1, 2 do khách tự khai (kèm căn cứ) chỉ được tính khi Trưởng bộ phận đã xác nhận
+     (`POST /v1/scheduling/requests/{id}/priority`); chưa xác nhận thì xét như nhóm 3 (mặc định an toàn, chờ Vu chốt);
    - xếp theo thứ tự: nhóm ưu tiên → quyền đặt lại còn hạn → hạng khách hàng A, B, C → thời điểm đến;
    - giới hạn: chỉ khối đang mở; mỗi khối 1 chuyến mỗi khung; toàn hành lang tối đa 2 chuyến mỗi khung;
    - một phương tiện, một người điều khiển chỉ có một chuyến mỗi lúc, tính cả chuyến ở khối khác và bay khu vực
@@ -41,8 +53,7 @@ trong nhật ký truy vết. Chạy lại trên bản sao số ở bước 2e.
 
 ## Chưa làm, còn mở
 
-1. **Hạn mức theo tuần:** khung nhóm 3 dành cho hạng C ≥30%; trần 40% khung nhóm 3 mỗi khách trên một khối khi còn
-   khách chờ; trần giữ chỗ định kỳ nhóm 2 50% và mức sử dụng tối thiểu 80%. Cần định nghĩa 4 nhóm ưu tiên của Phụ lục
+1. **Hạn mức theo tuần:** khung nhóm 3 dành cho hạng C ≥30%; trần giữ chỗ định kỳ nhóm 2 50% và mức sử dụng tối thiểu 80%. Cần định nghĩa 4 nhóm ưu tiên của Phụ lục
    05 trước; đề xuất làm cùng bước 2d hoặc ngay sau khi có Phụ lục 05.
 2. **Lịch sử sử dụng** (tiêu chí xét cuối) và **ngưỡng vắng mặt, huỷ muộn** (2 lần vắng hoặc 3 lần huỷ muộn trong 90
    ngày): cần dữ liệu cất, hạ cánh thực tế của bước 4.
@@ -64,4 +75,8 @@ Bay khu vực ngoài hành lang (phạm vi và giờ tự khai, cùng kỳ xếp
   khung chờ, trạng thái khác: 409. Nhật ký `scheduling.request.approve` và `scheduling.run.approval`.
 - `POST /v1/scheduling/requests/{id}/reject` với `{"note": "…"}` (5–300 ký tự): yêu cầu thành `rejected`, khung chưa bay `cancelled`
   lý do `REJECTED`, chuyến đã xếp bị huỷ, ghi `block_reason` (stage `review`), báo khách. Nhật ký `scheduling.request.reject`.
+- Huỷ và từ chối không động tới khung đã bay, và bị từ chối (409) khi có chuyến đã được cho phép cất cánh hoặc đang bay.
+- Số tạm đã quá hạn bổ sung: duyệt trả 409 và yêu cầu chuyển `expired`.
+- `GET /v1/scheduling/requests?with_missing=true` kèm `rivals`: các yêu cầu đang chờ khác cùng khung, đứng trước hay sau.
+- Đổi hạng khách hàng áp cho cả yêu cầu đang chờ. Vị trí hàng chờ tính theo từng khung (`items[].position`).
 - Yêu cầu không được duyệt tay vẫn do kỳ 16:00 xếp như trước.

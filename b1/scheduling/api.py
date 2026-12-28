@@ -16,7 +16,7 @@ from b1.registry.api import check_own, dump, my_customer
 from b1.registry.models import Aircraft, Customer, Document
 from b1.scheduling.calendar import earliest_schedulable_day
 from b1.scheduling.models import BlockReason, FlightRequest, RequestItem, SchedulingRun
-from b1.scheduling.service import ItemIn, RequestError
+from b1.scheduling.service import ItemIn, RequestError, effective_group, order_key
 
 router = APIRouter(prefix="/v1/scheduling", tags=["Xếp lịch"])
 
@@ -31,6 +31,7 @@ class RequestBody(BaseModel):
     pilot_id: uuid.UUID
     priority_group: int = Field(default=3, ge=1, le=4, description="Nhóm ưu tiên theo Phụ lục 05 của Đề án Hành lang")
     bvlos: bool = True
+    priority_basis: str | None = Field(default=None, max_length=300, description="Căn cứ xin nhóm 1 hoặc 2; Trưởng bộ phận xác nhận mới tính")
     block_ids: list[str] = Field(min_length=1)
     items: list[ItemBody] = Field(min_length=1)
 
@@ -46,7 +47,8 @@ def _svc(request: Request):
 def _out(request: Request, s: Session, r: FlightRequest, missing=None) -> dict:
     items = s.scalars(select(RequestItem).where(RequestItem.request_id == r.id).order_by(RequestItem.day, RequestItem.slot)).all()
     out = dump(r)
-    out["items"] = [dump(i) for i in items]
+    pos = _svc(request).item_positions(r, items)
+    out["items"] = [{**dump(i), "position": pos.get(i.id)} for i in items]
     out["queue_position"] = _svc(request).queue_position(r)
     if missing is not None:
         out["missing"] = [m.as_dict() for m in missing]
@@ -64,12 +66,35 @@ def submit(body: RequestBody, request: Request, p: Principal = Depends(require(P
     try:
         r, missing = _svc(request).submit(p.actor(), c.id, aircraft_id=body.aircraft_id, pilot_id=body.pilot_id,
                                           priority_group=body.priority_group, bvlos=body.bvlos, block_ids=body.block_ids,
-                                          items=[ItemIn(i.day, i.slot) for i in body.items])
+                                          items=[ItemIn(i.day, i.slot) for i in body.items], priority_basis=body.priority_basis)
     except RequestError as e:
         raise HTTPException(422, str(e))
     out = _out(request, s, r, missing)
-    out["warnings"] = _late_warnings(request, [i.day for i in body.items])
+    out["warnings"] = _late_warnings(request, [i.day for i in body.items]) + _svc(request).submit_warnings(r)
     return out
+
+
+class CheckBody(BaseModel):
+    aircraft_id: uuid.UUID
+    pilot_id: uuid.UUID
+    bvlos: bool = True
+    items: list[ItemBody] = Field(min_length=1, max_length=40)
+
+
+@router.post("/check")
+def check(body: CheckBody, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN)),
+          s: Session = Depends(get_session)) -> dict:
+    """Kiểm trước khi nộp: hồ sơ còn thiếu gì cho từng khung đã chọn, cảnh báo trùng giờ và bảo hiểm. Không lưu yêu cầu."""
+    c = my_customer(request, p)
+    ac = s.get(Aircraft, body.aircraft_id)
+    if c is None or ac is None or ac.customer_id != c.id:
+        raise HTTPException(404, "không có phương tiện")
+    try:
+        missing, warnings = _svc(request).check_draft(c.id, aircraft_id=body.aircraft_id, pilot_id=body.pilot_id, bvlos=body.bvlos,
+                                                      items=[ItemIn(i.day, i.slot) for i in body.items])
+    except RequestError as e:
+        raise HTTPException(422, str(e))
+    return {"eligible": not missing, "missing": [m.as_dict() for m in missing], "warnings": warnings}
 
 
 def _late_warnings(request: Request, days: list[dt.date]) -> list[dict]:
@@ -87,10 +112,11 @@ def _late_warnings(request: Request, days: list[dt.date]) -> list[dict]:
 
 
 @router.get("/requests")
-def list_requests(request: Request, status: str | None = None, with_missing: bool = False,
+def list_requests(request: Request, status: str | None = None, with_missing: bool = False, open: bool = False,
                   p: Principal = Depends(require(Perm.REQUEST_OWN, Perm.FLIGHT_READ_ALL)), s: Session = Depends(get_session)) -> dict:
     """`status` nhận nhiều giá trị cách nhau dấu phẩy. `with_missing=true` (cán bộ): kèm hồ sơ còn thiếu của từng yêu cầu,
-    kiểm như kỳ xếp lịch, và khách hàng, khung bay; dùng cho màn hình duyệt hồ sơ."""
+    kiểm như kỳ xếp lịch, và khách hàng, khung bay, yêu cầu tranh cùng khung; dùng cho
+    màn hình duyệt hồ sơ. `open=true`: chỉ yêu cầu còn khung đang chờ (bỏ yêu cầu xếp được một phần đã hết khung chờ)."""
     q = select(FlightRequest)
     if not has(p, Perm.FLIGHT_READ_ALL):
         c = my_customer(request, p)
@@ -99,18 +125,30 @@ def list_requests(request: Request, status: str | None = None, with_missing: boo
         q = q.where(FlightRequest.customer_id == c.id)
     if status:
         q = q.where(FlightRequest.status.in_(status.split(",")))
+    if open:
+        q = q.where(select(RequestItem.id).where(RequestItem.request_id == FlightRequest.id, RequestItem.status == "requested").exists())
     rows = s.scalars(q.order_by(FlightRequest.queue_at)).all()
     if not (with_missing and has(p, Perm.FLIGHT_READ_ALL)):
         return {"items": [dump(r) for r in rows]}
     names = dict(s.execute(select(Customer.id, Customer.name).where(Customer.id.in_({r.customer_id for r in rows}))).all())
+    now = dt.datetime.now(dt.timezone.utc)
+    rank = {r.id: n for n, r in enumerate(sorted((r for r in rows if r.status in ("provisional", "queued", "partial")),
+                                                 key=lambda r: order_key(r, now)), 1)}
+    rivals = _svc(request).rivals([r for r in rows if r.id in rank], now)
     out = []
     for r in rows:
         its = s.scalars(select(RequestItem).where(RequestItem.request_id == r.id).order_by(RequestItem.day, RequestItem.slot)).all()
         o = dump(r)
         o["customer_name"] = names.get(r.customer_id)
         o["items"] = [dump(i) for i in its]
+        todo = [i for i in its if i.status == "requested"]
+        o["rank"] = rank.get(r.id)  # thứ tự xét trong các yêu cầu đang chờ
+        o["rivals"] = rivals.get(r.id, [])
+        o["effective_group"] = effective_group(r)
+        o["hold_expired"] = bool(r.provisional and r.hold_until and r.hold_until < now)
         o["missing"] = [{**m.as_dict(), "waiting_on": _waiting_on(s, r, m.rule)}
-                        for m in _svc(request)._check(r, its).missing] if its else []
+                        for m in _svc(request)._check(r, todo or its).missing] if its else []
+        o["insurance_due"] = _svc(request).insurance_due(r, todo) if todo and not o["missing"] else None
         out.append(o)
     return {"items": out}
 
@@ -140,6 +178,9 @@ def _waiting_on(s: Session, r: FlightRequest, rule: str) -> str:
     if rule == "FLIGHT_MGMT_DEVICE":
         ac = s.get(Aircraft, r.aircraft_id)
         return "head" if ac is not None and ac.flight_mgmt_device_id else "customer"
+    if rule == "OWNERSHIP":
+        cu = s.get(Customer, r.customer_id)
+        return "head" if cu is not None and cu.status != "active" else "customer"  # khách đang bị Trưởng bộ phận tạm ngừng
     kinds = _RULE_DOCS.get(rule)
     if not kinds:
         return "customer"
@@ -165,6 +206,9 @@ def get_request(request_id: uuid.UUID, request: Request, p: Principal = Depends(
     out = _out(request, s, r)
     out["block_reasons"] = [dump(b) for b in s.scalars(select(BlockReason).where(BlockReason.request_id == r.id)
                                                        .order_by(BlockReason.at)).all()]
+    if r.status in ("provisional", "queued", "partial"):
+        todo = s.scalars(select(RequestItem).where(RequestItem.request_id == r.id, RequestItem.status == "requested")).all()
+        out["missing"] = [m.as_dict() for m in _svc(request)._check(r, todo).missing] if todo else []
     return out
 
 
@@ -183,7 +227,28 @@ def cancel(request_id: uuid.UUID, request: Request, p: Principal = Depends(requi
     r = _load(request, p, s, request_id, write=True)
     if r.status in ("cancelled", "expired", "rejected"):
         raise HTTPException(409, f"yêu cầu đang ở trạng thái {r.status}")
-    _svc(request).cancel(p.actor(), request_id)
+    try:
+        _svc(request).cancel(p.actor(), request_id)
+    except RequestError as e:
+        raise HTTPException(409, str(e))
+    s.expire_all()
+    return _out(request, s, s.get(FlightRequest, request_id))
+
+
+class PriorityBody(BaseModel):
+    group: int = Field(ge=1, le=4)
+
+
+@router.post("/requests/{request_id}/priority")
+def set_priority(request_id: uuid.UUID, body: PriorityBody, request: Request, p: Principal = Depends(require(Perm.SCHEDULE_MANAGE)),
+                 s: Session = Depends(get_session)) -> dict:
+    """Trưởng bộ phận xác nhận nhóm ưu tiên khách khai, hoặc đổi nhóm. Nhóm 1, 2 chưa xác nhận được xét như nhóm 3."""
+    if s.get(FlightRequest, request_id) is None:
+        raise HTTPException(404, "không có yêu cầu")
+    try:
+        _svc(request).set_priority(p.actor(), request_id, body.group)
+    except RequestError as e:
+        raise HTTPException(409, str(e))
     s.expire_all()
     return _out(request, s, s.get(FlightRequest, request_id))
 
@@ -236,7 +301,7 @@ def availability(start: dt.date, end: dt.date, request: Request, p: Principal = 
 @router.get("/queue")
 def public_queue(request: Request, p: Principal = Depends(current_principal), s: Session = Depends(get_session)) -> dict:
     """Công khai số thứ tự và vị trí trong hàng chờ, không lộ tên khách hàng."""
-    waiting = s.scalars(select(FlightRequest).where(FlightRequest.status.in_(("queued", "partial")))).all()
+    waiting = s.scalars(_svc(request)._waiting()).all()
     rows = sorted(({"queue_no": r.queue_no, "queue_at": r.queue_at, "priority_group": r.priority_group,
                     "position": _svc(request).queue_position(r)} for r in waiting), key=lambda x: x["position"])
     return {"items": rows}

@@ -18,7 +18,7 @@ const DOC_KINDS = {
   test_permit: "Giấy phép thử nghiệm", flight_permit: "Phép bay", insurance: "Bảo hiểm",
 };
 const STATUS = {
-  provisional: ["Số tạm, hồ sơ chưa đủ", "warn"], queued: ["Đủ hồ sơ, chờ kỳ xếp lịch", "ok"], partial: ["Xếp được một phần", "warn"],
+  provisional: ["Số tạm, hồ sơ chưa đủ", "warn"], queued: ["Đủ hồ sơ, chờ kỳ xếp lịch", "ok"], expired: ["Hết hạn bổ sung hồ sơ", "bad"], partial: ["Xếp được một phần", "warn"],
   submitted: ["Chờ xác nhận", "warn"], verified: ["Đã xác nhận", "ok"], rejected: ["Bị từ chối", "bad"],
   active: ["Hoạt động", "ok"], suspended: ["Tạm ngừng", "bad"],
 };
@@ -46,21 +46,21 @@ let me, head = false, tech = false;
 async function route() {
   const [tab, id] = location.hash.replace(/^#\/?/, "").split("/");
   const cur = tab || (head ? "todo" : "ct");
-  const tabs = [["todo", "Việc cần làm"], ["customers", "Khách hàng"], ["ct", "Kết quả CT-1…8"]];
+  const tabs = [["todo", "Việc cần làm"], ["customers", "Khách hàng"], ["ct", "Kết quả CT-1…8"], ["settings", "Cài đặt xếp lịch"]];
   main.innerHTML = `<div class="tabs" role="tablist">${tabs.map(([k, t]) =>
       `<button role="tab" data-tab="${k}" aria-selected="${cur === k}">${t}${k === "todo" ? ` <span class="badge warn" id="ntodo" hidden></span>` : ""}</button>`).join("")}</div>
     ${(head || tech) && !me.mfa ? `<div class="alert warn">Phiên này đăng nhập không có mã xác thực đa yếu tố: chỉ xem được. Muốn xác nhận hoặc ghi kết quả, đăng xuất rồi đăng nhập lại với mã OTP.</div>` : ""}
     <div id="pane"></div>`;
   main.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { location.hash = `#/${b.dataset.tab}`; }));
-  try { await ({ todo, customers, ct })[cur]?.(id); } catch (e) { $("#pane").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+  try { await ({ todo, customers, ct, settings })[cur]?.(id); } catch (e) { $("#pane").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
 }
 const reload = () => route();
 
 // ---------- Việc cần làm ----------
 async function todo() {
-  const [rq, rv, risk] = await Promise.all([api("/v1/scheduling/requests?status=provisional,queued,partial&with_missing=true"),
+  const [rq, rv, risk] = await Promise.all([api("/v1/scheduling/requests?status=provisional,queued,partial&open=true&with_missing=true"),
     api("/v1/registry/review"), api("/v1/scheduling/at-risk")]);
-  const reqs = rq.items.slice().reverse();
+  const reqs = rq.items.slice().sort((a, b) => a.rank - b.rank);  // đúng thứ tự kỳ xếp lịch sẽ xét
   const n = rv.documents.length + rv.devices.length + risk.items.length;
   $("#ntodo").textContent = n; $("#ntodo").hidden = !n;
   $("#pane").innerHTML = `
@@ -74,15 +74,19 @@ async function todo() {
       <p class="muted">Hồ sơ còn thiếu: xác nhận giấy tờ và thiết bị ở hai bảng dưới (kết quả CT-1…8 do Kỹ thuật viên bay thử ghi).
         Cột "Hồ sơ còn thiếu" chia theo người phải làm: chờ bạn xác nhận, chờ Kỹ thuật viên, hay chờ khách nộp.
         Hồ sơ đủ: bấm <strong>Duyệt</strong> để xếp lịch ngay, không chờ kỳ 16:00; khung đã có người giữ thì không xếp được (ai duyệt trước được khung trước).
-        Yêu cầu không duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp theo thứ tự ưu tiên.</p>
-      ${reqs.length ? `<table class="acts"><tr><th>Số thứ tự</th><th>Khách hàng</th><th>Phương tiện</th><th>Khung bay</th><th>Khối</th><th>Trạng thái</th><th>Hồ sơ còn thiếu</th>${head ? "<th></th>" : ""}</tr>
+        Yêu cầu không duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp theo thứ tự ưu tiên.
+        Khách xin nhóm ưu tiên 1, 2 phải nêu căn cứ; chưa <strong>xác nhận nhóm</strong> thì B1 xét như nhóm 3.</p>
+      ${reqs.length ? `<table class="acts"><tr><th>Số thứ tự</th><th>Khách hàng</th><th>Phương tiện</th><th>Khung bay</th><th>Khối</th><th>Nhóm</th><th>Trạng thái</th><th>Hồ sơ còn thiếu</th>${head ? "<th></th>" : ""}</tr>
         ${reqs.map((r) => { const ds = [...new Set(r.items.map((i) => i.day))].sort();
+          const blocked = r.hold_expired ? "Đã quá hạn bổ sung hồ sơ, khách phải nộp yêu cầu mới" : r.missing.length ? "Còn thiếu hồ sơ, chưa duyệt được" : "";
           return `<tr class="link" data-cust="${r.customer_id}"><td class="mono">${esc(r.queue_no)}</td><td>${esc(r.customer_name || "")}</td><td class="mono">${esc(r.uas_id)}</td>
-          <td>${dayStr(ds[0])}${ds.length > 1 ? ` – ${dayStr(ds.at(-1))}` : ""} · ${r.items.length} khung</td><td>${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")}</td>
-          <td>${badge(r.status)}${r.provisional && r.hold_until ? `<br><small class="muted">giữ chỗ đến ${when(r.hold_until)}</small>` : ""}</td>
-          <td>${r.missing.length ? missingCell(r.missing) : `<span class="badge ok">Đủ</span>`}</td>
-          ${head ? `<td><div class="row"><button class="primary" data-approve="${r.id}" ${r.missing.length ? `disabled title="Còn thiếu hồ sơ, chưa duyệt được"` : ""}>Duyệt…</button><button class="danger" data-rejectreq="${r.id}">Từ chối…</button></div>
-            ${r.missing.length ? `<small class="muted">Còn thiếu hồ sơ, chưa duyệt được</small>` : ""}</td>` : ""}</tr>`; }).join("")}
+          <td>${dayStr(ds[0])}${ds.length > 1 ? ` – ${dayStr(ds.at(-1))}` : ""} · ${r.items.length} khung${r.rivals.length ? `<br><span class="badge warn">${r.rivals.length} yêu cầu khác cùng khung</span>` : ""}</td><td>${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")}</td>
+          <td>${groupCell(r)}</td>
+          <td>${reqBadge(r)}${r.provisional && r.hold_until && !r.hold_expired ? `<br><small class="muted">giữ số thứ tự đến ${when(r.hold_until)}</small>` : ""}</td>
+          <td>${r.missing.length ? missingCell(r.missing) : `<span class="badge ok">Đủ</span>`}
+            ${r.insurance_due ? `<br><small class="muted">Chưa có bảo hiểm: phải có trước ${dayStr(r.insurance_due)}, nếu không khung bị huỷ</small>` : ""}</td>
+          ${head ? `<td><div class="row"><button class="primary" data-approve="${r.id}" ${blocked ? `disabled title="${blocked}"` : ""}>Duyệt…</button><button class="danger" data-rejectreq="${r.id}">Từ chối…</button></div>
+            ${blocked ? `<small class="muted">${blocked}</small>` : ""}</td>` : ""}</tr>`; }).join("")}
         </table><p class="muted">Bấm một dòng để mở hồ sơ khách hàng.</p>` : `<p class="muted">Không có yêu cầu bay nào đang chờ.</p>`}
     </div>
     <div class="card"><h2 style="margin-top:0">Giấy tờ chờ xác nhận <span class="badge ${rv.documents.length ? "warn" : ""}">${rv.documents.length}</span></h2>${docTable(rv.documents, true)}</div>
@@ -95,6 +99,7 @@ async function todo() {
   $("#pane").querySelectorAll("tr.link").forEach((tr) => tr.addEventListener("click", () => { location.hash = `#/customers/${tr.dataset.cust}`; }));
   wireDocs(rv.documents); wireDevices();
   $("#pane").querySelectorAll("[data-approve]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); approveDlg(reqs.find((r) => r.id === b.dataset.approve)); }));
+  $("#pane").querySelectorAll("[data-group]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); groupDlg(reqs.find((r) => r.id === b.dataset.group)); }));
   $("#pane").querySelectorAll("[data-rejectrisk]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation();
     rejectReqDlg({ ...risk.items.find((x) => x.request_id === b.dataset.rejectrisk), id: b.dataset.rejectrisk }); }));
   $("#pane").querySelectorAll("[data-rejectreq]").forEach((b) => b.addEventListener("click", (ev) => { ev.stopPropagation(); rejectReqDlg(reqs.find((r) => r.id === b.dataset.rejectreq)); }));
@@ -111,7 +116,30 @@ function missingCell(missing, hint = true) {
     + (hint && noneForHead ? `<p class="muted" style="margin:4px 0 0">Chưa có việc cho Trưởng bộ phận lúc này. Khách nộp xong, giấy tờ hiện ở bảng "Giấy tờ chờ xác nhận".</p>` : "");
 }
 
-const ITEM_REASON = { BLOCK_TAKEN: "khối đã có chuyến", CORRIDOR_FULL: "hành lang đủ 2 chuyến", BLOCK_CLOSED: "khối chưa mở",
+const reqBadge = (r) => r.hold_expired ? badge("expired") : r.status === "queued" && r.missing.length ? `<span class="badge bad">Đang chờ, thiếu hồ sơ</span>`
+  : r.status === "provisional" && !r.missing.length ? `<span class="badge ok">Số tạm, hồ sơ đã đủ</span>` : badge(r.status);
+const groupCell = (r) => r.priority_group < 3 && !r.priority_confirmed
+  ? `${r.priority_group} <span class="badge warn">chưa xác nhận</span>${r.priority_basis ? `<br><small class="muted">${esc(r.priority_basis)}</small>` : ""}${head ? `<br><button data-group="${r.id}">Xét nhóm…</button>` : ""}`
+  : `${r.priority_group}`;
+
+function groupDlg(r) {
+  dlg.innerHTML = `<form method="dialog" id="gf"><h2 style="margin-top:0">Nhóm ưu tiên của <span class="mono">${esc(r.queue_no)}</span></h2>
+    <p>${esc(r.customer_name || "")} xin nhóm <strong>${r.priority_group}</strong>. Căn cứ khách nêu: ${r.priority_basis ? esc(r.priority_basis) : "không nêu"}.</p>
+    <p class="muted">Đối chiếu căn cứ với Phụ lục 05. Chưa xác nhận thì B1 xét yêu cầu như nhóm 3.</p>
+    <label for="gv">Nhóm được tính</label><select id="gv">${[1, 2, 3, 4].map((g) => `<option ${g === r.priority_group ? "selected" : ""}>${g}</option>`).join("")}</select>
+    <div id="gerr"></div>
+    <div class="inline" style="justify-content:flex-end;margin-top:12px"><button type="button" id="gc">Huỷ</button><button class="primary" type="submit">Xác nhận nhóm</button></div></form>`;
+  $("#gc").addEventListener("click", () => dlg.close());
+  $("#gf").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try { await api(`/v1/scheduling/requests/${r.id}/priority`, { method: "POST", body: { group: Number($("#gv").value) } }); dlg.close(); toast(`${r.queue_no}: tính nhóm ${$("#gv").value}`); reload(); }
+    catch (e) { $("#gerr").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+  });
+  dlg.showModal();
+}
+
+const ITEM_REASON = { BLOCK_TAKEN: "khối đã có chuyến", QUOTA: "khách đã đủ số khung tối đa trong tuần", FINAL_CHECK_FAILED: "không qua xác nhận cuối T − 3",
+  INELIGIBLE: "hồ sơ chưa đủ", CORRIDOR_FULL: "hành lang đủ 2 chuyến", BLOCK_CLOSED: "khối chưa mở",
   STATION_DOWN: "mất trạm RIS", MISSION_MODE: "nhiệm vụ an ninh – quốc phòng", AREA_TAKEN: "trùng vùng bay khu vực",
   AIRCRAFT_BUSY: "phương tiện đã có chuyến khác cùng giờ", PILOT_BUSY: "người điều khiển đã có chuyến khác cùng giờ",
   AREA_FULL: "đủ chuyến khu vực", AIRSPACE_TAKEN: "vùng không tách biệt", SLOT_PASSED: "đã qua giờ" };
@@ -120,8 +148,11 @@ const slotText = (i) => `${dayStr(i.day)} ${new Date(i.starts_at).toLocaleTimeSt
 function approveDlg(r) {
   const open = r.items.filter((i) => i.status === "requested");
   dlg.innerHTML = `<form method="dialog" id="apf"><h2 style="margin-top:0">Duyệt yêu cầu <span class="mono">${esc(r.queue_no)}</span></h2>
-    <p>${esc(r.customer_name || "")} · <span class="mono">${esc(r.uas_id)}</span> · ${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")} · nhóm ưu tiên ${r.priority_group}</p>
+    <p>${esc(r.customer_name || "")} · <span class="mono">${esc(r.uas_id)}</span> · ${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")} · nhóm ưu tiên ${r.effective_group}${r.effective_group !== r.priority_group ? ` (khách xin nhóm ${r.priority_group}, chưa xác nhận)` : ""} · hạng ${esc(r.customer_tier)}</p>
     <p>Khung sẽ xếp ngay: ${open.map((i) => esc(slotText(i))).join("; ")}.</p>
+    ${r.rivals.length ? `<div class="alert warn"><strong>${r.rivals.length} yêu cầu khác đang chờ cùng khung.</strong> Duyệt yêu cầu này thì họ mất khung trùng.
+      <ul>${r.rivals.map((x) => `<li><span class="mono">${esc(x.queue_no)}</span> · nhóm ${x.effective_group} · hạng ${esc(x.customer_tier)} · ${x.ahead ? "<strong>ưu tiên cao hơn yêu cầu này</strong>" : "ưu tiên thấp hơn"} · ${x.slots.map(esc).join("; ")}</li>`).join("")}</ul></div>` : ""}
+    ${r.insurance_due ? `<div class="alert warn">Chưa có bảo hiểm. Xếp được bây giờ, nhưng phải có bảo hiểm trước ${dayStr(r.insurance_due)}, nếu không khung bị huỷ ở lần xác nhận cuối.</div>` : ""}
     <p class="muted">B1 kiểm lại hồ sơ và giới hạn (1 chuyến mỗi khối, 2 chuyến toàn hành lang mỗi khung, nhiệm vụ, trạm RIS). Khung còn chỗ được xếp,
       tạo chuyến "đã xếp lịch" và báo khách; khung đã có người giữ thì "Không xếp được". Không đẩy lịch đã xếp của người khác.</p>
     <div id="aperr"></div>
@@ -133,7 +164,7 @@ function approveDlg(r) {
     try {
       const x = await api(`/v1/scheduling/requests/${r.id}/approve`, { method: "POST" });
       const ok = x.items.filter((i) => i.status === "scheduled").length;
-      const bad = x.items.filter((i) => i.status === "not_scheduled" && open.some((o) => o.id === i.id));
+      const bad = x.items.filter((i) => i.status !== "scheduled" && open.some((o) => o.id === i.id));
       dlg.close();
       toast(`${x.queue_no}: xếp được ${ok} khung${bad.length ? `; không xếp được ${bad.map((i) => `${slotText(i)} (${ITEM_REASON[i.last_reason] || i.last_reason})`).join(", ")}` : ""}`);
       reload();
@@ -285,6 +316,7 @@ async function customerDetail(id) {
       <div class="grid2"><div><label>Loại</label>${c.kind === "training" ? "Bộ phận đào tạo" : "Nhà khai thác bay"}</div>
         <div><label>Mã định danh thống nhất</label><span class="mono">${esc(c.unified_id || "—")}</span></div>
         <div><label for="tier">Hạng</label>${head ? `<select id="tier">${["A", "B", "C"].map((t) => `<option ${t === c.tier ? "selected" : ""}>${t}</option>`).join("")}</select>` : esc(c.tier)}</div>
+        ${c.status_note ? `<div><label>Lý do tạm ngừng</label>${esc(c.status_note)}</div>` : ""}
         <div><label>Trạng thái</label>${head ? `<button id="sus" class="${c.status === "active" ? "danger" : ""}">${c.status === "active" ? "Tạm ngừng khách hàng…" : "Cho hoạt động lại"}</button>` : badge(c.status)}</div></div></div>
     <div class="card"><h2 style="margin-top:0">Phương tiện bay</h2>
       ${ac.items.length ? `<table class="acts"><tr><th>UAS ID</th><th>Số đăng ký VN</th><th>Mẫu · MTOW</th><th>Cấu hình</th><th>Thiết bị quản lý hoạt động bay</th><th>CT-1…8 còn hiệu lực</th><th></th></tr>
@@ -301,9 +333,54 @@ async function customerDetail(id) {
     try { await api(`/v1/registry/customers/${id}`, { method: "PATCH", body: { tier: ev.target.value } }); toast("Đã đổi hạng"); } catch (e) { toast(e.message); reload(); }
   });
   $("#sus")?.addEventListener("click", async () => {
-    const to = c.status === "active" ? "suspended" : "active";
-    if (to === "suspended" && !window.confirm(`Tạm ngừng ${c.name}? Khách không nộp được yêu cầu bay mới cho đến khi cho hoạt động lại.`)) return;
-    try { await api(`/v1/registry/customers/${id}`, { method: "PATCH", body: { status: to } }); reload(); } catch (e) { toast(e.message); }
+    if (c.status === "active") return suspendDlg(c);
+    try { await api(`/v1/registry/customers/${id}`, { method: "PATCH", body: { status: "active" } }); toast("Đã cho hoạt động lại, đã báo khách"); reload(); } catch (e) { toast(e.message); }
+  });
+}
+
+function suspendDlg(c) {
+  dlg.innerHTML = `<form method="dialog" id="sf"><h2 style="margin-top:0">Tạm ngừng ${esc(c.name)}</h2>
+    <p>Khách không nộp được yêu cầu bay và giấy tờ mới. Chuyến đã xếp vẫn giữ lịch nhưng không được cho phép cất cánh; các chuyến đó hiện ở đầu thẻ Việc cần làm. Khách nhận thông báo kèm lý do.</p>
+    <label for="sn">Lý do (khách đọc được) *</label><textarea id="sn" rows="3" minlength="5" maxlength="300" style="width:100%" required></textarea>
+    <div id="serr"></div>
+    <div class="inline" style="justify-content:flex-end;margin-top:12px"><button type="button" id="sc">Huỷ</button><button class="danger" type="submit">Tạm ngừng</button></div></form>`;
+  $("#sc").addEventListener("click", () => dlg.close());
+  $("#sf").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try { await api(`/v1/registry/customers/${c.id}`, { method: "PATCH", body: { status: "suspended", status_note: $("#sn").value.trim() } }); dlg.close(); toast("Đã tạm ngừng, đã báo khách"); reload(); }
+    catch (e) { $("#serr").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+  });
+  dlg.showModal();
+}
+
+// ---------- Cài đặt xếp lịch ----------
+async function settings() {
+  const p = await api("/v1/scheduling/params");
+  const week = p.slot_starts.length * 5, max = week - 1, days = [...p.holidays].sort();
+  const pct = (n) => `${Math.round(100 * n / week)}% của ${week} khung một tuần làm việc`;
+  $("#pane").innerHTML = `
+    <form class="card" id="qf"><h2 style="margin-top:0">Số khung tối đa mỗi khách</h2>
+      <p class="muted">Tính cho mỗi khách, trên một khối, trong một tuần (thứ Hai đến Chủ nhật), gộp mọi yêu cầu đang chờ và đã xếp. Ước tính nhiều khách tham gia thì hạ xuống,
+        ít khách thì nâng lên. Không khách nào giữ được cả tuần, nên mức cao nhất là ${max}. Đổi mức không huỷ khung đã xếp.</p>
+      <div class="inline"><input id="qv" type="number" min="1" max="${max}" step="1" value="${p.max_slots_per_customer_week}" style="width:110px" required ${head ? "" : "disabled"} aria-label="Số khung tối đa mỗi khách mỗi tuần trên một khối">
+        <span id="qp">${pct(p.max_slots_per_customer_week)}</span>${head ? `<button class="primary">Lưu</button>` : ""}</div><div id="qerr"></div></form>
+    <div class="card"><h2 style="margin-top:0">Ngày nghỉ</h2>
+      <p class="muted">Ngày nghỉ không tính là ngày làm việc: không có kỳ xếp lịch 16:00, và không tính vào hạn 3 ngày làm việc. Khách vẫn đặt được khung vào ngày nghỉ, như thứ Bảy và Chủ nhật.</p>
+      ${days.length ? `<ul>${days.map((d) => `<li>${dayStr(d)} ${head ? `<button data-delday="${d}">Bỏ</button>` : ""}</li>`).join("")}</ul>` : `<p><span class="badge warn">Chưa nhập ngày nghỉ nào</span> Tết và ngày lễ đang được tính như ngày làm việc.</p>`}
+      ${head ? `<form class="inline" id="hf"><label for="h1">Từ ngày</label><input id="h1" type="date" required style="width:auto"><label for="h2">đến hết ngày</label><input id="h2" type="date" style="width:auto"><button class="primary">Thêm</button></form>` : ""}<div id="herr"></div></div>`;
+  const save = async (key, value, box) => {
+    try { await api(`/v1/scheduling/params/${key}`, { method: "PUT", body: { value } }); toast("Đã lưu"); reload(); }
+    catch (e) { $(box).innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+  };
+  $("#qv").addEventListener("input", () => { $("#qp").textContent = pct(Number($("#qv").value) || 0); });
+  $("#qf").addEventListener("submit", (ev) => { ev.preventDefault(); save("max_slots_per_customer_week", Number($("#qv").value), "#qerr"); });
+  $("#pane").querySelectorAll("[data-delday]").forEach((b) => b.addEventListener("click", () => save("holidays", days.filter((d) => d !== b.dataset.delday), "#herr")));
+  $("#hf")?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const a = $("#h1").value, z = $("#h2").value || a, add = [];
+    if (z < a) { $("#herr").innerHTML = `<div class="alert bad">Ngày kết thúc phải sau ngày bắt đầu.</div>`; return; }
+    for (let d = new Date(`${a}T00:00:00Z`); d.toISOString().slice(0, 10) <= z && add.length < 31; d.setUTCDate(d.getUTCDate() + 1)) add.push(d.toISOString().slice(0, 10));
+    save("holidays", [...new Set([...days, ...add])].sort(), "#herr");
   });
 }
 

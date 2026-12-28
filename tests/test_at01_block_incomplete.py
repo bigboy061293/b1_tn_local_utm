@@ -83,7 +83,8 @@ def test_profile_breaks_after_queueing_is_blocked_at_run(client, app, onboard, s
     client.patch(f"/v1/registry/aircraft/{o['aircraft_id']}", json={"config_ref": "fw-2.0/radio-B"}, headers=o["customer"])
     client.post("/v1/scheduling/runs", headers=o["staff"])
     assert flights(app) == 0
-    assert reasons(app, j["id"]) == [("run", "CONFORMANCE")]
+    # "watch": khách được báo ngay khi đổi cấu hình; "run": kỳ xếp lịch chặn
+    assert reasons(app, j["id"]) == [("watch", "CONFORMANCE"), ("run", "CONFORMANCE")]
     assert blocked_log(app, j["id"])[0]["stage"] == "run"
 
 

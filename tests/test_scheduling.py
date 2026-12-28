@@ -28,6 +28,11 @@ def submit(client, o, days=(10,), slot=0, blocks=("block-1",), group=3, bvlos=Tr
     return client.post("/v1/scheduling/requests", json=body, headers=o["customer"])
 
 
+def confirm_group(client, o, rid, group):
+    """Nhóm 1, 2 khách tự khai chỉ được tính sau khi Trưởng bộ phận xác nhận."""
+    assert client.post(f"/v1/scheduling/requests/{rid}/priority", json={"group": group}, headers=o["staff"]).status_code == 200
+
+
 def run(client, o):
     r = client.post("/v1/scheduling/runs", headers=o["staff"])
     assert r.status_code == 201, r.text
@@ -82,6 +87,7 @@ def test_priority_order_group_then_tier_then_queue(client, onboard):
     r1 = submit(client, early_c, days=(12,)).json()
     r2 = submit(client, late_a, days=(12,)).json()
     r3 = submit(client, late_c_group2, days=(12,), group=2).json()
+    confirm_group(client, late_c_group2, r3["id"], 2)
     run(client, early_c)
     st = {x["id"]: get(client, o, x["id"])["items"][0] for x, o in ((r1, early_c), (r2, late_a), (r3, late_c_group2))}
     assert st[r3["id"]]["status"] == "scheduled"                          # nhóm 2 thắng nhóm 3

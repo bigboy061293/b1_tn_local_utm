@@ -85,7 +85,8 @@ def test_failed_latest_ct_blocks(client, onboard):
 
 def test_suspended_customer_blocked(client, onboard):
     o = onboard()
-    client.patch(f"/v1/registry/customers/{o['customer_id']}", json={"status": "suspended"}, headers=o["staff"])
+    client.patch(f"/v1/registry/customers/{o['customer_id']}", json={"status": "suspended", "status_note": "chưa nộp phí"},
+                 headers=o["staff"])
     assert rules(elig(client, o, headers=o["staff"])) == {"OWNERSHIP"}
 
 

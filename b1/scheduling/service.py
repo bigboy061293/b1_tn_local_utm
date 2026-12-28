@@ -6,8 +6,10 @@
   trong giới hạn khối đang mở, 1 chuyến mỗi khối mỗi khung, 2 chuyến đồng thời toàn hành lang.
 - Xác nhận lần cuối T − 3 ngày làm việc: kiểm lại hồ sơ kèm bảo hiểm; thiếu thì huỷ khung và ghi lý do.
 
-Chưa làm trong bản này (ghi trong docs/scheduling.md): hạn mức khung hạng C, trần 40% mỗi khách, trần giữ chỗ định kỳ
-nhóm 2, ngưỡng vắng mặt và huỷ muộn, nhắc việc T − 7/T − 3/T − 1.
+- Hạn mức: mỗi khách tối đa `max_slots_per_customer_week` khung mỗi tuần trên một khối, không ai giữ được cả tuần.
+
+Chưa làm trong bản này (ghi trong docs/scheduling.md): hạn mức khung hạng C, trần giữ chỗ định kỳ nhóm 2, ngưỡng vắng
+mặt và huỷ muộn, nhắc việc T − 7/T − 3/T − 1.
 """
 from __future__ import annotations
 
@@ -26,8 +28,9 @@ from b1.audit.service import Actor, AuditService
 from b1.notify.service import NotifyService
 from b1.operations.service import OperationsService
 from b1.registry.models import Aircraft, Customer
-from b1.registry.service import RegistryService
-from b1.scheduling.calendar import TZ, Params, add_workdays, slot_window, sub_workdays
+from b1.registry.service import Eligibility, Missing, RegistryService
+from b1.scheduling.calendar import (TZ, Params, add_workdays, last_run_before, param_problem, slot_window, sub_workdays,
+                                    week_of)
 from b1.scheduling.models import BlockReason, FlightRequest, Param, QueueCounter, RequestItem, SchedulingRun
 
 # Khoá tư vấn của PostgreSQL: mỗi lúc chỉ một kỳ xếp lịch, một lượt duyệt, một lượt huỷ hoặc từ chối đọc và ghi chỗ đã chiếm.
@@ -66,9 +69,14 @@ def _now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
 
 
+def effective_group(r: FlightRequest) -> int:
+    """Nhóm ưu tiên dùng khi xét: nhóm 1, 2 khách tự khai mà Trưởng bộ phận chưa xác nhận thì xét như nhóm 3."""
+    return r.priority_group if r.priority_confirmed or r.priority_group >= 3 else 3
+
+
 def order_key(r: FlightRequest, now: dt.datetime) -> tuple:
     rebook = 0 if r.rebook_right_until and r.rebook_right_until > now else 1
-    return (r.priority_group, rebook, TIER_RANK.get(r.customer_tier, 9), r.queue_at, r.queue_no)
+    return (effective_group(r), rebook, TIER_RANK.get(r.customer_tier, 9), r.queue_at, r.queue_no)
 
 
 class SchedulingService:
@@ -113,6 +121,8 @@ class SchedulingService:
     def set_param(self, actor: Actor, key: str, value) -> Params:
         if not hasattr(Params(), key):
             raise RequestError(f"không có thông số {key}")
+        if problem := param_problem(key, value, self.params()):
+            raise RequestError(problem)
         with self.sm() as s:
             row = s.get(Param, key)
             before = None if row is None else row.value
@@ -144,12 +154,125 @@ class SchedulingService:
         return "KV" if r.kind == "area" else "HL"
 
     # --- kiểm hồ sơ -------------------------------------------------------------------------------------------------
-    def _check(self, r: FlightRequest, items: list[RequestItem], stage: str = "request"):
-        start, end = min(i.starts_at for i in items), max(i.ends_at for i in items)
-        elig = self.registry.eligibility(r.aircraft_id, r.pilot_id, start, end, r.bvlos, stage)
+    def _check(self, r: FlightRequest, items: list[RequestItem], stage: str = "request", now: dt.datetime | None = None):
+        """Kiểm từng khung (giấy cũ và giấy mới nối tiếp nhau vẫn đủ), gộp thiếu sót. Khung đã tới mốc T − 3 thì kiểm cả bảo hiểm
+        ngay, để không xếp rồi huỷ liền ở lần xác nhận cuối."""
+        p, today = self.params(), (now or _now()).astimezone(TZ).date()
+        found: dict[tuple[str, str], list[dt.date]] = {}
+        for i in items:
+            st = "final" if stage == "final" or sub_workdays(i.day, p.final_confirmation_workdays, p) <= today else stage
+            for m in self.registry.eligibility(r.aircraft_id, r.pilot_id, i.starts_at, i.ends_at, r.bvlos, st).missing:
+                found.setdefault((m.rule, m.detail), []).append(i.day)
+        all_days = {i.day for i in items}
+        elig = Eligibility([Missing(rule, detail if set(days) == all_days else
+                                    f"{detail}: ngày {', '.join(f'{d:%d/%m/%Y}' for d in sorted(set(days)))}")
+                            for (rule, detail), days in found.items()])
         if r.kind == "area" and self.area is not None:  # bay khu vực: vùng, trần, giờ phải khớp phạm vi giấy phép bay
             elig.missing += self.area.permit_missing(r, items)
         return elig
+
+    def insurance_due(self, r: FlightRequest, items: list[RequestItem], now: dt.datetime | None = None) -> dt.date | None:
+        """Hồ sơ còn thiếu bảo hiểm nhưng chưa tới mốc T − 3: hạn phải có bảo hiểm (để nhắc sớm). None khi không thiếu."""
+        if not items:
+            return None
+        p = self.params()
+        for i in sorted(items, key=lambda x: x.starts_at):
+            e = self.registry.eligibility(r.aircraft_id, r.pilot_id, i.starts_at, i.ends_at, r.bvlos, "final")
+            if any(m.rule == "INSURANCE" for m in e.missing):
+                return sub_workdays(i.day, p.final_confirmation_workdays, p)
+        return None
+
+    # --- hạn mức, chỗ đã chiếm ------------------------------------------------------------------------------------------
+    @staticmethod
+    def _held(s: Session, customer_id: uuid.UUID, days: list[dt.date], statuses: tuple[str, ...],
+              skip: uuid.UUID | None = None) -> dict[tuple[dt.date, str], int]:
+        """(thứ Hai của tuần, khối) -> số khung hành lang khách đang giữ ở các trạng thái `statuses`."""
+        out: dict[tuple[dt.date, str], int] = defaultdict(int)
+        if not days:
+            return out
+        q = select(RequestItem.day, FlightRequest.block_ids).join(FlightRequest, RequestItem.request_id == FlightRequest.id).where(
+            FlightRequest.customer_id == customer_id, FlightRequest.kind == "corridor", RequestItem.status.in_(statuses),
+            RequestItem.day >= week_of(min(days)), RequestItem.day < week_of(max(days)) + dt.timedelta(days=7))
+        if skip:
+            q = q.where(FlightRequest.id != skip)
+        for d, blocks in s.execute(q):
+            for b in blocks:
+                out[(week_of(d), b)] += 1
+        return out
+
+    def _taken_slots(self, items: list[RequestItem], block_ids: list[str]) -> list[RequestItem]:
+        """Khung hành lang đã kín với các khối này: đã có chuyến, đủ số chuyến toàn hành lang, hoặc vùng khu vực đã chiếm."""
+        free = {(x["day"], x["slot"]): set(x["free_blocks"]) for x in self.availability(min(i.day for i in items), max(i.day for i in items))}
+        return [i for i in items if not set(block_ids) <= free[(str(i.day), i.slot)]]
+
+    def submit_warnings(self, r: FlightRequest, now: dt.datetime | None = None) -> list[dict]:
+        """Điều khách nên biết ngay khi nộp: cùng phương tiện đã có yêu cầu khác trùng giờ, còn thiếu bảo hiểm."""
+        with self.sm() as s:
+            its = list(s.scalars(select(RequestItem).where(RequestItem.request_id == r.id)).all())
+        return self._draft_warnings(r, its, now)
+
+    def check_draft(self, customer_id: uuid.UUID, *, aircraft_id: uuid.UUID, pilot_id: uuid.UUID, bvlos: bool, items: list[ItemIn],
+                    now: dt.datetime | None = None) -> tuple[list, list[dict]]:
+        """Kiểm hồ sơ cho các khung hành lang khách đang chọn, đúng cách kiểm khi nộp, không lưu gì. Trả (thiếu, cảnh báo)."""
+        p = self.params()
+        r = FlightRequest(id=uuid.uuid4(), customer_id=customer_id, aircraft_id=aircraft_id, pilot_id=pilot_id, bvlos=bvlos,
+                          kind="corridor", block_ids=[])
+        its = []
+        for i in items:
+            if not 0 <= i.slot < len(p.slot_starts):
+                raise RequestError(f"không có khung {i.slot + 1}")
+            st, en = slot_window(i.day, i.slot, p)
+            its.append(RequestItem(day=i.day, slot=i.slot, starts_at=st, ends_at=en))
+        return self._check(r, its, now=now).missing, self._draft_warnings(r, its, now)
+
+    def _draft_warnings(self, r: FlightRequest, its: list[RequestItem], now: dt.datetime | None) -> list[dict]:
+        out = []
+        with self.sm() as s:
+            others = s.execute(select(RequestItem, FlightRequest).join(FlightRequest, RequestItem.request_id == FlightRequest.id).where(
+                FlightRequest.id != r.id, RequestItem.status.in_(("requested", "scheduled")),
+                (FlightRequest.aircraft_id == r.aircraft_id) | (FlightRequest.pilot_id == r.pilot_id),
+                RequestItem.starts_at < max(i.ends_at for i in its), RequestItem.ends_at > min(i.starts_at for i in its))).all()
+        dup = sorted({o.queue_no for x, o in others if any(x.starts_at < i.ends_at and x.ends_at > i.starts_at for i in its)})
+        if dup:
+            out.append({"code": "OVERLAP", "message": f"Phương tiện hoặc người điều khiển này đã có yêu cầu khác trùng giờ ({', '.join(dup)}). "
+                                                      "Chỉ một chuyến trong cùng giờ được xếp; huỷ yêu cầu không dùng nữa."})
+        due = self.insurance_due(r, its, now)
+        if due and not any(m.rule == "INSURANCE" for m in self._check(r, its, now=now).missing):
+            out.append({"code": "INSURANCE_DUE", "due": str(due), "message": f"Chưa có bảo hiểm đã xác nhận. Phải có trước {due:%d/%m/%Y} (3 ngày làm việc "
+                                                      "trước ngày bay), nếu không khung bay sẽ bị huỷ."})
+        return out
+
+    def set_priority(self, actor: Actor, request_id: uuid.UUID, group: int) -> FlightRequest:
+        """Trưởng bộ phận xác nhận nhóm ưu tiên khách khai, hoặc đổi sang nhóm khác."""
+        with self.sm() as s:
+            r = s.get(FlightRequest, request_id, with_for_update=True)
+            if r is None:
+                raise RequestError("không có yêu cầu")
+            if r.status not in ("provisional", "queued", "partial"):
+                raise RequestError(f"yêu cầu đang ở trạng thái {r.status}, không đổi nhóm ưu tiên được")
+            before = {"priority_group": r.priority_group, "confirmed": r.priority_confirmed}
+            r.priority_group, r.priority_confirmed = group, True
+            s.commit()
+        self.audit.record(actor, "scheduling.request.priority", target_type="flight_request", target_id=request_id, before=before,
+                          after={"priority_group": group, "confirmed": True})
+        if group != before["priority_group"]:
+            self._tell(r, "priority", f"Nhóm ưu tiên của {r.queue_no} là nhóm {group}",
+                       f"Trưởng bộ phận đổi từ nhóm {before['priority_group']} sang nhóm {group}.", dedup=f"prio:{r.id}:{group}:{_now().isoformat()}")
+        return r
+
+    def open_requests_of(self, aircraft_id: uuid.UUID) -> list[str]:
+        """Số thứ tự các yêu cầu còn khung chờ hoặc đã xếp chưa bay của phương tiện."""
+        with self.sm() as s:
+            return sorted(set(s.scalars(select(FlightRequest.queue_no).join(RequestItem, RequestItem.request_id == FlightRequest.id).where(
+                FlightRequest.aircraft_id == aircraft_id, RequestItem.status.in_(("requested", "scheduled")), RequestItem.ends_at > _now()))))
+
+    def set_tier(self, customer_id: uuid.UUID, tier: str) -> None:
+        """Đổi hạng khách hàng: áp cho cả yêu cầu đang chờ, để yêu cầu gửi trước không đứng sau yêu cầu gửi sau của cùng khách."""
+        with self.sm() as s:
+            for r in s.scalars(select(FlightRequest).where(FlightRequest.customer_id == customer_id, FlightRequest.status.in_(
+                    ("provisional", "queued", "partial"))).with_for_update()):
+                r.customer_tier = tier
+            s.commit()
 
     def flight_dossier(self, flight_id: uuid.UUID):
         """Hồ sơ của chuyến đã xếp, kiểm như lần xác nhận cuối (kèm bảo hiểm). None khi chuyến không do xếp lịch tạo."""
@@ -189,6 +312,8 @@ class SchedulingService:
         và sau mỗi kỳ xếp lịch. Không tự huỷ: ghi lý do, báo khách; Trưởng bộ phận thấy ở màn hình Hồ sơ; chuyến không được cho
         phép cất cánh khi hồ sơ còn thiếu. Mỗi yêu cầu một thông báo mỗi ngày cho cùng một bộ thiếu sót. Trả số chuyến có vấn đề."""
         now = now or _now()
+        if who:
+            self._watch_waiting(actor, now, **who)
         risky = self.flights_at_risk(now, **who)
         by_req: dict[uuid.UUID, list[tuple]] = defaultdict(list)
         for x in risky:
@@ -211,6 +336,34 @@ class SchedulingService:
                                           "missing": [m.as_dict() for m in missing]})
         return len(risky)
 
+    def _watch_waiting(self, actor: Actor, now: dt.datetime, **who) -> None:
+        """Hồ sơ vừa đổi: số tạm đã đủ thì lên số chính thức ngay (khách khỏi phải bấm kiểm lại); yêu cầu đang chờ mà nay thiếu thì
+        báo khách, không đợi kỳ xếp lịch."""
+        with self.sm() as s:
+            q = select(FlightRequest).where(FlightRequest.status.in_(("provisional", "queued", "partial")))
+            for k, v in who.items():
+                q = q.where(getattr(FlightRequest, k) == v)
+            rows = [(r, list(s.scalars(select(RequestItem).where(RequestItem.request_id == r.id, RequestItem.status == "requested"))))
+                    for r in s.scalars(q.order_by(FlightRequest.queue_at)).all()]
+        for r, its in rows:
+            if not its or (r.hold_until and r.provisional and r.hold_until < now):
+                continue
+            elig = self._check(r, its, now=now)
+            if r.provisional:
+                if elig.eligible:
+                    self.recheck(actor, r.id, now)
+                continue
+            if elig.eligible or all(m.rule == "OWNERSHIP" for m in elig.missing):
+                continue  # khách bị tạm ngừng đã có thông báo riêng kèm lý do; khách không có gì để bổ sung
+            sig = hashlib.sha256(json.dumps(sorted([m.rule, m.detail] for m in elig.missing), ensure_ascii=False).encode()).hexdigest()[:16]
+            if self._tell(r, "dossier_incomplete", f"Yêu cầu {r.queue_no} đang chờ không còn đủ hồ sơ",
+                          f"Thiếu: {self._missing_text(elig.missing)}. Chưa bổ sung đủ thì yêu cầu không được xếp lịch.",
+                          dedup=f"wait:{r.id}:{now.astimezone(TZ).date()}:{sig}"):
+                with self.sm() as s:
+                    for m in elig.missing:
+                        s.add(BlockReason(request_id=r.id, stage="watch", rule=m.rule, detail=m.detail[:300]))
+                    s.commit()
+
     def _log_block(self, s: Session, actor: Actor, r: FlightRequest, stage: str, missing, item: RequestItem | None = None,
                    run_id: uuid.UUID | None = None) -> None:
         for m in missing:
@@ -227,7 +380,7 @@ class SchedulingService:
     # --- nhận yêu cầu -----------------------------------------------------------------------------------------------
     def submit(self, actor: Actor, customer_id: uuid.UUID, *, aircraft_id: uuid.UUID, pilot_id: uuid.UUID, priority_group: int,
                bvlos: bool, block_ids: list[str], items: list[ItemIn], now: dt.datetime | None = None,
-               kind: str = "corridor", extra_missing: list | None = None) -> tuple[FlightRequest, list]:
+               kind: str = "corridor", extra_missing: list | None = None, priority_basis: str | None = None) -> tuple[FlightRequest, list]:
         """Nộp yêu cầu. `kind="area"` (bay khu vực, gọi từ b1.area sau khi đã kiểm vùng và giờ): mỗi khung là giờ tự khai
         (slot −1), khối là mã KV-… của vùng, không xét khung trong ngày và khối đang mở của hành lang."""
         now = now or _now()
@@ -267,18 +420,26 @@ class SchedulingService:
         with self.sm() as s:
             r = FlightRequest(queue_at=now, customer_id=cu.id, customer_tier=cu.tier, aircraft_id=ac.id, uas_id=ac.uas_id,
                               pilot_id=pilot_id, priority_group=priority_group, bvlos=bvlos, block_ids=sorted(block_ids),
-                              created_by=actor.id, provisional=True, status="provisional", queue_no="", kind=kind)
+                              created_by=actor.id, provisional=True, status="provisional", queue_no="", kind=kind,
+                              priority_basis=(priority_basis or "").strip()[:300] or None)
             its = []
             for i in sorted(items, key=lambda x: (x.day, x.slot, x.starts_at or now)):
                 st, en = (i.starts_at, i.ends_at) if kind == "area" else slot_window(i.day, i.slot, p)
                 its.append(RequestItem(day=i.day, slot=i.slot, starts_at=st, ends_at=en))
-            elig = self._check(r, its)
+            if kind == "corridor":
+                self._refuse_full_or_over_quota(s, actor, customer_id, its, block_ids, p)
+            elig = self._check(r, its, now=now)
             elig.missing += extra_missing or []  # bay khu vực: thiếu phạm vi trên giấy phép bay (b1.area kiểm trước khi gọi)
             if elig.eligible:
                 r.provisional, r.status, r.complete_at = False, "queued", now
                 r.queue_no = self._next_no(s, self._prefix(r), now)
             else:
-                r.hold_until = add_workdays(now, p.provisional_hold_workdays, p).astimezone(dt.timezone.utc)
+                # Hạn bổ sung: 3 ngày làm việc, nhưng không muộn hơn kỳ xếp lịch cuối trước ngày bay (khung tự chọn sau giờ chốt chỉ
+                # còn Trưởng bộ phận duyệt tay được: hạn là giờ bay).
+                last = max(its, key=lambda x: x.starts_at)
+                cut = last_run_before(last.day, p)
+                r.hold_until = min(add_workdays(now, p.provisional_hold_workdays, p), cut if cut > now else last.starts_at
+                                   ).astimezone(dt.timezone.utc)
                 r.queue_no = self._next_no(s, "TAM", now)
             s.add(r)
             s.flush()
@@ -296,6 +457,25 @@ class SchedulingService:
                        dedup=f"queued:{r.id}")
         return r, elig.missing
 
+    def _refuse_full_or_over_quota(self, s: Session, actor: Actor, customer_id: uuid.UUID, its: list[RequestItem], block_ids: list[str],
+                                   p: Params) -> None:
+        """Khung đã kín, hoặc khách vượt hạn mức khung mỗi tuần: từ chối ngay khi nộp, nói rõ khung nào."""
+        problems = []
+        if taken := self._taken_slots(its, block_ids):
+            problems.append("khung đã có chuyến khác giữ: " + ", ".join(f"{i.day:%d/%m/%Y} {item_label(i)}" for i in taken) + "; chọn khung khác")
+        held = self._held(s, customer_id, [i.day for i in its], ("requested", "scheduled"))
+        for wk in sorted({week_of(i.day) for i in its}):
+            want = sum(week_of(i.day) == wk for i in its)
+            for b in sorted(set(block_ids)):
+                have = held[(wk, b)]
+                if have + want > p.max_slots_per_customer_week:
+                    problems.append(f"tuần {wk:%d/%m/%Y}, {b.replace('block-', 'Khối ')}: mỗi khách tối đa {p.max_slots_per_customer_week} khung, "
+                                    f"đang giữ {have}, xin thêm {want}")
+        if problems:
+            self.audit.record(actor, "scheduling.request.submit", "rejected", target_type="customer", target_id=customer_id,
+                              detail={"problems": problems})
+            raise RequestError("; ".join(problems))
+
     def recheck(self, actor: Actor, request_id: uuid.UUID, now: dt.datetime | None = None) -> tuple[FlightRequest, list]:
         """Khách bổ sung hồ sơ: trong thời hạn giữ chỗ thì nhận số chính thức, giữ nguyên thời điểm đến."""
         now = now or _now()
@@ -307,8 +487,8 @@ class SchedulingService:
                 self._expire(s, actor, r)
                 s.commit()
                 return r, []
-            its = list(s.scalars(select(RequestItem).where(RequestItem.request_id == r.id)).all())
-            elig = self._check(r, its)
+            its = list(s.scalars(select(RequestItem).where(RequestItem.request_id == r.id, RequestItem.status == "requested")).all())
+            elig = self._check(r, its, now=now)
             if elig.eligible:
                 before = {"queue_no": r.queue_no, "status": r.status}
                 r.provisional, r.status, r.complete_at = False, "queued", now
@@ -356,19 +536,36 @@ class SchedulingService:
             it.status, it.last_reason = "cancelled", "HOLD_EXPIRED"
         self.audit.record(actor, "scheduling.request.expire", target_type="flight_request", target_id=r.id,
                           detail={"queue_no": r.queue_no, "hold_until": r.hold_until})
-        self._tell(r, "expired", f"Số tạm {r.queue_no} hết hạn giữ chỗ", "Hồ sơ không được bổ sung trong 3 ngày làm việc. "
-                   "Vui lòng nộp yêu cầu mới.", dedup=f"expired:{r.id}")
+        self._tell(r, "expired", f"Số tạm {r.queue_no} hết hạn bổ sung hồ sơ", "Hồ sơ không được bổ sung trong hạn. Vui lòng nộp yêu cầu mới.", dedup=f"expired:{r.id}")
+
+    def _release_open_items(self, s: Session, r: FlightRequest, reason: str) -> int:
+        """Huỷ các khung chưa bay của yêu cầu. Khung đã bay hoặc đã qua giờ giữ nguyên lịch sử; đang có chuyến đã cho phép cất cánh
+        hoặc đang bay thì không huỷ được gì (phải xử lý ở màn hình trực trước). Trả số khung đã huỷ."""
+        now = _now()
+        its = [i for i in s.scalars(select(RequestItem).where(RequestItem.request_id == r.id)).all() if i.status in ("requested", "scheduled")]
+        state = {i.id: (self.ops.flight(i.flight_id) or {}).get("state") for i in its if i.flight_id}
+        busy = [i for i in its if state.get(i.id) in ("cleared", "suspended", "airborne")]
+        if busy:
+            what = "đang bay" if any(state[i.id] == "airborne" for i in busy) else "đã được cho phép cất cánh"
+            raise RequestError(f"chuyến {busy[0].day:%d/%m/%Y} {item_label(busy[0])} {what}, chưa huỷ được yêu cầu; liên hệ cán bộ trực ban")
+        todo = [i for i in its if state.get(i.id) not in ("landed", "closed") and not (i.status == "scheduled" and i.ends_at <= now)]
+        if its and not todo:
+            raise RequestError("mọi khung của yêu cầu đã bay hoặc đã qua giờ, không còn gì để huỷ")
+        for i in todo:
+            if i.flight_id and self.ops.cancel_flight(i.flight_id) not in ("cancelled", "missing"):
+                # Vừa được cho phép cất cánh ngay lúc huỷ: chuyến đó giữ nguyên lịch, các khung còn lại vẫn huỷ.
+                self._tell(r, "cancel_kept", f"Không huỷ được {i.day:%d/%m/%Y} {item_label(i)} ({r.queue_no})",
+                           "Chuyến vừa được cho phép cất cánh. Liên hệ cán bộ trực ban.", dedup=f"kept:{i.id}")
+                continue
+            i.status, i.last_reason = "cancelled", reason
+        return len(todo)
 
     def cancel(self, actor: Actor, request_id: uuid.UUID) -> FlightRequest:
         with self.sm() as s:
             _lock_schedule(s)
             r = s.get(FlightRequest, request_id, with_for_update=True)
             before = r.status
-            for it in s.scalars(select(RequestItem).where(RequestItem.request_id == r.id)).all():
-                if it.status in ("requested", "scheduled"):
-                    if it.flight_id:
-                        self.ops.cancel_flight(it.flight_id)
-                    it.status, it.last_reason = "cancelled", "CUSTOMER_CANCELLED"
+            self._release_open_items(s, r, "CUSTOMER_CANCELLED")
             r.status = "cancelled"
             s.commit()
         self.audit.record(actor, "scheduling.request.cancel", target_type="flight_request", target_id=r.id,
@@ -407,10 +604,14 @@ class SchedulingService:
                 raise RequestError("không có yêu cầu")
             if r.status not in ("provisional", "queued", "partial"):
                 raise RequestError(f"yêu cầu đang ở trạng thái {r.status}, không duyệt được")
+            if r.provisional and r.hold_until and r.hold_until < now:
+                self._expire(s, actor, r)
+                s.commit()
+                raise RequestError(f"số tạm {r.queue_no} đã quá hạn bổ sung hồ sơ, yêu cầu hết hiệu lực; khách nộp yêu cầu mới")
             its = list(s.scalars(select(RequestItem).where(RequestItem.request_id == r.id, RequestItem.status == "requested")).all())
             if not [i for i in its if i.starts_at > now]:
                 raise RequestError("yêu cầu không còn khung nào chờ xếp")
-            elig = self._check(r, its)
+            elig = self._check(r, its, now=now)
             if not elig.eligible:
                 raise RequestError("hồ sơ chưa đủ: " + "; ".join(f"{m.rule} {m.detail}".strip() for m in elig.missing))
         run = self.run(actor, now, only=request_id)
@@ -428,11 +629,7 @@ class SchedulingService:
             if r.status in ("cancelled", "expired", "rejected"):
                 raise RequestError(f"yêu cầu đang ở trạng thái {r.status}")
             before = r.status
-            for it in s.scalars(select(RequestItem).where(RequestItem.request_id == r.id)).all():
-                if it.status in ("requested", "scheduled"):
-                    if it.flight_id:
-                        self.ops.cancel_flight(it.flight_id)
-                    it.status, it.last_reason = "cancelled", "REJECTED"
+            self._release_open_items(s, r, "REJECTED")
             r.status = "rejected"
             s.add(BlockReason(request_id=r.id, stage="review", rule="REJECTED", detail=note[:300]))
             self._tell(r, "rejected", f"Yêu cầu {r.queue_no} bị từ chối", f"Trưởng bộ phận quản lý hành lang từ chối: {note}",
@@ -461,8 +658,8 @@ class SchedulingService:
                     self._expire(s, actor, r)
                     decisions.append({"queue_no": r.queue_no, "decision": "expired", "reason": "HOLD_EXPIRED"})
                     continue
-                its = list(s.scalars(select(RequestItem).where(RequestItem.request_id == r.id)).all())
-                elig = self._check(r, its)
+                its = list(s.scalars(select(RequestItem).where(RequestItem.request_id == r.id, RequestItem.status == "requested")).all())
+                elig = self._check(r, its, now=now)
                 if elig.eligible:
                     r.provisional, r.status, r.complete_at = False, "queued", now
                     r.queue_no = self._next_no(s, self._prefix(r), r.queue_at)
@@ -491,7 +688,7 @@ class SchedulingService:
             eligible_items: list[RequestItem] = []
             for rid, its in by_req.items():
                 r = reqs[rid]
-                elig = self._check(r, its)
+                elig = self._check(r, its, now=now)
                 if elig.eligible:
                     eligible_items += its
                     continue
@@ -515,6 +712,10 @@ class SchedulingService:
                     occupied[(i.day, i.slot)].append(set(rr.block_ids))
                 placed.append({"queue_no": rr.queue_no, "kind": rr.kind, "block_ids": rr.block_ids, "starts_at": i.starts_at,
                                "ends_at": i.ends_at, "aircraft_id": rr.aircraft_id, "pilot_id": rr.pilot_id})
+            # Hạn mức khung mỗi khách mỗi tuần trên một khối, tính trên khung đã xếp.
+            held: dict[uuid.UUID, dict] = {}
+            for cid in {reqs[i.request_id].customer_id for i in eligible_items}:
+                held[cid] = self._held(s, cid, [i.day for i in eligible_items], ("scheduled",))
             eligible_items.sort(key=lambda i: (order_key(reqs[i.request_id], now), i.day, i.slot, i.starts_at))
             inputs = [[reqs[i.request_id].queue_no, str(i.day), i.slot] for i in eligible_items]
             for i in eligible_items:
@@ -552,6 +753,8 @@ class SchedulingService:
                         reason = "STATION_DOWN"
                     elif not blocks <= set(p.open_blocks):
                         reason = "BLOCK_CLOSED"
+                    elif any(held[r.customer_id][(week_of(i.day), b)] >= p.max_slots_per_customer_week for b in blocks):
+                        reason = "QUOTA"
                     elif len(here) >= p.max_concurrent_corridor:
                         reason = "CORRIDOR_FULL"
                     elif any(sum(b in o for o in here) >= p.max_flights_per_block for b in blocks):
@@ -571,11 +774,12 @@ class SchedulingService:
                     self._tell(r, "not_scheduled", f"Không xếp được {i.day} {item_label(i)} ({r.queue_no})",
                                {"MISSION_MODE": "Hành lang đang phục vụ nhiệm vụ an ninh – quốc phòng trong vùng và khung giờ này.",
                                 "BLOCK_CLOSED": "Khối chưa mở.", "CORRIDOR_FULL": "Hành lang đã đủ 2 chuyến trong khung này.",
-                                "BLOCK_TAKEN": "Khối đã được xếp cho yêu cầu ưu tiên hơn.",
+                                "BLOCK_TAKEN": "Khối đã được xếp cho yêu cầu khác trong khung này.",
+                                "QUOTA": f"Khách đã giữ đủ {p.max_slots_per_customer_week} khung trên khối này trong tuần.",
                                 "STATION_DOWN": f"{lock}. Không còn kỳ xếp lịch nào trước khung này.",
-                                "AREA_TAKEN": f"Khối trùng giờ với vùng bay khu vực đã xếp cho yêu cầu ưu tiên hơn ({conflict}).",
+                                "AREA_TAKEN": f"Khối trùng giờ với vùng bay khu vực đã xếp ({conflict}).",
                                 "AREA_FULL": f"Đã đủ {p.area_max_concurrent} chuyến bay khu vực đồng thời trong khung giờ này.",
-                                "AIRSPACE_TAKEN": f"Vùng bay không tách biệt với chuyến đã xếp cho yêu cầu ưu tiên hơn ({conflict}): "
+                                "AIRSPACE_TAKEN": f"Vùng bay không tách biệt với chuyến đã xếp ({conflict}): "
                                                   f"cần cách ngang ít nhất {p.area_separation_m:g} m hoặc cách tầng "
                                                   f"{p.area_vertical_sep_m:g} m. Có thể chọn vùng hoặc giờ khác.",
                                 "AIRCRAFT_BUSY": f"Phương tiện {r.uas_id} đã có chuyến khác trong khung giờ này ({conflict}).",
@@ -595,6 +799,8 @@ class SchedulingService:
                 i.status, i.last_reason, i.decided_in_run = "scheduled", None, run_id
                 if i.slot >= 0:
                     here.append(blocks)
+                    for b in blocks:
+                        held[r.customer_id][(week_of(i.day), b)] += 1
                 placed.append({"queue_no": r.queue_no, "kind": r.kind, "block_ids": r.block_ids, "starts_at": i.starts_at,
                                "ends_at": i.ends_at, "aircraft_id": r.aircraft_id, "pilot_id": r.pilot_id})
                 where = (f"vùng bay {r.block_ids[0]}" if r.kind == "area" else ", ".join(b.replace("block-", "Khối ") for b in r.block_ids))
@@ -611,8 +817,8 @@ class SchedulingService:
 
             # 5. Xác nhận lần cuối T − 3 ngày làm việc (kể cả khung vừa xếp sát ngày).
             for i in s.scalars(select(RequestItem).where(RequestItem.status == "scheduled", RequestItem.final_checked_at.is_(None),
-                                                         RequestItem.day >= tomorrow, RequestItem.request_id.in_(reqs.keys())
-                                                         if only else true())).all():
+                                                         RequestItem.day >= (today if only else tomorrow),
+                                                         RequestItem.request_id.in_(reqs.keys()) if only else true())).all():
                 if sub_workdays(i.day, p.final_confirmation_workdays, p) > today:
                     continue
                 r = reqs.get(i.request_id) or s.get(FlightRequest, i.request_id)
@@ -641,7 +847,7 @@ class SchedulingService:
             overdue = []
             for r in reqs.values():
                 its = s.scalars(select(RequestItem).where(RequestItem.request_id == r.id)).all()
-                st = {i.status for i in its}
+                st = {i.status for i in its if i.last_reason != "AMENDED"}  # khung cũ đã thay khi điều chỉnh không tính
                 if "requested" not in st and r.status != "cancelled":
                     r.status = "scheduled" if st == {"scheduled"} else "partial" if "scheduled" in st else "not_scheduled"
                 elif "scheduled" in st:
@@ -676,8 +882,52 @@ class SchedulingService:
             return None
         now = _now()
         with self.sm() as s:
-            waiting = s.scalars(select(FlightRequest).where(FlightRequest.status.in_(("queued", "partial")))).all()
+            waiting = s.scalars(self._waiting()).all()
+        if r.id not in {w.id for w in waiting}:
+            return None  # xếp được một phần, không còn khung nào chờ
         return 1 + sum(order_key(w, now) < order_key(r, now) for w in waiting)
+
+    @staticmethod
+    def _waiting():
+        """Yêu cầu chính thức còn ít nhất một khung chờ xếp."""
+        return select(FlightRequest).where(FlightRequest.status.in_(("queued", "partial")), select(RequestItem.id).where(
+            RequestItem.request_id == FlightRequest.id, RequestItem.status == "requested").exists())
+
+    def rivals(self, rows: list[FlightRequest], now: dt.datetime) -> dict[uuid.UUID, list[dict]]:
+        """Với mỗi yêu cầu đang chờ: các yêu cầu đang chờ khác tranh cùng giờ và cùng khối, đứng trước hay sau theo thứ tự ưu tiên.
+        Để Trưởng bộ phận biết trước khi duyệt tay."""
+        by_id = {r.id: r for r in rows}
+        with self.sm() as s:
+            its = s.scalars(select(RequestItem).where(RequestItem.request_id.in_(by_id), RequestItem.status == "requested")
+                            .order_by(RequestItem.starts_at)).all()
+        out: dict[uuid.UUID, dict] = defaultdict(dict)
+        for n, i in enumerate(its):
+            for j in its[n + 1:]:
+                if j.starts_at >= i.ends_at:
+                    break  # đã sắp theo giờ bắt đầu
+                a, b = by_id[i.request_id], by_id[j.request_id]
+                if a.id == b.id or not set(a.block_ids) & set(b.block_ids):
+                    continue
+                for x, y, it in ((a, b, i), (b, a, j)):
+                    out[x.id].setdefault(y.id, {"id": y.id, "queue_no": y.queue_no, "ahead": order_key(y, now) < order_key(x, now),
+                                                "effective_group": effective_group(y), "customer_tier": y.customer_tier,
+                                                "slots": []})["slots"].append(f"{it.day:%d/%m/%Y} {item_label(it)}")
+        return {k: sorted(v.values(), key=lambda x: not x["ahead"]) for k, v in out.items()}
+
+    def item_positions(self, r: FlightRequest, items: list[RequestItem]) -> dict[uuid.UUID, int]:
+        """Vị trí của từng khung đang chờ: chỉ đếm yêu cầu đứng trước tranh cùng giờ và cùng khối (khu vực: cùng giờ)."""
+        mine = [i for i in items if i.status == "requested"]
+        if r.status not in ("queued", "partial") or not mine:
+            return {}
+        now = _now()
+        with self.sm() as s:
+            rows = s.execute(select(RequestItem, FlightRequest).join(FlightRequest, RequestItem.request_id == FlightRequest.id).where(
+                FlightRequest.status.in_(("queued", "partial")), FlightRequest.kind == r.kind, FlightRequest.id != r.id,
+                RequestItem.status == "requested", RequestItem.starts_at < max(i.ends_at for i in mine),
+                RequestItem.ends_at > min(i.starts_at for i in mine))).all()
+        ahead = [(x, w) for x, w in rows if order_key(w, now) < order_key(r, now)
+                 and (r.kind == "area" or set(w.block_ids) & set(r.block_ids))]
+        return {i.id: 1 + len({w.id for x, w in ahead if x.starts_at < i.ends_at and x.ends_at > i.starts_at}) for i in mine}
 
     def availability(self, start: dt.date, end: dt.date) -> list[dict]:
         p = self.params()
@@ -685,11 +935,14 @@ class SchedulingService:
             rows = s.execute(select(RequestItem, FlightRequest).join(FlightRequest, RequestItem.request_id == FlightRequest.id)
                              .where(RequestItem.day >= start, RequestItem.day <= end,
                                     RequestItem.status.in_(("scheduled", "requested")))).all()
-        used: dict[tuple, dict] = defaultdict(lambda: {"scheduled_blocks": [], "waiting": 0})
+        used: dict[tuple, dict] = defaultdict(lambda: {"scheduled_blocks": [], "waiting": 0, "flights": 0})
+        areas = [{"queue_no": r.queue_no, "kind": "area", "block_ids": r.block_ids, "starts_at": i.starts_at, "ends_at": i.ends_at}
+                 for i, r in rows if r.kind == "area" and i.status == "scheduled"]
         for it, r in rows:
             k = (it.day, it.slot)
             if it.status == "scheduled":
                 used[k]["scheduled_blocks"] += r.block_ids
+                used[k]["flights"] += 1
             else:
                 used[k]["waiting"] += 1
         out = []
@@ -698,8 +951,12 @@ class SchedulingService:
             for slot in range(len(p.slot_starts)):
                 u = used[(d, slot)]
                 st, en = slot_window(d, slot, p)
+                by_area = [b for b in p.open_blocks if self.area and self.area.conflict([b], st, en, areas, p)] if areas else []
+                full = u["flights"] >= p.max_concurrent_corridor
                 out.append({"day": str(d), "slot": slot, "starts_at": st, "ends_at": en,
-                            "free_blocks": [b for b in p.open_blocks if u["scheduled_blocks"].count(b) < p.max_flights_per_block],
+                            "free_blocks": [b for b in p.open_blocks if not full and b not in by_area
+                                            and u["scheduled_blocks"].count(b) < p.max_flights_per_block],
+                            "area_blocks": by_area, "corridor_full": full,
                             "scheduled_blocks": sorted(u["scheduled_blocks"]), "waiting_items": u["waiting"]})
             d += dt.timedelta(days=1)
         return out

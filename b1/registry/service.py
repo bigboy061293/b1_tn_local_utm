@@ -105,6 +105,10 @@ class RegistryService:
                 out.missing.append(Missing("OWNERSHIP", "phương tiện/người điều khiển không hợp lệ"))
                 return out
 
+            if ac.retired:
+                out.missing.append(Missing("OWNERSHIP", f"phương tiện {ac.uas_id} đã ngừng dùng"))
+                return out
+
             docs = s.scalars(select(Document).where(
                 Document.status == "verified",
                 or_((Document.owner_type == "aircraft") & (Document.owner_id == ac.id),

@@ -73,6 +73,10 @@ def submit(client, o, **kw):
     return client.post("/v1/area/requests", json=body(o, **kw), headers=o["customer"])
 
 
+def confirm_group(client, o, rid, group):
+    assert client.post(f"/v1/scheduling/requests/{rid}/priority", json={"group": group}, headers=o["staff"]).status_code == 200
+
+
 def run(client, o):
     r = client.post("/v1/scheduling/runs", headers=o["staff"])
     assert r.status_code == 201, r.text
@@ -173,6 +177,7 @@ def test_overlapping_areas_priority_decides(client, onboard):
     a, b = onboard(tier="C"), onboard(tier="C")
     ra = submit(client, a, ceiling=120).json()
     rb = submit(client, b, ceiling=120, group=2, geometry=square((EAST[0] + 0.003, EAST[1]), 500)).json()  # chồng lên vùng a
+    confirm_group(client, b, rb["id"], 2)
     run(client, a)
     ia, ib = get(client, a, ra["id"])["items"][0], get(client, b, rb["id"])["items"][0]
     assert ib["status"] == "scheduled"                                       # nhóm 2 thắng nhóm 3
@@ -213,6 +218,7 @@ def test_corridor_flight_yields_to_higher_priority_area(client, onboard):
         "aircraft_id": corr["aircraft_id"], "pilot_id": corr["pilot_id"], "block_ids": ["block-1"],
         "items": [{"day": str(d), "slot": 1}]}).json()
     ra = submit(client, area, group=1, geometry=square((106.40, 11.18), 400), windows=[window(13, "09:00", "10:00")]).json()
+    confirm_group(client, area, ra["id"], 1)
     run(client, corr)
     assert get(client, area, ra["id"])["items"][0]["status"] == "scheduled"
     ic = get(client, corr, rc["id"])["items"][0]

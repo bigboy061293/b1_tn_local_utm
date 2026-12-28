@@ -114,8 +114,9 @@ khoản** để rà soát.
 
 **Bước 3. Lập hồ sơ khách hàng (Trưởng bộ phận, `/ops/registry`, thẻ "Khách hàng").** Bấm **Lập hồ sơ khách hàng…**, chọn tổ
 chức (chỉ hiện tổ chức khách hàng chưa có hồ sơ), sửa tên nếu cần, nhập mã định danh thống nhất (nếu có), chọn hạng A/B/C (dùng khi
-trùng khung) và loại (nhà khai thác bay, bộ phận đào tạo). Trong hồ sơ khách hàng, Trưởng bộ phận đổi hạng hoặc **Tạm ngừng khách
-hàng** (khách tạm ngừng không nộp được yêu cầu mới). Khách chưa có hồ sơ thì Cổng báo "Tài khoản cần được bộ phận quản lý hành
+trùng khung) và loại (nhà khai thác bay, bộ phận đào tạo). Trong hồ sơ khách hàng, Trưởng bộ phận đổi hạng (áp cho cả yêu cầu đang chờ) hoặc
+**Tạm ngừng khách hàng**: phải ghi lý do, khách nhận thông báo và thấy lý do trên mọi trang của Cổng. Khách tạm ngừng vẫn xem được
+hồ sơ nhưng không nộp được yêu cầu, giấy tờ mới; chuyến đã xếp giữ lịch nhưng không được cất cánh. Khách chưa có hồ sơ thì Cổng báo "Tài khoản cần được bộ phận quản lý hành
 lang cấp và gắn với khách hàng". Hồ sơ gửi từ cổng đăng ký bay của tỉnh (I-01) với khách chưa có trong B1 bị từ chối
 `CUSTOMER_UNKNOWN`, không tự tạo.
 
@@ -126,6 +127,9 @@ lang cấp và gắn với khách hàng". Hồ sơ gửi từ cổng đăng ký 
 1. Vào **Phương tiện bay**, điền biểu mẫu "Thêm phương tiện": UAS ID (số sê-ri ANSI/CTA-2063-A), số đăng ký Việt Nam, mẫu,
    khối lượng cất cánh tối đa (kg), tốc độ lớn nhất (m/s), mã thiết bị quản lý hoạt động bay, phiên bản phần mềm bay tự động
    và cấu hình vô tuyến; đánh dấu "Đang thử nghiệm" nếu đúng. Bấm **Thêm**.
+   UAS ID và số đăng ký được viết hoa, bỏ dấu cách; một máy chỉ khai được một lần.
+   Khai nhầm hoặc quên mã thiết bị thì bấm **Sửa…**. Không bay máy đó nữa thì bấm **Ngừng dùng** (huỷ các yêu cầu bay còn chờ của máy
+   trước); hồ sơ và lịch sử vẫn giữ, bấm **Dùng lại** để đặt lịch tiếp. UAS ID không sửa được: khai nhầm thì ngừng dùng rồi khai lại.
 2. Nút **Tra I-02** đối chiếu số đăng ký với cơ sở dữ liệu của Bộ Công an (khi có kết nối). Khớp sê-ri, còn hiệu lực thì giấy
    chứng nhận đăng ký được xác nhận tự động.
 3. Vào **Người điều khiển**, nhập họ tên và mã định danh thống nhất, bấm **Thêm**.
@@ -146,7 +150,7 @@ Vào **Giấy tờ**, chọn loại, chọn giấy tờ của ai (khách hàng, 
 | Giấy xác nhận tình trạng kỹ thuật | Phương tiện | Phương tiện đang thử nghiệm |
 | Giấy phép người điều khiển | Người điều khiển | Bay ngoài tầm nhìn hoặc phương tiện từ 2 kg |
 | Giấy phép thử nghiệm hoặc phép bay | Khách hàng | Luôn luôn, phải có ngay khi đặt lịch |
-| Bảo hiểm | Khách hàng | Kiểm ở lần xác nhận cuối T − 3 ngày làm việc |
+| Bảo hiểm | Khách hàng | Phải có trước ngày bay 3 ngày làm việc; bay sớm hơn thế thì phải có ngay khi đặt lịch |
 
 ![Năm giấy tờ đã nộp, chờ xác nhận](img/portal-giay-to.jpg)
 
@@ -155,7 +159,7 @@ và chờ bổ sung. Trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA �
 (xếp lịch ngay) hoặc **từ chối** yêu cầu. Yêu cầu không được duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp (Mục 3.5).
 
 1. Thẻ **Việc cần làm**, bảng **Yêu cầu bay đang chờ**: mỗi yêu cầu số tạm hoặc đang chờ xếp, kèm khách hàng, phương tiện, khung
-   bay, khối và cột **Hồ sơ còn thiếu** (cùng quy tắc kỳ xếp lịch dùng, mã ở bảng Mục 3.4). Cột ghi "Đủ" thì duyệt được (bước 6).
+   bay, khối và cột **Hồ sơ còn thiếu** (yêu cầu xếp theo thứ tự ưu tiên của kỳ xếp lịch; cùng quy tắc kỳ xếp lịch dùng, mã ở bảng Mục 3.4). Cột ghi "Đủ" thì duyệt được (bước 6).
    Mục còn thiếu được chia theo người phải làm:
    - **Chờ bạn xác nhận (đã nộp, đã khai)**: khách đã nộp giấy tờ hoặc đã khai thiết bị; Trưởng bộ phận làm ở bước 2, 3.
    - **Chờ Kỹ thuật viên bay thử ghi CT**: bước 4.
@@ -172,17 +176,22 @@ và chờ bổ sung. Trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA �
    (lần gần nhất, đạt hay không, hiệu lực đến, cấu hình lúc thử; bài cũ báo "đã đổi cấu hình" khi khách đổi phần mềm, vô tuyến),
    rồi **Ghi kết quả**: bài, đạt hay không, thời điểm thử, số biên bản, số đo. Kết quả hiệu lực 12 tháng. Phiên kiểm tra chính thức
    (`/v1/ct-sessions`, official) tự ghi kết quả, không cần ghi tay.
-5. Khách bấm **Kiểm lại hồ sơ** trên Cổng để số tạm đổi thành số chính thức ngay; nếu khách không bấm, kỳ xếp lịch 16:00 vẫn kiểm
-   lại mọi số tạm còn hạn giữ chỗ.
-6. **Duyệt.** Khi hồ sơ đủ, nút **Duyệt…** bấm được. Hộp thoại nhắc lại khách, phương tiện, khối và các khung sẽ xếp; bấm **Duyệt và
+5. Hồ sơ vừa đủ thì số tạm tự đổi thành số chính thức và khách nhận thông báo; không phải bấm gì. Nút **Kiểm lại hồ sơ** trên Cổng
+   vẫn dùng được khi khách muốn kiểm ngay. Số tạm đã quá hạn bổ sung thì không duyệt được, khách nộp yêu cầu mới.
+   Khách xin **nhóm ưu tiên 1 hoặc 2** phải nêu căn cứ: bấm **Xét nhóm…** để xác nhận hoặc đổi nhóm. Chưa xác nhận thì B1 xét như nhóm 3.
+6. **Duyệt.** Khi hồ sơ đủ, nút **Duyệt…** bấm được. Hộp thoại nhắc lại khách, phương tiện, khối và các khung sẽ xếp, và
+   liệt kê **yêu cầu khác đang chờ cùng khung** (ưu tiên cao hơn hay thấp hơn) cùng hạn phải có bảo hiểm nếu còn thiếu; bấm **Duyệt và
    xếp lịch**. B1 kiểm lại hồ sơ (số tạm đủ thì lên số chính thức) rồi **xếp ngay** từng khung còn chờ, kể cả khung ngày mai sau
    giờ chốt hay khung chiều nay chưa tới giờ, theo cùng giới hạn của kỳ 16:00: khối đang mở, **1 chuyến mỗi khối, 2 chuyến toàn
    hành lang mỗi khung**, nhiệm vụ an ninh – quốc phòng, trạm RIS, vùng bay khu vực. Khung còn chỗ thành "Đã xếp lịch", có chuyến
    bay chờ cho phép cất cánh, khách nhận thông báo; khung đã có chuyến khác thì "Không xếp được" kèm lý do. **Ai duyệt trước được
    khung trước**: duyệt không xét nhóm ưu tiên, hạng khách, và không đẩy lịch đã xếp của người khác. Hồ sơ chưa đủ thì B1 từ chối
    duyệt và nêu mục còn thiếu.
+   Khách đã đủ **số khung tối đa trong tuần** thì khung vượt mức không xếp được. Mức này và danh sách **ngày nghỉ** sửa ở thẻ **Cài đặt
+   xếp lịch**: khởi điểm 8 trên 20 khung mỗi khối mỗi tuần, hạ xuống khi ước tính nhiều khách tham gia, nâng lên khi ít khách; không
+   đặt được mức cả tuần.
 7. **Từ chối.** Nút **Từ chối…** có ở mọi yêu cầu đang chờ; phải ghi lý do (ít nhất 5 ký tự). Yêu cầu chuyển "Bị từ chối", các
-   khung chưa bay bị huỷ, khách nhận thông báo kèm lý do; lý do hiện trong "Lịch sử chặn" trên Cổng. Khách muốn bay thì nộp yêu
+   khung chưa bay bị huỷ (khung đã bay giữ nguyên; có chuyến đã được cho phép cất cánh hoặc đang bay thì chưa từ chối được), khách nhận thông báo kèm lý do; lý do hiện trong "Lịch sử chặn" trên Cổng. Khách muốn bay thì nộp yêu
    cầu mới.
 
 Bấm một dòng yêu cầu để mở **hồ sơ khách hàng**: phương tiện (thiết bị, số bài CT còn hiệu lực trên 8), người điều khiển, mọi giấy
@@ -203,27 +212,32 @@ tờ và trạng thái. Cán bộ khác và cơ quan quản lý mở được m�
 ### 3.4 Đặt lịch bay (Khách hàng)
 
 1. Vào **Đặt lịch bay**. Chọn phương tiện, người điều khiển, nhóm ưu tiên (1–4, theo Phụ lục 05), hình thức bay (trong hay ngoài
-   tầm nhìn), các khối (khối chưa mở bị khoá; 6 tháng đầu chỉ Khối 1).
+   tầm nhìn), các khối (khối chưa mở bị khoá; 6 tháng đầu chỉ Khối 1). Nhóm 1, 2 phải nêu căn cứ và
+   chỉ được tính khi Trưởng bộ phận xác nhận.
 2. Chọn ngày bắt đầu (từ ngày sớm nhất còn xếp được đến 60 ngày tới) và số ngày (tối đa 5 ngày liên tục). **Giờ chốt:** kỳ xếp
    lịch tự động chạy 16:00 các ngày làm việc và chỉ xếp khung từ ngày hôm sau. Đặt sau 16:00, hoặc vào thứ Bảy, Chủ nhật, ngày lễ,
    thì khung "ngày mai" không còn kỳ nào xếp; Cổng báo điều này và chỉ cho chọn từ ngày sớm nhất còn xếp được (ví dụ đặt tối thứ
    Sáu hoặc Chủ nhật thì sớm nhất là thứ Ba). Gọi API với khung sớm hơn thì yêu cầu vẫn được nhận nhưng phản hồi có cảnh báo
    `AFTER_CUTOFF`, và khung đó thành "Đã qua khung" (`SLOT_PASSED`) nếu Trưởng bộ phận không chạy kỳ xếp lịch bằng tay.
 3. Trong bảng khung bay, mỗi ngày có 4 khung 2 giờ (06:00, 08:30, 13:30, 16:00, giá trị đề xuất). Bấm ô **Còn trống** để chọn;
-   ô **Đã kín** là khối đã xếp cho người khác; dòng nhỏ "n đang chờ" cho biết số yêu cầu khác đang chờ khung đó.
+   ô **Đã kín** là khối đã xếp cho người khác, **Kín (bay khu vực)** là vùng bay khu vực đã chiếm khối trong giờ đó; dòng nhỏ "n đang chờ" cho biết số yêu cầu khác đang chờ khung đó. Mỗi khách giữ tối đa 8 khung
+   mỗi tuần trên một khối (Trưởng bộ phận chỉnh được), tính cả yêu cầu đang chờ; vượt mức hoặc khung vừa kín thì B1 từ chối khi gửi.
 4. Cổng **xem trước điều kiện hồ sơ** cho các ngày đã chọn:
    - đủ: "Hồ sơ đủ điều kiện… Yêu cầu sẽ nhận số thứ tự chính thức";
-   - thiếu: liệt kê từng mục thiếu. Vẫn gửi được; yêu cầu nhận **số tạm** `TAM-…` và được giữ chỗ 3 ngày làm việc để bổ sung.
+   - thiếu: liệt kê từng mục thiếu. Vẫn gửi được; yêu cầu nhận **số tạm** `TAM-…` và giữ **số thứ tự** tối đa 3 ngày làm việc để
+     bổ sung, không muộn hơn kỳ xếp lịch cuối trước ngày bay. **Khung bay chưa được giữ**: người khác có thể được xếp trước;
+   - nhắc hạn phải có bảo hiểm, và báo khi phương tiện hoặc người điều khiển đã có yêu cầu khác trùng giờ.
 5. Bấm **Gửi yêu cầu**. B1 ghi thời điểm đến tới từng giây; số chính thức có dạng `HL-YYYYMMDD-NNNN`.
 
 ![Đặt lịch: bảng khung bay và xem trước điều kiện hồ sơ](img/portal-dat-lich.jpg)
 
 ![Đặt lịch vào Chủ nhật: Cổng báo giờ chốt, sớm nhất thứ Ba](img/portal-dat-lich-sau-gio-chot.jpg)
 
-**Theo dõi yêu cầu.** Mục **Yêu cầu của tôi** liệt kê số thứ tự, khối, trạng thái. Bấm một dòng để xem chi tiết: vị trí trong
-hàng chờ, trạng thái từng khung, lý do không xếp được, và **Lịch sử chặn** (từng quy tắc chưa đạt, ở giai đoạn nào).
-Khi đã bổ sung hồ sơ, bấm **Kiểm lại hồ sơ**: đủ thì số tạm đổi thành số chính thức và **giữ nguyên thời điểm đến**. Quá hạn giữ
-chỗ thì yêu cầu hết hiệu lực. Nút **Huỷ yêu cầu** huỷ các khung chưa bay.
+**Theo dõi yêu cầu.** Mục **Yêu cầu của tôi** liệt kê số thứ tự, khối, trạng thái. Bấm một dòng để xem chi tiết: trạng thái
+và vị trí chờ của từng khung (chỉ đếm người tranh đúng khung đó), hồ sơ đang thiếu, lý do không xếp được, và **Lịch sử chặn** (từng quy tắc chưa đạt, ở giai đoạn nào).
+Khi đã bổ sung hồ sơ, bấm **Kiểm lại hồ sơ**: đủ thì số tạm đổi thành số chính thức và **giữ nguyên thời điểm đến**. Quá hạn
+bổ sung thì yêu cầu hết hiệu lực. Nút **Huỷ yêu cầu** huỷ các khung chưa bay; chuyến đã được cho phép cất cánh hoặc đang bay thì liên
+hệ cán bộ trực ban. Yêu cầu đang chờ mà hồ sơ hỏng thì khách được báo ngay.
 
 ![Chi tiết yêu cầu có số tạm và lịch sử chặn](img/portal-lich-su-chan.jpg)
 
@@ -236,7 +250,7 @@ chỗ thì yêu cầu hết hiệu lực. Nút **Huỷ yêu cầu** huỷ các k
 | `FLIGHT_MGMT_DEVICE` | Thiếu thiết bị quản lý hoạt động bay đã xác nhận |
 | `PERMIT` | Thiếu giấy phép thử nghiệm hoặc phép bay (chặn ngay khi nộp) |
 | `CONFORMANCE` | Chưa đạt đủ CT-1…CT-8 còn hiệu lực với cấu hình hiện tại |
-| `INSURANCE` | Thiếu bảo hiểm còn hiệu lực (kiểm ở T − 3) |
+| `INSURANCE` | Thiếu bảo hiểm còn hiệu lực (kiểm khi ngày bay còn từ 3 ngày làm việc trở xuống) |
 | `PERMIT_SCOPE` | Bay khu vực: chưa có giấy phép đã xác nhận ghi phạm vi bao trọn vùng, trần, giờ (Mục 3.6) |
 
 ### 3.5 Kỳ xếp lịch và xung đột lịch
@@ -258,7 +272,8 @@ lại khung đã xếp cho người khác; chỉ nhiệm vụ an ninh – quốc
 
 | Lý do không xếp được | Nghĩa | Khách nên làm |
 |---|---|---|
-| Khối đã xếp cho yêu cầu ưu tiên hơn (`BLOCK_TAKEN`) | Yêu cầu khác đứng trước theo thứ tự xếp | Chọn khung, ngày khác |
+| Khối đã xếp cho yêu cầu khác (`BLOCK_TAKEN`) | Yêu cầu khác đứng trước theo thứ tự xếp, hoặc được duyệt trước | Chọn khung, ngày khác |
+| Đã đủ số khung tối đa trong tuần (`QUOTA`) | Khách đã giữ đủ mức mỗi tuần trên khối này | Chọn tuần khác, hoặc bỏ bớt yêu cầu khác |
 | Hành lang đủ 2 chuyến (`CORRIDOR_FULL`) | Đã có 2 chuyến trong khung trên toàn hành lang | Chọn khung khác |
 | Phương tiện, người điều khiển đã có chuyến khác cùng giờ (`AIRCRAFT_BUSY`, `PILOT_BUSY`) | Chuyến kia đã xếp, ở khối khác hoặc bay khu vực | Chọn giờ khác, hoặc đổi phương tiện, người điều khiển |
 | Khối chưa mở (`BLOCK_CLOSED`) | Khối chưa được mở cho đặt lịch | Chọn khối đang mở |
@@ -614,8 +629,8 @@ Viết, ký qua API `/v1/period-reports` (Phụ lục A); tài khoản chỉ đ�
 
 ## 9. Câu hỏi thường gặp
 
-**Khách gửi yêu cầu nhưng chỉ nhận số tạm?** Hồ sơ còn thiếu (xem "Lịch sử chặn"). Bổ sung trong 3 ngày làm việc rồi bấm "Kiểm lại
-hồ sơ"; thời điểm đến được giữ nguyên.
+**Khách gửi yêu cầu nhưng chỉ nhận số tạm?** Hồ sơ còn thiếu (xem "Lịch sử chặn"). Bổ sung trước hạn ghi trên yêu cầu; đủ
+là B1 tự đổi sang số chính thức, thời điểm đến được giữ nguyên.
 
 **Có yêu cầu mới, Trưởng bộ phận duyệt ở đâu?** Mở `/ops/registry`, thẻ "Việc cần làm": xác nhận giấy tờ, thiết bị còn thiếu; hồ
 sơ đủ thì bấm **Duyệt…** để xếp lịch ngay, hoặc **Từ chối…** kèm lý do. Không duyệt thì kỳ xếp lịch 16:00 tự xếp (Mục 3.3).
