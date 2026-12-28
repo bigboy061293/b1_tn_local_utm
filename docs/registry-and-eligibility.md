@@ -13,6 +13,8 @@ Theo Đặc tả B1 v0.1: F-01, Mục 4.3 (điều kiện chặn), Mục 5.3 (CT
 4. Kỹ thuật viên bay thử ghi kết quả CT-1…8. Biên bản hiệu lực 12 tháng và gắn với cấu hình lúc thử: khách đổi
    phần mềm bay tự động hay cấu hình vô tuyến thì mọi kết quả cũ mất hiệu lực.
    Mỗi bài lấy lần thử mới nhất theo phút; hai kết quả cùng một phút thì lần ghi sau thắng, ở cả màn hình lẫn kiểm hồ sơ.
+   Ghi cả biên bản: `POST …/conformance/batch`. Ghi nhầm: `POST /v1/registry/conformance/{id}/void` (giữ trong lịch sử, không tính).
+   Sửa sai khác: từ chối một giấy đã xác nhận (`…/documents/{id}/verify`, có lý do), `…/aircraft/{id}/unverify-device`.
 5. Dịch vụ xếp lịch gọi `RegistryService.eligibility(...)`; thiếu điều kiện nào thì chặn và ghi lý do (AT-01, bước 2c).
 
 Khách hàng chỉ thấy và sửa hồ sơ của mình; cơ quan quản lý và cán bộ đọc được tất cả, không sửa được. Mọi thay đổi

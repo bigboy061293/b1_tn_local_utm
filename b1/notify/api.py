@@ -4,7 +4,7 @@ import datetime as dt
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from b1.auth import Principal, require
@@ -26,6 +26,17 @@ def list_notifications(request: Request, unread: bool = False, p: Principal = De
     if unread:
         q = q.where(Notification.read_at.is_(None))
     return {"items": [dump(n) for n in s.scalars(q.order_by(Notification.created_at.desc()).limit(200)).all()]}
+
+
+@router.post("/read-all")
+def mark_all_read(request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN)), s: Session = Depends(get_session)) -> dict:
+    c = my_customer(request, p)
+    if c is None:
+        return {"read": 0}
+    n = s.execute(update(Notification).where(Notification.customer_id == c.id, Notification.read_at.is_(None))
+                  .values(read_at=dt.datetime.now(dt.timezone.utc)))
+    s.commit()
+    return {"read": n.rowcount}
 
 
 @router.post("/{notification_id}/read")

@@ -1,12 +1,13 @@
 import { init, login, logout, accessToken } from "./auth.js";
 import { ROLES } from "./roles.js";
 import { areaPage } from "./area.js";
+import { sendOnce, vietnameseHints } from "./forms.js";
 
 // ---------- tiện ích ----------
 const $ = (s, el = document) => el.querySelector(s);
 const main = $("#main");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmtDate = (d) => d ? new Date(d).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
+const fmtDate = (d) => d ? new Date(d).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
 const fmtTime = (d) => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
 const isoDay = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const addDays = (s, n) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + n); return isoDay(d); };
@@ -19,6 +20,10 @@ const DOC_KINDS = {
   technical_status_certificate: "Giấy xác nhận tình trạng kỹ thuật", pilot_licence: "Giấy phép người điều khiển",
   test_permit: "Giấy phép thử nghiệm", flight_permit: "Phép bay", insurance: "Bảo hiểm",
 };
+// Mỗi loại giấy tờ là của ai (máy chủ kiểm cùng quy tắc): ô "Của" chỉ hiện đúng đối tượng.
+const DOC_GROUPS = [["Giấy tờ của phương tiện", ["registration_certificate", "temporary_registration", "technical_status_certificate"], ["aircraft"]],
+  ["Giấy tờ của người điều khiển", ["pilot_licence"], ["pilot"]],
+  ["Phép bay và bảo hiểm (cho cả khách hàng hoặc riêng một phương tiện)", ["test_permit", "flight_permit", "insurance"], ["customer", "aircraft"]]];
 const STATUS = {
   provisional: ["Số tạm, hồ sơ chưa đủ", "warn"], queued: ["Đang chờ xếp lịch", ""], scheduled: ["Đã xếp lịch", "ok"],
   partial: ["Xếp được một phần", "warn"], not_scheduled: ["Không xếp được", "bad"], expired: ["Hết hạn bổ sung hồ sơ", "bad"],
@@ -27,7 +32,7 @@ const STATUS = {
 };
 const REASON = { BLOCK_TAKEN: "Khối đã xếp cho yêu cầu khác", QUOTA: "Đã đủ số khung tối đa mỗi khách trong tuần", CORRIDOR_FULL: "Hành lang đủ 2 chuyến", BLOCK_CLOSED: "Khối chưa mở",
   INELIGIBLE: "Hồ sơ chưa đủ", SLOT_PASSED: "Đã qua khung", FINAL_CHECK_FAILED: "Không qua xác nhận cuối T − 3",
-  CUSTOMER_CANCELLED: "Khách huỷ", HOLD_EXPIRED: "Hết hạn bổ sung hồ sơ", AMENDED: "Đã điều chỉnh, thay bằng khung mới",
+  CUSTOMER_CANCELLED: "Bạn đã huỷ", HOLD_EXPIRED: "Hết hạn bổ sung hồ sơ", AMENDED: "Đã điều chỉnh, thay bằng khung mới",
   AIRSPACE_TAKEN: "Vùng trùng giờ với chuyến đã xếp", AREA_TAKEN: "Khối trùng giờ với vùng bay khu vực đã xếp",
   AIRCRAFT_BUSY: "Phương tiện đã có chuyến khác cùng giờ", PILOT_BUSY: "Người điều khiển đã có chuyến khác cùng giờ",
   AREA_FULL: "Đủ số chuyến khu vực đồng thời", REJECTED: "Trưởng bộ phận từ chối", MISSION_MODE: "Nhiệm vụ an ninh – quốc phòng", STATION_DOWN: "Mất trạm RIS" };
@@ -38,6 +43,9 @@ const RULE = { OWNERSHIP: "Phương tiện, người điều khiển không hợ
 const badge = (s) => { const [t, c] = STATUS[s] || [s, ""]; return `<span class="badge ${c}">${esc(t)}</span>`; };
 
 async function api(path, opts = {}) {
+  return (opts.method || "GET") === "GET" ? send(path, opts) : sendOnce(`${opts.method} ${path} ${JSON.stringify(opts.body ?? null)}`, () => send(path, opts));
+}
+async function send(path, opts) {
   const tok = await accessToken();
   if (!tok) { await login(); throw new Error("cần đăng nhập"); }
   const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}`, ...(opts.headers || {}) },
@@ -69,24 +77,42 @@ async function lists() {
 const pages = {
   async "/"() {
     const [n, r] = await Promise.all([api("/v1/notifications"), api("/v1/scheduling/requests")]);
-    const active = r.items.filter((x) => !["cancelled", "expired"].includes(x.status));
+    const active = r.items.filter((x) => x.active);
+    // Gộp thông báo theo yêu cầu: dòng mới nhất hiện, các dòng trước xếp gọn. Số tạm cũ tính cùng số chính thức.
+    const official = Object.fromEntries(r.items.filter((x) => x.temp_no).map((x) => [x.temp_no, x.queue_no]));
+    const groups = new Map();
+    for (const x of n.items) { const k = x.ref ? official[x.ref] || x.ref : x.id; groups.set(k, [...(groups.get(k) || []), x]); }
+    const one = (x) => `<div class="notif ${x.read_at ? "read" : ""}" data-id="${x.id}">
+          <div class="t">${esc(x.title)}</div><div>${esc(x.body)}</div><small>${fmtTime(x.created_at)}</small></div>`;
     main.innerHTML = `<h1>Xin chào, ${esc(customer.name)}</h1>
       <div class="grid2">
         <div class="card"><div class="muted">Hạng khách hàng</div><div style="font-size:24px;font-weight:700">${esc(customer.tier)}</div></div>
         <div class="card"><div class="muted">Yêu cầu đang theo dõi</div><div style="font-size:24px;font-weight:700">${active.length}</div></div>
-        <div class="card"><div class="muted">Thông báo chưa đọc</div><div style="font-size:24px;font-weight:700">${n.items.filter((x) => !x.read_at).length}</div></div>
+        <div class="card"><div class="muted">Thông báo chưa đọc</div><div id="unread" style="font-size:24px;font-weight:700"></div></div>
       </div>
-      <h2>Thông báo</h2>
-      ${n.items.length ? n.items.map((x) => `<div class="notif ${x.read_at ? "read" : ""}" data-id="${x.id}">
-          <div class="t">${esc(x.title)}</div><div>${esc(x.body)}</div><small>${fmtTime(x.created_at)}</small></div>`).join("")
+      <div class="inline" style="justify-content:space-between"><h2>Thông báo</h2><button id="readall">Đánh dấu đã đọc hết</button></div>
+      ${n.items.length ? [...groups].map(([k, l]) => `${one(l[0])}${l.length > 1 ? `<details class="older"><summary>${l.length - 1} thông báo trước của ${esc(k)}</summary>${l.slice(1).map(one).join("")}</details>` : ""}`).join("")
         : `<p class="muted">Chưa có thông báo.</p>`}`;
+    const count = () => { const c = main.querySelectorAll(".notif:not(.read)").length; $("#unread").textContent = c; $("#readall").hidden = !c; };
+    count();
     main.querySelectorAll(".notif:not(.read)").forEach((el) => el.addEventListener("click", async () => {
-      await api(`/v1/notifications/${el.dataset.id}/read`, { method: "POST" }); el.classList.add("read");
+      if (el.classList.contains("read")) return;
+      await api(`/v1/notifications/${el.dataset.id}/read`, { method: "POST" }); el.classList.add("read"); count();
     }));
+    $("#readall").addEventListener("click", async () => {
+      await api("/v1/notifications/read-all", { method: "POST" }); main.querySelectorAll(".notif").forEach((el) => el.classList.add("read")); count();
+    });
   },
 
   async "/new"() {
     const { usable, pilots } = await lists();
+    if (!usable.length || !pilots.length) {
+      main.innerHTML = `<h1>Đặt lịch bay</h1><div class="card"><p>Cần khai trước khi đặt lịch:</p><ul>
+        ${usable.length ? "" : `<li>Phương tiện bay: <a href="#/aircraft">khai phương tiện</a></li>`}
+        ${pilots.length ? "" : `<li>Người điều khiển: <a href="#/pilots">khai người điều khiển</a></li>`}
+        </ul><p class="muted">Sau đó nộp giấy tờ ở mục <a href="#/documents">Giấy tờ</a> để yêu cầu nhận số chính thức ngay.</p></div>`;
+      return;
+    }
     // Kỳ xếp lịch tự động chạy 16:00 các ngày làm việc và chỉ xếp khung từ ngày hôm sau: sau giờ chốt hoặc cuối tuần,
     // khung "ngày mai" không còn kỳ nào xếp. Lịch chỉ cho chọn từ ngày sớm nhất còn xếp được.
     const tomorrow = addDays(isoDay(new Date()), 1);
@@ -127,6 +153,9 @@ const pages = {
     let gridSeq = 0, checkSeq = 0;  // đổi ô nhanh: chỉ vẽ kết quả của lần hỏi sau cùng
     async function grid() {
       const seq = ++gridSeq;
+      const wrong = !f.from.value ? "Chọn ngày bắt đầu." : f.from.value < f.from.min ? `Ngày sớm nhất đặt được là ${fmtDate(`${f.from.min}T12:00:00`)}.`
+        : f.from.value > f.from.max ? `Chỉ đặt được đến ngày ${fmtDate(`${f.from.max}T12:00:00`)}.` : blocks().length ? "" : "Chọn ít nhất một khối.";
+      if (wrong) { picked.clear(); $("#check").innerHTML = ""; $("#grid").innerHTML = `<div class="alert warn">${wrong}</div>`; return; }
       const from = f.from.value, to = addDays(from, Number(f.ndays.value) - 1);
       const av = (await api(`/v1/scheduling/availability?start=${from}&end=${to}`)).items;
       if (seq !== gridSeq) return;
@@ -160,6 +189,7 @@ const pages = {
     });
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      if (!blocks().length) return toast("Chọn ít nhất một khối");
       if (!picked.size) return toast("Chọn ít nhất một khung bay");
       const body = { aircraft_id: f.aircraft_id.value, pilot_id: f.pilot_id.value, priority_group: Number(f.priority_group.value),
         bvlos: f.bvlos.checked, block_ids: blocks(), items: items() };
@@ -181,7 +211,7 @@ const pages = {
   async "/requests"() {
     const r = await api("/v1/scheduling/requests");
     main.innerHTML = `<h1>Yêu cầu của tôi</h1>${r.items.length ? `<table><tr><th>Số thứ tự</th><th>Nhận lúc</th><th>Khối</th><th>Trạng thái</th></tr>
-      ${r.items.slice().reverse().map((x) => `<tr class="link" data-id="${x.id}"><td class="mono">${esc(x.queue_no)}</td><td>${fmtTime(x.queue_at)}</td>
+      ${r.items.slice().reverse().map((x) => `<tr class="link" data-id="${x.id}"><td class="mono">${esc(x.queue_no)}${x.temp_no ? `<br><small class="muted">số tạm cũ ${esc(x.temp_no)}</small>` : ""}</td><td>${fmtTime(x.queue_at)}</td>
       <td>${esc(blocksText(x.block_ids))}</td><td>${badge(x.status)}</td></tr>`).join("")}</table>` : `<p class="muted">Chưa có yêu cầu. <a href="#/new">Đặt lịch bay</a></p>`}`;
     main.querySelectorAll("tr.link").forEach((tr) => tr.addEventListener("click", () => { location.hash = `#/requests/${tr.dataset.id}`; }));
   },
@@ -192,11 +222,13 @@ const pages = {
 
   async "/requests/:id"(id) {
     const x = await api(`/v1/scheduling/requests/${id}`);
-    const canCancel = !["cancelled", "expired", "rejected"].includes(x.status);
+    const live = x.items.filter((i) => ["requested", "scheduled"].includes(i.status) && new Date(i.ends_at) > new Date());
+    const canCancel = live.length && !["cancelled", "expired", "rejected"].includes(x.status);
     main.innerHTML = `<h1>Yêu cầu <span class="mono">${esc(x.queue_no)}</span> ${reqBadge(x)}</h1>
       ${x.missing?.length ? `<div class="alert warn">Hồ sơ còn thiếu, chưa bổ sung đủ thì yêu cầu không được xếp lịch.${missingList(x.missing)}</div>` : ""}
       <div class="card grid2">
         <div><label>Nhận lúc</label>${fmtTime(x.queue_at)}</div>
+        ${x.temp_no ? `<div><label>Số tạm cũ</label><span class="mono">${esc(x.temp_no)}</span></div>` : ""}
         <div><label>Phương tiện</label><span class="mono">${esc(x.uas_id)}</span></div>
         <div><label>Nhóm ưu tiên · khối</label>${x.priority_group}${x.priority_group < 3 && !x.priority_confirmed
           ? ` <span class="badge warn">chờ Trưởng bộ phận xác nhận nhóm, tạm xét như nhóm 3</span>` : ""} · ${esc(blocksText(x.block_ids))}</div>
@@ -204,14 +236,21 @@ const pages = {
         ${x.status === "provisional" ? `<div><label>Hạn bổ sung hồ sơ</label>${fmtTime(x.hold_until)}</div>` : ""}
       </div>
       <h2>Khung bay</h2>
-      <table><tr><th>Ngày</th><th>Giờ</th><th>Trạng thái</th><th>Vị trí chờ khung này</th><th>Ghi chú</th></tr>
+      <table><tr><th>Ngày</th><th>Giờ</th><th>Trạng thái</th><th>Vị trí chờ khung này</th><th>Ghi chú</th>${live.length > 1 ? "<th></th>" : ""}</tr>
       ${x.items.map((i) => `<tr><td>${fmtDate(i.starts_at)}</td><td>${fmtTime(i.starts_at).split(" ")[0]} – ${fmtTime(i.ends_at).split(" ")[0]}</td>
-        <td>${badge(i.status)}</td><td>${i.position ?? "—"}</td><td>${esc(REASON[i.last_reason] || i.last_reason || "")}</td></tr>`).join("")}</table>
+        <td>${badge(i.status)}</td><td>${i.position ?? "—"}</td><td>${esc(REASON[i.last_reason] || i.last_reason || "")}</td>
+        ${live.length > 1 ? `<td>${live.includes(i) ? `<button class="danger" data-drop="${i.id}">Bỏ khung này</button>` : ""}</td>` : ""}</tr>`).join("")}</table>
       ${x.block_reasons.length ? `<h2>Lịch sử chặn</h2><table><tr><th>Lúc</th><th>Giai đoạn</th><th>Quy tắc</th><th>Chi tiết</th></tr>
         ${x.block_reasons.slice().reverse().map((b) => `<tr><td>${fmtTime(b.at)}</td><td>${esc({ submit: "Khi nộp", recheck: "Kiểm lại", run: "Kỳ xếp lịch", final: "Xác nhận T − 3", review: "Trưởng bộ phận", watch: "Hồ sơ thay đổi" }[b.stage] || b.stage)}</td>
         <td>${esc(RULE[b.rule] || b.rule)}</td><td>${esc(b.detail || "")}</td></tr>`).join("")}</table>` : ""}
       <p class="inline">${x.status === "provisional" ? `<button class="primary" id="recheck">Kiểm lại hồ sơ</button>` : ""}
         ${canCancel ? `<button class="danger" id="cancel">Huỷ yêu cầu</button>` : ""}</p><div id="msg"></div>`;
+    main.querySelectorAll("[data-drop]").forEach((b) => b.addEventListener("click", async () => {
+      const i = x.items.find((y) => y.id === b.dataset.drop);
+      if (!window.confirm(`Bỏ khung ${fmtTime(i.starts_at)}? Các khung khác của yêu cầu giữ nguyên.`)) return;
+      try { await api(`/v1/scheduling/requests/${id}/items/${i.id}/cancel`, { method: "POST" }); toast("Đã bỏ khung"); pages["/requests/:id"](id); }
+      catch (e) { $("#msg").innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; }
+    }));
     $("#recheck")?.addEventListener("click", async () => {
       const r = await api(`/v1/scheduling/requests/${id}/recheck`, { method: "POST" });
       if (r.provisional) $("#msg").innerHTML = `<div class="alert warn">Hồ sơ vẫn thiếu.${missingList(r.missing)}</div>`;
@@ -236,15 +275,16 @@ const pages = {
       <div id="editBox"></div>
       <h2>Thêm phương tiện</h2>
       <form class="card" id="f"><div class="grid2">
-        <div><label>UAS ID (số sê-ri ANSI/CTA-2063-A)</label><input name="uas_id" required minlength="4"></div>
-        <div><label>Số đăng ký Việt Nam</label><input name="vn_registration_no"></div>
-        <div><label>Mẫu</label><input name="model"></div>
-        <div><label>Khối lượng cất cánh tối đa (kg)</label><input name="mtow_kg" type="number" step="0.1" min="0.1" required></div>
-        <div><label>Tốc độ lớn nhất (m/s)</label><input name="max_speed_ms" type="number" step="0.1" min="0.1" required></div>
-        <div><label>Thiết bị quản lý hoạt động bay</label><input name="flight_mgmt_device_id"></div>
-        <div><label>Phiên bản phần mềm bay tự động, cấu hình vô tuyến</label><input name="config_ref" placeholder="fw-1.0/radio-A"></div>
+        <div><label>UAS ID (số sê-ri ANSI/CTA-2063-A)</label><input name="uas_id" required minlength="4" maxlength="24" pattern="[A-Za-z0-9 ]+" title="Chỉ gồm chữ cái không dấu và chữ số.">
+          <small class="muted">Ghi đúng số trên nhãn máy: 4 ký tự mã hãng, 1 ký tự độ dài, rồi số máy. Ví dụ 1581F5FHD000000001AB.</small></div>
+        <div><label>Số đăng ký Việt Nam</label><input name="vn_registration_no" maxlength="40"></div>
+        <div><label>Mẫu</label><input name="model" maxlength="100"></div>
+        <div><label>Khối lượng cất cánh tối đa (kg)</label><input name="mtow_kg" type="number" step="any" min="0.01" max="5000" required></div>
+        <div><label>Tốc độ lớn nhất (m/s)</label><input name="max_speed_ms" type="number" step="any" min="0.1" max="200" required></div>
+        <div><label>Thiết bị quản lý hoạt động bay</label><input name="flight_mgmt_device_id" maxlength="64"></div>
+        <div><label>Phiên bản phần mềm bay tự động, cấu hình vô tuyến</label><input name="config_ref" maxlength="100" placeholder="fw-1.0/radio-A"></div>
         <div><label>Trạng thái</label><div class="inline"><label><input type="checkbox" name="in_testing" checked> Đang thử nghiệm</label></div></div>
-      </div><p class="muted">Đổi cấu hình sau khi đã thử CT-1…8 sẽ làm kết quả cũ mất hiệu lực.</p><button class="primary">Thêm</button></form>`;
+      </div><p class="muted">Khối lượng và "Đang thử nghiệm" quyết định giấy tờ phải nộp; Trưởng bộ phận đối chiếu với máy thật. Đổi cấu hình sau khi đã thử CT-1…8 sẽ làm kết quả cũ mất hiệu lực.</p><button class="primary">Thêm</button></form>`;
     main.querySelectorAll("[data-verify]").forEach((b) => b.addEventListener("click", async () => {
       const r = await api(`/v1/registry/aircraft/${b.dataset.verify}/verify-registration`, { method: "POST" });
       toast(r.verified ? "Đã xác nhận đăng ký qua I-02" : `Không xác nhận được: ${r.problems.join("; ")}`); pages["/aircraft"]();
@@ -259,7 +299,12 @@ const pages = {
     $("#f").addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const d = formData(ev.target); d.in_testing = ev.target.in_testing.checked; d.mtow_kg = Number(d.mtow_kg); d.max_speed_ms = Number(d.max_speed_ms);
-      try { await api("/v1/registry/aircraft", { method: "POST", body: d }); toast("Đã thêm phương tiện"); pages["/aircraft"](); }
+      try {
+        const a = await api("/v1/registry/aircraft", { method: "POST", body: d });
+        await pages["/aircraft"]();
+        toast("Đã thêm phương tiện");
+        if (a.warnings?.length) $("h1", main).insertAdjacentHTML("afterend", a.warnings.map((w) => `<div class="alert warn">Đã thêm, nhưng cần kiểm lại: ${esc(w)}</div>`).join(""));
+      }
       catch (e) { toast(e.message); }
     });
   },
@@ -269,8 +314,8 @@ const pages = {
     main.innerHTML = `<h1>Người điều khiển</h1>
       <table><tr><th>Họ tên</th><th>Mã định danh</th></tr>${pilots.map((p) => `<tr><td>${esc(p.full_name)}</td><td class="mono">${esc(p.unified_id || "—")}</td></tr>`).join("")}</table>
       <h2>Thêm người điều khiển</h2>
-      <form class="card" id="f"><div class="grid2"><div><label>Họ tên</label><input name="full_name" required></div>
-        <div><label>Mã định danh thống nhất</label><input name="unified_id"></div></div><p><button class="primary">Thêm</button></p></form>`;
+      <form class="card" id="f"><div class="grid2"><div><label>Họ tên</label><input name="full_name" required maxlength="200"></div>
+        <div><label>Mã định danh thống nhất</label><input name="unified_id" maxlength="64"></div></div><p><button class="primary">Thêm</button></p></form>`;
     $("#f").addEventListener("submit", async (ev) => {
       ev.preventDefault();
       try { await api("/v1/registry/pilots", { method: "POST", body: formData(ev.target) }); toast("Đã thêm"); pages["/pilots"](); }
@@ -285,20 +330,30 @@ const pages = {
     main.innerHTML = `<h1>Giấy tờ</h1>
       <table><tr><th>Loại</th><th>Số</th><th>Của</th><th>Hiệu lực</th><th>Trạng thái</th></tr>
       ${docs.items.map((d) => `<tr><td>${esc(DOC_KINDS[d.kind] || d.kind)}</td><td class="mono">${esc(d.number)}</td><td>${esc(owner(d))}</td>
-        <td>${fmtDate(d.valid_from)} – ${d.valid_to ? fmtDate(d.valid_to) : "không thời hạn"}</td><td>${badge(d.status)} ${d.verified_via === "I-02" ? '<span class="badge">I-02</span>' : ""}</td></tr>`).join("")}</table>
+        <td>${fmtDate(d.valid_from)} – ${d.valid_to ? fmtDate(d.valid_to) : "không thời hạn"}</td><td>${badge(d.status)} ${d.verified_via === "I-02" ? '<span class="badge">I-02</span>' : ""}${d.valid_to && new Date(d.valid_to) < new Date() ? ' <span class="badge bad">Hết hiệu lực</span>' : ""}
+        ${d.note && d.status === "rejected" ? `<br><small>Lý do: ${esc(d.note)}</small>` : ""}</td></tr>`).join("")}</table>
       <h2>Nộp giấy tờ</h2>
       <form class="card" id="f"><div class="grid2">
-        <div><label>Loại</label><select name="kind">${Object.entries(DOC_KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
-        <div><label>Của</label><select name="owner">
-          <option value="customer|${customer.id}">Khách hàng: ${esc(customer.name)}</option>
-          ${aircraft.map((a) => `<option value="aircraft|${a.id}">Phương tiện: ${esc(a.uas_id)}</option>`).join("")}
-          ${pilots.map((p) => `<option value="pilot|${p.id}">Người điều khiển: ${esc(p.full_name)}</option>`).join("")}</select></div>
-        <div><label>Số</label><input name="number" required></div>
+        <div><label>Loại</label><select name="kind">${DOC_GROUPS.map(([g, ks]) => `<optgroup label="${g}">${ks.map((k) => `<option value="${k}">${DOC_KINDS[k]}</option>`).join("")}</optgroup>`).join("")}</select></div>
+        <div><label>Của</label><select name="owner" required></select><small class="muted" id="noowner" hidden></small></div>
+        <div><label>Số</label><input name="number" required maxlength="80"></div>
         <div><label>Hiệu lực từ</label><input name="valid_from" type="date"></div>
         <div><label>Hiệu lực đến</label><input name="valid_to" type="date"></div>
       </div><p class="muted">Giấy tờ được tính khi cán bộ hành lang đã xác nhận. Tải tệp lên sẽ có ở bản sau.</p><button class="primary">Nộp</button></form>`;
-    $("#f").addEventListener("submit", async (ev) => {
+    const f = $("#f"), owners = {
+      customer: [[`customer|${customer.id}`, `Khách hàng: ${customer.name} (dùng cho mọi phương tiện)`]],
+      aircraft: aircraft.filter((a) => !a.retired).map((a) => [`aircraft|${a.id}`, `Phương tiện: ${a.uas_id}`]),
+      pilot: pilots.map((p) => [`pilot|${p.id}`, `Người điều khiển: ${p.full_name}`]) };
+    const fillOwners = () => {
+      const types = DOC_GROUPS.find(([, ks]) => ks.includes(f.kind.value))[2], opts = types.flatMap((t) => owners[t]);
+      f.owner.innerHTML = opts.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("");
+      $("#noowner").hidden = !!opts.length;
+      $("#noowner").innerHTML = opts.length ? "" : types[0] === "pilot" ? `Chưa có người điều khiển: <a href="#/pilots">khai trước</a>.` : `Chưa có phương tiện: <a href="#/aircraft">khai trước</a>.`;
+    };
+    f.kind.addEventListener("change", fillOwners); fillOwners();
+    f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      if (f.valid_from.value && f.valid_to.value && f.valid_to.value < f.valid_from.value) return toast("Ngày hết hiệu lực phải sau ngày bắt đầu");
       const d = formData(ev.target); const [owner_type, owner_id] = d.owner.split("|"); delete d.owner;
       if (d.valid_from) d.valid_from = `${d.valid_from}T00:00:00+07:00`;
       if (d.valid_to) d.valid_to = `${d.valid_to}T23:59:59+07:00`;
@@ -354,6 +409,7 @@ function showSuspended() {
 }
 
 async function start() {
+  vietnameseHints();
   const disc = await (await fetch("/v1/disclaimers")).json();
   $("#disclaimers").innerHTML = `<ul>${disc.items.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>`;
   let signedIn;

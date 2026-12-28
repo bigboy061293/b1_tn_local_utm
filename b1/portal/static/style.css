@@ -23,7 +23,7 @@ main { padding: 20px 28px; max-width: 1100px; }
 h1 { font-size: 22px; margin: 0 0 14px; }
 h2 { font-size: 17px; margin: 22px 0 10px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 18px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px 18px; }
 label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
 input[type=checkbox], input[type=radio] { width: auto; }
@@ -57,12 +57,18 @@ tr.link { cursor: pointer; } tr.link:hover td { background: var(--bg); }
 .slot.picked { background: var(--brand); color: #fff; border-color: var(--brand); }
 .notif { border-left: 3px solid var(--brand); padding: 8px 12px; margin-bottom: 8px; background: var(--panel); border-radius: 0 6px 6px 0; }
 .notif.read { border-left-color: var(--line); opacity: .75; }
+details.older { margin: -2px 0 10px 14px; } details.older summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 6px; }
 .notif .t { font-weight: 600; } .notif small { color: var(--muted); }
 #toast { position: fixed; bottom: 18px; right: 18px; max-width: 420px; }
 #toast div { background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 6px; margin-top: 8px; }
 .login { max-width: 520px; margin: 60px auto; text-align: center; }
 @media (max-width: 760px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  main { outline: none; }
+  .top { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
+  main table, #grid { display: block; overflow-x: auto; max-width: 100%; }
+  main table.slots { display: table; }
+  .slot { min-width: 74px; }
   .side { display: flex; overflow-x: auto; padding: 0; border-right: 0; border-bottom: 1px solid var(--line); }
   .side a { white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; padding: 10px 12px; }
   .side a.on { border-bottom-color: var(--brand); }
@@ -73,7 +79,7 @@ tr.link { cursor: pointer; } tr.link:hover td { background: var(--bg); }
 
 /* Bay khu vực: bản đồ vệ tinh */
 .area-layout { display: grid; grid-template-columns: minmax(420px, 3fr) minmax(320px, 2fr); gap: 16px; align-items: start; }
-@media (max-width: 900px) { .area-layout { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .area-layout { grid-template-columns: minmax(0, 1fr); } .satmap { height: 60vh; } }
 .satmap { height: 560px; border-radius: var(--radius); border: 1px solid var(--line); cursor: crosshair; }
 .satmap-coords { background: rgba(20, 26, 34, .82); color: #fff; padding: 6px 10px; border-radius: 6px; font: 12px/1.5 ui-monospace, monospace; max-width: 460px; }
 .satmap-coords button { margin-top: 4px; font-size: 12px; padding: 3px 8px; }

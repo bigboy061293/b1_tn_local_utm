@@ -80,3 +80,7 @@ Bay khu vực ngoài hành lang (phạm vi và giờ tự khai, cùng kỳ xếp
 - `GET /v1/scheduling/requests?with_missing=true` kèm `rivals`: các yêu cầu đang chờ khác cùng khung, đứng trước hay sau.
 - Đổi hạng khách hàng áp cho cả yêu cầu đang chờ. Vị trí hàng chờ tính theo từng khung (`items[].position`).
 - Yêu cầu không được duyệt tay vẫn do kỳ 16:00 xếp như trước.
+- `POST /v1/scheduling/requests/{id}/items/{item_id}/cancel`: khách bỏ một khung, các khung khác giữ nguyên.
+- Khung đã xếp bị huỷ (khách bỏ, bị từ chối, bị huỷ ở lần xác nhận cuối): khách đang có khung `not_scheduled` trùng khối và giờ nhận thông báo
+  `slot_freed`. B1 không tự xếp lại.
+- `with_missing=true` trả thêm `exemptions`: giấy tờ được miễn chỉ vì khách tự khai khối lượng, trạng thái thử nghiệm.

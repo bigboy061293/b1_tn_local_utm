@@ -129,7 +129,7 @@ def test_scheduled_flight_with_broken_dossier_is_reported(client, onboard, app):
     notes = lambda: [n for n in client.get("/v1/notifications", headers=o["customer"]).json()["items"] if n["kind"] == "dossier_at_risk"]  # noqa: E731
     assert risk() == [] and notes() == []
     ct(client, o, "CT-7", False, at="2026-12-01T00:00:00Z")
-    assert [(m["rule"], m["detail"], m["waiting_on"]) for m in risk()[0]["missing"]] == [("CONFORMANCE", "CT-7", "technician")]
+    assert [(m["rule"], m["detail"], m["waiting_on"]) for m in risk()[0]["missing"]] == [("CONFORMANCE", "CT-7 không đạt", "technician")]
     assert len(notes()) == 1 and "CT-7" in notes()[0]["body"]
     client.post("/v1/scheduling/runs", headers=o["staff"])  # kỳ sau kiểm lại: cùng thiếu sót trong ngày không báo lặp
     assert len(notes()) == 1

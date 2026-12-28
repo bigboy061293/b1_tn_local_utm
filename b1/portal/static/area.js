@@ -8,6 +8,12 @@ export async function areaPage(main, { api, esc, toast, badge, fmtTime, lists })
   const [{ usable: aircraft, pilots }, reqs, docs] = await Promise.all([lists(), api("/v1/scheduling/requests"), api("/v1/registry/documents")]);
   const mine = reqs.items.filter((r) => r.kind === "area");
   const permits = docs.items.filter((d) => ["flight_permit", "test_permit"].includes(d.kind) && d.status === "verified" && d.scope);
+  if (!aircraft.length || !pilots.length) {
+    main.innerHTML = `<h1>Bay khu vực ngoài hành lang</h1><div class="card"><p>Cần khai trước khi đặt lịch:</p><ul>
+      ${aircraft.length ? "" : `<li>Phương tiện bay: <a href="#/aircraft">khai phương tiện</a></li>`}
+      ${pilots.length ? "" : `<li>Người điều khiển: <a href="#/pilots">khai người điều khiển</a></li>`}</ul></div>`;
+    return;
+  }
   main.style.maxWidth = "1400px";
   main.innerHTML = `<h1>Bay khu vực ngoài hành lang</h1>
     <p class="muted">Vẽ vùng bay trên bản đồ vệ tinh, khai sàn, trần và giờ bay. Vùng, trần và giờ phải nằm trong phạm vi giấy phép bay

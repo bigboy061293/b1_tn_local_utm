@@ -148,7 +148,7 @@ def onboard(app, client, make_user):
             if kind in skip:
                 continue
             d = client.post("/v1/registry/documents", headers=cust, json={
-                "owner_type": otype, "owner_id": oid, "kind": kind, "number": f"{kind[:3].upper()}-1",
+                "owner_type": otype, "owner_id": oid, "kind": kind, "number": f"{kind[:3].upper()}-{uas[-6:]}",
                 "valid_from": frm, "valid_to": to}).json()
             docs[kind] = d["id"]
             if f"verify:{kind}" not in skip:

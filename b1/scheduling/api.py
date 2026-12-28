@@ -16,7 +16,7 @@ from b1.registry.api import check_own, dump, my_customer
 from b1.registry.models import Aircraft, Customer, Document
 from b1.scheduling.calendar import earliest_schedulable_day
 from b1.scheduling.models import BlockReason, FlightRequest, RequestItem, SchedulingRun
-from b1.scheduling.service import ItemIn, RequestError, effective_group, order_key
+from b1.scheduling.service import STATUS_VI, ItemIn, RequestError, effective_group, order_key
 
 router = APIRouter(prefix="/v1/scheduling", tags=["Xếp lịch"])
 
@@ -113,6 +113,7 @@ def _late_warnings(request: Request, days: list[dt.date]) -> list[dict]:
 
 @router.get("/requests")
 def list_requests(request: Request, status: str | None = None, with_missing: bool = False, open: bool = False,
+                  customer_id: uuid.UUID | None = None,
                   p: Principal = Depends(require(Perm.REQUEST_OWN, Perm.FLIGHT_READ_ALL)), s: Session = Depends(get_session)) -> dict:
     """`status` nhận nhiều giá trị cách nhau dấu phẩy. `with_missing=true` (cán bộ): kèm hồ sơ còn thiếu của từng yêu cầu,
     kiểm như kỳ xếp lịch, và khách hàng, khung bay, yêu cầu tranh cùng khung; dùng cho
@@ -123,13 +124,18 @@ def list_requests(request: Request, status: str | None = None, with_missing: boo
         if c is None:
             return {"items": []}
         q = q.where(FlightRequest.customer_id == c.id)
+    elif customer_id:
+        q = q.where(FlightRequest.customer_id == customer_id)
     if status:
         q = q.where(FlightRequest.status.in_(status.split(",")))
     if open:
         q = q.where(select(RequestItem.id).where(RequestItem.request_id == FlightRequest.id, RequestItem.status == "requested").exists())
     rows = s.scalars(q.order_by(FlightRequest.queue_at)).all()
     if not (with_missing and has(p, Perm.FLIGHT_READ_ALL)):
-        return {"items": [dump(r) for r in rows]}
+        live = set(s.scalars(select(RequestItem.request_id).where(
+            RequestItem.request_id.in_([r.id for r in rows]), RequestItem.status.in_(("requested", "scheduled")),
+            RequestItem.ends_at > dt.datetime.now(dt.timezone.utc))))
+        return {"items": [{**dump(r), "active": r.id in live} for r in rows]}  # active: còn khung chờ xếp hoặc chưa bay
     names = dict(s.execute(select(Customer.id, Customer.name).where(Customer.id.in_({r.customer_id for r in rows}))).all())
     now = dt.datetime.now(dt.timezone.utc)
     rank = {r.id: n for n, r in enumerate(sorted((r for r in rows if r.status in ("provisional", "queued", "partial")),
@@ -143,6 +149,7 @@ def list_requests(request: Request, status: str | None = None, with_missing: boo
         o["items"] = [dump(i) for i in its]
         todo = [i for i in its if i.status == "requested"]
         o["rank"] = rank.get(r.id)  # thứ tự xét trong các yêu cầu đang chờ
+        o["exemptions"] = _svc(request).registry.exemptions(r.aircraft_id, r.bvlos)
         o["rivals"] = rivals.get(r.id, [])
         o["effective_group"] = effective_group(r)
         o["hold_expired"] = bool(r.provisional and r.hold_until and r.hold_until < now)
@@ -226,9 +233,25 @@ def cancel(request_id: uuid.UUID, request: Request, p: Principal = Depends(requi
            s: Session = Depends(get_session)) -> dict:
     r = _load(request, p, s, request_id, write=True)
     if r.status in ("cancelled", "expired", "rejected"):
-        raise HTTPException(409, f"yêu cầu đang ở trạng thái {r.status}")
+        raise HTTPException(409, f"yêu cầu đang ở trạng thái: {STATUS_VI.get(r.status, r.status)}")
     try:
         _svc(request).cancel(p.actor(), request_id)
+    except RequestError as e:
+        raise HTTPException(409, str(e))
+    s.expire_all()
+    return _out(request, s, s.get(FlightRequest, request_id))
+
+
+@router.post("/requests/{request_id}/items/{item_id}/cancel")
+def cancel_item(request_id: uuid.UUID, item_id: uuid.UUID, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN)),
+                s: Session = Depends(get_session)) -> dict:
+    """Khách bỏ một khung của yêu cầu nhiều khung, giữ các khung còn lại. Bỏ khung cuối cùng thì yêu cầu thành đã huỷ."""
+    _load(request, p, s, request_id, write=True)
+    it = s.get(RequestItem, item_id)
+    if it is None or it.request_id != request_id:
+        raise HTTPException(404, "không có khung này")
+    try:
+        _svc(request).cancel_item(p.actor(), request_id, item_id)
     except RequestError as e:
         raise HTTPException(409, str(e))
     s.expire_all()

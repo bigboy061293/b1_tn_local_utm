@@ -127,12 +127,14 @@ lang cấp và gắn với khách hàng". Hồ sơ gửi từ cổng đăng ký 
 1. Vào **Phương tiện bay**, điền biểu mẫu "Thêm phương tiện": UAS ID (số sê-ri ANSI/CTA-2063-A), số đăng ký Việt Nam, mẫu,
    khối lượng cất cánh tối đa (kg), tốc độ lớn nhất (m/s), mã thiết bị quản lý hoạt động bay, phiên bản phần mềm bay tự động
    và cấu hình vô tuyến; đánh dấu "Đang thử nghiệm" nếu đúng. Bấm **Thêm**.
-   UAS ID và số đăng ký được viết hoa, bỏ dấu cách; một máy chỉ khai được một lần.
+   UAS ID chỉ gồm chữ cái không dấu và chữ số (4 ký tự mã hãng, 1 ký tự độ dài, rồi số máy; ví dụ `1581F5FHD000000001AB`); B1
+   viết hoa, bỏ dấu cách, và báo "cần kiểm lại" khi số không đúng dạng ANSI/CTA-2063-A. UAS ID và số đăng ký chỉ khai được
+   cho một máy. Khối lượng và "Đang thử nghiệm" quyết định giấy tờ phải nộp, Trưởng bộ phận đối chiếu với máy thật.
    Khai nhầm hoặc quên mã thiết bị thì bấm **Sửa…**. Không bay máy đó nữa thì bấm **Ngừng dùng** (huỷ các yêu cầu bay còn chờ của máy
    trước); hồ sơ và lịch sử vẫn giữ, bấm **Dùng lại** để đặt lịch tiếp. UAS ID không sửa được: khai nhầm thì ngừng dùng rồi khai lại.
 2. Nút **Tra I-02** đối chiếu số đăng ký với cơ sở dữ liệu của Bộ Công an (khi có kết nối). Khớp sê-ri, còn hiệu lực thì giấy
    chứng nhận đăng ký được xác nhận tự động.
-3. Vào **Người điều khiển**, nhập họ tên và mã định danh thống nhất, bấm **Thêm**.
+3. Vào **Người điều khiển**, nhập họ tên và mã định danh thống nhất (mỗi mã một người), bấm **Thêm**.
 
 > **Chú ý:** đổi phiên bản phần mềm bay tự động hoặc cấu hình vô tuyến sau khi đã thử CT-1…8 làm mọi kết quả thử cũ mất hiệu
 > lực; phải thử lại trước khi đặt lịch.
@@ -141,16 +143,17 @@ lang cấp và gắn với khách hàng". Hồ sơ gửi từ cổng đăng ký 
 
 ### 3.3 Nộp giấy tờ (Khách hàng) và xác nhận (Trưởng bộ phận)
 
-Vào **Giấy tờ**, chọn loại, chọn giấy tờ của ai (khách hàng, phương tiện hay người điều khiển), nhập số và thời hạn hiệu lực, bấm
-**Nộp**. Giấy tờ ở trạng thái "Đã nộp, chờ xác nhận" tới khi Trưởng bộ phận xác nhận.
+Vào **Giấy tờ**, chọn loại, chọn giấy tờ của ai (ô **Của** chỉ hiện đúng đối tượng của loại đã chọn), nhập số và thời hạn hiệu
+lực, bấm **Nộp**. Giấy tờ ở trạng thái "Đã nộp, chờ xác nhận" tới khi Trưởng bộ phận xác nhận. Giấy bị từ chối thì khách nhận thông
+báo, và lý do hiện ngay dưới trạng thái. B1 không nhận giấy đã hết hạn, giấy có ngày hết hạn trước ngày bắt đầu, giấy sai chủ.
 
-| Loại giấy tờ | Của | Cần khi |
-|---|---|---|
-| Giấy chứng nhận đăng ký hoặc đăng ký tạm thời | Phương tiện | Luôn luôn |
-| Giấy xác nhận tình trạng kỹ thuật | Phương tiện | Phương tiện đang thử nghiệm |
-| Giấy phép người điều khiển | Người điều khiển | Bay ngoài tầm nhìn hoặc phương tiện từ 2 kg |
-| Giấy phép thử nghiệm hoặc phép bay | Khách hàng | Luôn luôn, phải có ngay khi đặt lịch |
-| Bảo hiểm | Khách hàng | Phải có trước ngày bay 3 ngày làm việc; bay sớm hơn thế thì phải có ngay khi đặt lịch |
+| Nhóm | Loại giấy tờ | Của | Cần khi |
+|---|---|---|---|
+| Phương tiện | Giấy chứng nhận đăng ký hoặc đăng ký tạm thời | Phương tiện | Luôn luôn |
+| Phương tiện | Giấy xác nhận tình trạng kỹ thuật | Phương tiện | Phương tiện đang thử nghiệm |
+| Người điều khiển | Giấy phép người điều khiển | Người điều khiển | Bay ngoài tầm nhìn hoặc phương tiện từ 2 kg |
+| Phép và bảo hiểm | Giấy phép thử nghiệm hoặc phép bay | Khách hàng (mọi phương tiện) hoặc một phương tiện | Luôn luôn, phải có ngay khi đặt lịch |
+| Phép và bảo hiểm | Bảo hiểm | Khách hàng (mọi phương tiện) hoặc một phương tiện | Phải có trước ngày bay 3 ngày làm việc; bay sớm hơn thế thì phải có ngay khi đặt lịch |
 
 ![Năm giấy tờ đã nộp, chờ xác nhận](img/portal-giay-to.jpg)
 
@@ -166,15 +169,22 @@ và chờ bổ sung. Trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA �
    - **Chờ khách nộp hoặc khai bổ sung**: Trưởng bộ phận chưa làm được gì, chờ khách (khách thấy cùng danh sách trên Cổng). Khi
      không có mục nào chờ Trưởng bộ phận, cột ghi "Chưa có việc cho Trưởng bộ phận lúc này".
 
+   Bảng tự cập nhật mỗi 30 giây khi khách nộp thêm hoặc Kỹ thuật viên ghi CT (trừ lúc đang mở hộp thoại). Nhãn "miễn giấy tờ theo
+   khai báo" nghĩa là khách khỏi nộp một giấy chỉ vì tự khai khối lượng hoặc trạng thái thử nghiệm: đối chiếu máy thật trước khi duyệt.
    Nút **Duyệt…** luôn hiện; khi hồ sơ còn thiếu, nút bị làm mờ, kèm dòng "Còn thiếu hồ sơ, chưa duyệt được".
-2. Bảng **Giấy tờ chờ xác nhận**: bấm **Xem và xác nhận…**, đối chiếu số, hiệu lực, chủ giấy tờ, tệp đính kèm với bản khách gửi;
+2. Nút **Xác nhận hồ sơ (n)…** ở cột "Hồ sơ còn thiếu" mở mọi giấy tờ và thiết bị đang chờ của yêu cầu đó trên một màn hình: đối
+   chiếu, đánh dấu từng mục đúng, bấm một lần. Muốn từ chối một giấy, hoặc ghi phạm vi bay, thì dùng bảng **Giấy tờ chờ xác nhận**: bấm **Xem và xác nhận…**, đối chiếu số, hiệu lực, chủ giấy tờ, tệp đính kèm với bản khách gửi;
    bấm **Xác nhận đúng**, hoặc **Từ chối** kèm lý do (khách đọc được, nộp lại). Với giấy phép bay, giấy phép thử nghiệm, ghi hoặc sửa
-   **phạm vi được phép bay** theo bản giấy phép (cần cho bay khu vực, Mục 3.6).
+   **phạm vi được phép bay** theo bản giấy phép (cần cho bay khu vực, Mục 3.6). Giấy hết hạn, hoặc số đăng ký đã xác nhận cho máy khác,
+   thì B1 không cho xác nhận.
 3. Bảng **Thiết bị quản lý hoạt động bay chưa xác nhận**: đối chiếu thiết bị thật hoặc giấy tờ thiết bị, bấm **Xác nhận thiết
    bị…**; nút **Tra I-02** tra số đăng ký (khớp thì tự tạo giấy chứng nhận đăng ký đã xác nhận, và xác nhận thiết bị nếu khớp).
+   Một mã thiết bị đã xác nhận cho máy khác thì không xác nhận lần nữa được.
 4. Thiếu **Kết quả CT** thì báo Kỹ thuật viên bay thử. Kỹ thuật viên mở thẻ **Kết quả CT-1…8**, chọn phương tiện, xem từng bài
    (lần gần nhất, đạt hay không, hiệu lực đến, cấu hình lúc thử; bài cũ báo "đã đổi cấu hình" khi khách đổi phần mềm, vô tuyến),
-   rồi **Ghi kết quả**: bài, đạt hay không, thời điểm thử, số biên bản, số đo. Kết quả hiệu lực 12 tháng. Phiên kiểm tra chính thức
+   rồi **Ghi kết quả**: thời điểm thử (trong 12 tháng gần đây), số biên bản (bắt buộc), đạt hay không cho từng bài trong biên bản, ghi
+   một lần cho cả 8 bài. Ghi nhầm thì mở **Mọi lần ghi**, bấm **Ghi nhầm…** và nêu lý do: lần ghi đó không còn được tính nhưng vẫn
+   giữ trong lịch sử. Kết quả hiệu lực 12 tháng, và phải còn hiệu lực tới khi bay xong. Phiên kiểm tra chính thức
    (`/v1/ct-sessions`, official) tự ghi kết quả, không cần ghi tay.
 5. Hồ sơ vừa đủ thì số tạm tự đổi thành số chính thức và khách nhận thông báo; không phải bấm gì. Nút **Kiểm lại hồ sơ** trên Cổng
    vẫn dùng được khi khách muốn kiểm ngay. Số tạm đã quá hạn bổ sung thì không duyệt được, khách nộp yêu cầu mới.
@@ -195,7 +205,8 @@ và chờ bổ sung. Trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA �
    cầu mới.
 
 Bấm một dòng yêu cầu để mở **hồ sơ khách hàng**: phương tiện (thiết bị, số bài CT còn hiệu lực trên 8), người điều khiển, mọi giấy
-tờ và trạng thái. Cán bộ khác và cơ quan quản lý mở được màn hình này nhưng chỉ xem.
+tờ và trạng thái, các **yêu cầu bay chưa bay xong**. Trưởng bộ phận sửa sai ở đây: **Rút lại xác nhận…** một giấy tờ, **Rút xác nhận
+thiết bị…**, **Từ chối…** hoặc **Huỷ lịch…** một yêu cầu; mỗi việc phải ghi lý do và khách nhận thông báo. Cán bộ khác và cơ quan quản lý mở được màn hình này nhưng chỉ xem.
 
 ![Màn hình Hồ sơ: yêu cầu đang chờ và hồ sơ còn thiếu, giấy tờ và thiết bị chờ xác nhận](img/hs-viec-can-lam.jpg)
 
@@ -235,8 +246,9 @@ tờ và trạng thái. Cán bộ khác và cơ quan quản lý mở được m�
 
 **Theo dõi yêu cầu.** Mục **Yêu cầu của tôi** liệt kê số thứ tự, khối, trạng thái. Bấm một dòng để xem chi tiết: trạng thái
 và vị trí chờ của từng khung (chỉ đếm người tranh đúng khung đó), hồ sơ đang thiếu, lý do không xếp được, và **Lịch sử chặn** (từng quy tắc chưa đạt, ở giai đoạn nào).
-Khi đã bổ sung hồ sơ, bấm **Kiểm lại hồ sơ**: đủ thì số tạm đổi thành số chính thức và **giữ nguyên thời điểm đến**. Quá hạn
-bổ sung thì yêu cầu hết hiệu lực. Nút **Huỷ yêu cầu** huỷ các khung chưa bay; chuyến đã được cho phép cất cánh hoặc đang bay thì liên
+Khi đã bổ sung hồ sơ, bấm **Kiểm lại hồ sơ**: đủ thì số tạm đổi thành số chính thức và **giữ nguyên thời điểm đến**; số tạm cũ vẫn
+hiện bên dưới số mới. Quá hạn
+bổ sung thì yêu cầu hết hiệu lực. Nút **Bỏ khung này** bỏ một khung và giữ các khung khác; nút **Huỷ yêu cầu** huỷ mọi khung chưa bay; chuyến đã được cho phép cất cánh hoặc đang bay thì liên
 hệ cán bộ trực ban. Yêu cầu đang chờ mà hồ sơ hỏng thì khách được báo ngay.
 
 ![Chi tiết yêu cầu có số tạm và lịch sử chặn](img/portal-lich-su-chan.jpg)
@@ -295,7 +307,11 @@ phép cất cánh (Mục 4.3); muốn trả khung thì bấm **Từ chối…**.
 
 **Xác nhận lần cuối T − 3 ngày làm việc:** B1 kiểm lại hồ sơ kèm bảo hiểm; thiếu thì huỷ khung, huỷ chuyến, ghi lý do và báo
 khách. **Thông báo** hiện ở trang Tổng quan của Cổng: đã nhận yêu cầu, hồ sơ chưa đủ, đã xếp hay không, huỷ ở lần xác nhận cuối,
-nhắc lịch T − 7, T − 3, T − 1. Bấm vào thông báo để đánh dấu đã đọc.
+nhắc lịch T − 7, T − 3, T − 1. Thông báo gộp theo yêu cầu, dòng mới nhất ở trên. Bấm vào thông báo để đánh dấu đã đọc, hoặc bấm **Đánh
+dấu đã đọc hết**.
+
+**Khung trống lại.** Khi một khung đã xếp bị bỏ hoặc huỷ, khách từng không xếp được khung đó nhận thông báo để đặt lại. B1 không tự
+xếp lại cho họ.
 
 ### 3.6 Bay khu vực ngoài hành lang (Khách hàng, Trưởng bộ phận)
 
@@ -646,6 +662,11 @@ chưa có ca trực, người ký chưa đăng nhập lại trong 10 phút, mộ
 **Đã gỡ dừng mà phương tiện vẫn đứng yên?** Gỡ dừng không ra lệnh bay tiếp; người điều khiển quyết định. Chuyến bị rút cho phép phải
 được cho phép cất cánh lại.
 
+**Đăng nhập cùng lúc nhiều vai (khách, Trưởng bộ phận, Kỹ thuật viên) trên một máy để thử hoặc đào tạo?** Mọi tab trong một hồ sơ
+trình duyệt dùng chung phiên đăng nhập, nên tab mới tự vào bằng người dùng cũ. Mở mỗi vai trong một nơi riêng: mỗi vai một hồ sơ Chrome
+hoặc Edge (bấm ảnh đại diện, **Thêm**), hoặc mỗi vai một ngăn của Firefox Multi-Account Containers, hoặc mỗi vai một trình duyệt khác
+nhau. Cửa sổ ẩn danh chỉ thêm được một vai, vì mọi cửa sổ ẩn danh dùng chung một phiên.
+
 **Màn hình báo "chỉ xem, không thao tác được"?** Tài khoản chưa xác thực đa yếu tố, hoặc vai trò chỉ đọc.
 
 **Thời gian trên màn hình theo múi giờ nào?** Giờ Việt Nam (UTC+7). API trả giờ UTC (ISO 8601).
@@ -685,9 +706,9 @@ curl "${H[@]}" -X POST $B1/v1/registry/documents/<mã giấy tờ>/verify -d '{"
 # Trưởng bộ phận: xác nhận thiết bị quản lý hoạt động bay
 curl "${H[@]}" -X POST $B1/v1/registry/aircraft/<mã phương tiện>/verify-device
 
-# Kỹ thuật viên bay thử: ghi kết quả CT-1…CT-8 (mỗi bài một lần gọi)
-curl "${H[@]}" -X POST $B1/v1/registry/aircraft/<mã phương tiện>/conformance \
-  -d '{"test":"CT-1","passed":true,"tested_at":"2026-12-10T08:00:00+07:00"}'
+# Kỹ thuật viên bay thử: ghi kết quả CT-1…CT-8 theo một biên bản
+curl "${H[@]}" -X POST $B1/v1/registry/aircraft/<mã phương tiện>/conformance/batch \
+  -d '{"tested_at":"2026-12-10T08:00:00+07:00","report_ref":"BB-CT-01","results":[{"test":"CT-1","passed":true},{"test":"CT-2","passed":true}]}'
 
 # Trưởng bộ phận: lịch trực, chạy kỳ xếp lịch bằng tay, xem kết quả
 curl "${H[@]}" -X POST $B1/v1/duty/shifts -d '{"user_id":"<mã người>","role":"corridor_head","starts_at":"…","ends_at":"…"}'
