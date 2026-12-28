@@ -334,8 +334,6 @@ async function stream() {
 }
 
 async function start() {
-  const d = await (await fetch("/v1/disclaimers")).json();
-  document.getElementById("disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!(await init())) {
     main.innerHTML = `<div class="login card"><h1>Bản đồ trực tiếp</h1><p>Dành cho cán bộ bộ phận quản lý hành lang.</p><button class="primary" id="lg">Đăng nhập</button><p><a href="/">Chọn vai trò khác</a></p></div>`;
     document.getElementById("lg").addEventListener("click", login);
@@ -357,7 +355,7 @@ async function start() {
       <span><i class="lg-cont"></i>Vùng dự phòng ±750 m</span><span><i class="lg-trail"></i>Vệt 20 giây</span><span><i class="lg-vec"></i>Vector dự báo</span>
       <span><i class="lg-coast"></i>Ngoại suy (mất mẫu quá 2 giây)</span><span><i class="lg-lost"></i>Mất vết (quá 15 giây)</span></div>
       <p class="muted hint">Trỏ chuột vào chuyến để xem nhãn đầy đủ, nhấp để chọn; lăn chuột để phóng to, kéo để dịch, nhấp đúp để về toàn tuyến.
-      Chỉ nhận biết giao thông hợp tác (telemetry, Remote ID, ADS-B). Ngưỡng vùng là giá trị demo (D6).</p>`;
+      Ngưỡng vùng là giá trị demo (D6).</p>`;
   board = mountBoard(document.getElementById("board"), [
     { id: "map", title: "Bản đồ trực tiếp", x: 0, y: 0, w: 7, h: 20, minW: 3, minH: 8,
       head: `<div class="mapbar"><button class="sm" data-zoom="in" aria-label="Phóng to">+</button><button class="sm" data-zoom="out" aria-label="Thu nhỏ">−</button>

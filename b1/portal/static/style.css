@@ -12,8 +12,6 @@ body { margin: 0; background: var(--bg); font-size: 15px; line-height: 1.5; }
 .mark { background: #fff; color: var(--brand); font-weight: 800; border-radius: 6px; padding: 4px 8px; }
 .who { display: flex; gap: 12px; align-items: center; font-size: 14px; }
 .who button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.6); }
-.disclaimers { background: #fff8e1; border-bottom: 1px solid #f0dca0; padding: 6px 20px; font-size: 13px; color: #5b4500; }
-.disclaimers ul { margin: 0; padding-left: 18px; columns: 2; column-gap: 32px; }
 .layout { display: grid; grid-template-columns: 210px 1fr; min-height: calc(100vh - 110px); }
 .side { background: var(--panel); border-right: 1px solid var(--line); padding: 12px 0; }
 .side a { display: block; padding: 9px 20px; color: var(--ink); text-decoration: none; border-left: 3px solid transparent; }
@@ -73,8 +71,7 @@ details.older { margin: -2px 0 10px 14px; } details.older summary { cursor: poin
   .side a { white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; padding: 10px 12px; }
   .side a.on { border-bottom-color: var(--brand); }
   main { padding: 16px; }
-  .disclaimers ul { columns: 1; }
-  .who span { display: none; }
+    .who span { display: none; }
 }
 
 /* Bay khu vực: bản đồ vệ tinh */

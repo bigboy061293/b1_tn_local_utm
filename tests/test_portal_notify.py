@@ -33,7 +33,7 @@ def test_home_offers_role_choice_before_login(client):
     assert 'href="/portal/?login=1"' in r.text and "Khách hàng" in r.text
     assert 'href="/ops/?login=1"' in r.text and "Người quản lý" in r.text
     assert "password" not in r.text   # mật khẩu chỉ nhập ở bên cấp danh tính
-    assert client.get("/portal/static/home.js").status_code == 200
+    assert 'class="disclaimers"' not in r.text   # Vu 2026-12-28: bỏ bốn tuyên bố cố định khỏi giao diện web
 
 
 def kinds(client, o):

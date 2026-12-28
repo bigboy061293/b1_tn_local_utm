@@ -38,7 +38,6 @@ const alerts = [
 ];
 const sse = () => `event: hello\ndata: {"seq": 1}\n\n` + Array.from({ length: 12 }, (_, k) => `event: live\ndata: ${JSON.stringify(live(k))}\n\n`).join("");
 const api = {
-  "/v1/disclaimers": { items: ["B1 không thay thế hệ thống quản lý bay quốc gia.", "Hệ thống chỉ nhận biết giao thông hợp tác."] },
   "/v1/me": { display_name: "Trực ban an toàn", roles: ["duty_safety_officer"], mfa: true },
   "/v1/airspace/state": { blocks: blocksGj.features.map((f, i) => ({ id: `block-${i + 1}`, status: i === 0 ? "active" : "inactive" })) },
   "/v1/airspace/blocks": { items: blocksGj.features.map((f, i) => ({ id: `block-${i + 1}`, name: f.properties.name, geometry: f.geometry })) },

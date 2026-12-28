@@ -410,8 +410,6 @@ function showSuspended() {
 
 async function start() {
   vietnameseHints();
-  const disc = await (await fetch("/v1/disclaimers")).json();
-  $("#disclaimers").innerHTML = `<ul>${disc.items.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>`;
   let signedIn;
   try { signedIn = await init(); } catch (e) { main.innerHTML = `<div class="alert bad">${esc(e.message)}</div>`; return; }
   if (!signedIn) {

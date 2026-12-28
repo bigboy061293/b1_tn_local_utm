@@ -142,7 +142,6 @@ body.dark .alertrow.blink { background: var(--bad-bg); }
 body.dark #flt tr.nc td { background: #3d1614; }
 body.dark .confirm { background: #2a1513; }
 body.dark table.cmds tr.open td { background: #2f2710; }
-body.dark .disclaimers { background: #1a232d; color: var(--ink); }
 body.dark #map { background: #0b1117; }
 body.dark #map text { fill: #dfe6ee; stroke: #0b1117; }
 body.dark #map .blk { stroke: #0b1117; }
