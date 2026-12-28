@@ -149,7 +149,7 @@ def main() -> int:
     st_tok, ops_tok = make_tokens(os.environ["B1_DATABASE_URL"], a.station)
     (work / "station.token").write_text(st_tok)
     (work / "ops.token").write_text(ops_tok)
-    uas = f"SIM-FT6-{uuid.uuid4().hex[:6].upper()}"
+    uas = f"SIMFT6{uuid.uuid4().hex[:6].upper()}"
     sensors = Sensors(work / "aircraft.json", 47106, uas)
     sensors.start()
     time.sleep(1)

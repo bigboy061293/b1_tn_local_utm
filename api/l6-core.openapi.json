@@ -1602,6 +1602,62 @@
     }
    }
   },
+  "/v1/registry/aircraft/{aircraft_id}/unverify-device": {
+   "post": {
+    "tags": [
+     "Đăng ký và hồ sơ"
+    ],
+    "summary": "Unverify Device",
+    "description": "Rút lại xác nhận thiết bị đã xác nhận nhầm; khách được báo kèm lý do, chuyến đã xếp thành chuyến thiếu hồ sơ.",
+    "operationId": "unverify_device_v1_registry_aircraft__aircraft_id__unverify_device_post",
+    "parameters": [
+     {
+      "name": "aircraft_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Aircraft Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NoteIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Unverify Device V1 Registry Aircraft  Aircraft Id  Unverify Device Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/registry/aircraft/{aircraft_id}/verify-registration": {
    "post": {
     "tags": [
@@ -1631,6 +1687,118 @@
          "type": "object",
          "additionalProperties": true,
          "title": "Response Verify Registration V1 Registry Aircraft  Aircraft Id  Verify Registration Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/registry/aircraft/{aircraft_id}/conformance/batch": {
+   "post": {
+    "tags": [
+     "Đăng ký và hồ sơ"
+    ],
+    "summary": "Record Conformance Batch",
+    "description": "Ghi nhiều bài CT của một biên bản trong một lần; báo khách một lần sau khi ghi đủ.",
+    "operationId": "record_conformance_batch_v1_registry_aircraft__aircraft_id__conformance_batch_post",
+    "parameters": [
+     {
+      "name": "aircraft_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Aircraft Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConformanceBatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Record Conformance Batch V1 Registry Aircraft  Aircraft Id  Conformance Batch Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/registry/conformance/{result_id}/void": {
+   "post": {
+    "tags": [
+     "Đăng ký và hồ sơ"
+    ],
+    "summary": "Void Conformance",
+    "description": "Đính chính lần ghi nhầm: đánh dấu bỏ kèm lý do, giữ trong lịch sử; hồ sơ tính theo lần ghi hợp lệ gần nhất còn lại.",
+    "operationId": "void_conformance_v1_registry_conformance__result_id__void_post",
+    "parameters": [
+     {
+      "name": "result_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Result Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NoteIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Void Conformance V1 Registry Conformance  Result Id  Void Post"
         }
        }
       }
@@ -1708,7 +1876,7 @@
      "Đăng ký và hồ sơ"
     ],
     "summary": "List Conformance",
-    "description": "Kết quả CT-1…8 đã ghi của phương tiện, mới nhất trước: dòng đầu tiên của mỗi bài là kết quả đang tính vào hồ sơ.",
+    "description": "Kết quả CT-1…8 đã ghi của phương tiện, mới nhất trước: dòng đầu tiên của mỗi bài là kết quả đang tính vào hồ sơ.\n`include_voided=true` kèm cả lần ghi đã đính chính (có `voided_at`).",
     "operationId": "list_conformance_v1_registry_aircraft__aircraft_id__conformance_get",
     "parameters": [
      {
@@ -1719,6 +1887,16 @@
        "type": "string",
        "format": "uuid",
        "title": "Aircraft Id"
+      }
+     },
+     {
+      "name": "include_voided",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Include Voided"
       }
      }
     ],
@@ -1932,6 +2110,23 @@
        "type": "boolean",
        "default": false,
        "title": "Open"
+      }
+     },
+     {
+      "name": "customer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Customer Id"
       }
      }
     ],
@@ -2147,6 +2342,62 @@
          "type": "object",
          "additionalProperties": true,
          "title": "Response Cancel V1 Scheduling Requests  Request Id  Cancel Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/scheduling/requests/{request_id}/items/{item_id}/cancel": {
+   "post": {
+    "tags": [
+     "Xếp lịch"
+    ],
+    "summary": "Cancel Item",
+    "description": "Khách bỏ một khung của yêu cầu nhiều khung, giữ các khung còn lại. Bỏ khung cuối cùng thì yêu cầu thành đã huỷ.",
+    "operationId": "cancel_item_v1_scheduling_requests__request_id__items__item_id__cancel_post",
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Request Id"
+      }
+     },
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Item Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Cancel Item V1 Scheduling Requests  Request Id  Items  Item Id  Cancel Post"
         }
        }
       }
@@ -2815,6 +3066,29 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/notifications/read-all": {
+   "post": {
+    "tags": [
+     "Thông báo"
+    ],
+    "summary": "Mark All Read",
+    "operationId": "mark_all_read_v1_notifications_read_all_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Mark All Read V1 Notifications Read All Post"
         }
        }
       }
@@ -8835,8 +9109,6 @@
     "properties": {
      "uas_id": {
       "type": "string",
-      "maxLength": 40,
-      "minLength": 4,
       "title": "Uas Id",
       "description": "Số sê-ri ANSI/CTA-2063-A"
      },
@@ -8855,7 +9127,8 @@
      "model": {
       "anyOf": [
        {
-        "type": "string"
+        "type": "string",
+        "maxLength": 100
        },
        {
         "type": "null"
@@ -8865,11 +9138,13 @@
      },
      "mtow_kg": {
       "type": "number",
+      "maximum": 5000.0,
       "exclusiveMinimum": 0.0,
       "title": "Mtow Kg"
      },
      "max_speed_ms": {
       "type": "number",
+      "maximum": 200.0,
       "exclusiveMinimum": 0.0,
       "title": "Max Speed Ms"
      },
@@ -8881,7 +9156,8 @@
      "flight_mgmt_device_id": {
       "anyOf": [
        {
-        "type": "string"
+        "type": "string",
+        "maxLength": 64
        },
        {
         "type": "null"
@@ -8922,7 +9198,8 @@
      "vn_registration_no": {
       "anyOf": [
        {
-        "type": "string"
+        "type": "string",
+        "maxLength": 40
        },
        {
         "type": "null"
@@ -8944,7 +9221,8 @@
      "flight_mgmt_device_id": {
       "anyOf": [
        {
-        "type": "string"
+        "type": "string",
+        "maxLength": 64
        },
        {
         "type": "null"
@@ -8955,7 +9233,8 @@
      "config_ref": {
       "anyOf": [
        {
-        "type": "string"
+        "type": "string",
+        "maxLength": 100
        },
        {
         "type": "null"
@@ -9621,6 +9900,49 @@
     ],
     "title": "Confirmation"
    },
+   "ConformanceBatch": {
+    "properties": {
+     "tested_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Tested At"
+     },
+     "report_ref": {
+      "type": "string",
+      "maxLength": 300,
+      "title": "Report Ref"
+     },
+     "measured": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Measured"
+     },
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/CtItem"
+      },
+      "type": "array",
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Results"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tested_at",
+     "report_ref",
+     "results"
+    ],
+    "title": "ConformanceBatch",
+    "description": "Một biên bản ghi nhiều bài. Kỹ thuật viên ghi tay phải có số biên bản."
+   },
    "ConformanceIn": {
     "properties": {
      "test": {
@@ -9661,7 +9983,8 @@
      "report_ref": {
       "anyOf": [
        {
-        "type": "string"
+        "type": "string",
+        "maxLength": 300
        },
        {
         "type": "null"
@@ -9730,6 +10053,34 @@
      "counterpart"
     ],
     "title": "CoordinationIn"
+   },
+   "CtItem": {
+    "properties": {
+     "test": {
+      "type": "string",
+      "enum": [
+       "CT-1",
+       "CT-2",
+       "CT-3",
+       "CT-4",
+       "CT-5",
+       "CT-6",
+       "CT-7",
+       "CT-8"
+      ],
+      "title": "Test"
+     },
+     "passed": {
+      "type": "boolean",
+      "title": "Passed"
+     }
+    },
+    "type": "object",
+    "required": [
+     "test",
+     "passed"
+    ],
+    "title": "CtItem"
    },
    "CustomerIn": {
     "properties": {
@@ -10042,7 +10393,8 @@
      "file_ref": {
       "anyOf": [
        {
-        "type": "string"
+        "type": "string",
+        "maxLength": 300
        },
        {
         "type": "null"
@@ -10326,6 +10678,22 @@
     ],
     "title": "MissionIn"
    },
+   "NoteIn": {
+    "properties": {
+     "note": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 3,
+      "title": "Note",
+      "description": "Lý do"
+     }
+    },
+    "type": "object",
+    "required": [
+     "note"
+    ],
+    "title": "NoteIn"
+   },
    "OrgIn": {
     "properties": {
      "name": {
@@ -10525,7 +10893,6 @@
      "full_name": {
       "type": "string",
       "maxLength": 200,
-      "minLength": 1,
       "title": "Full Name"
      },
      "unified_id": {

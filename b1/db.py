@@ -19,6 +19,9 @@ ALTER TABLE scheduling.flight_request ADD COLUMN IF NOT EXISTS kind varchar(10) 
 ALTER TABLE registry.document ADD COLUMN IF NOT EXISTS scope jsonb;
 ALTER TABLE registry.customer ADD COLUMN IF NOT EXISTS status_note varchar(300);
 ALTER TABLE registry.aircraft ADD COLUMN IF NOT EXISTS retired boolean NOT NULL DEFAULT false;
+ALTER TABLE registry.conformance_result ADD COLUMN IF NOT EXISTS voided_at timestamptz;
+ALTER TABLE registry.conformance_result ADD COLUMN IF NOT EXISTS void_note varchar(300);
+ALTER TABLE scheduling.flight_request ADD COLUMN IF NOT EXISTS temp_no varchar(40);
 ALTER TABLE scheduling.flight_request ADD COLUMN IF NOT EXISTS priority_basis varchar(300);
 ALTER TABLE scheduling.flight_request ADD COLUMN IF NOT EXISTS priority_confirmed boolean NOT NULL DEFAULT false;
 """

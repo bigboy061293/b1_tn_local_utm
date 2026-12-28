@@ -21,6 +21,11 @@ chưa có ca trực, người ký chưa đăng nhập lại trong 10 phút, mộ
 **Đã gỡ dừng mà phương tiện vẫn đứng yên?** Gỡ dừng không ra lệnh bay tiếp; người điều khiển quyết định. Chuyến bị rút cho phép phải
 được cho phép cất cánh lại.
 
+**Đăng nhập cùng lúc nhiều vai (khách, Trưởng bộ phận, Kỹ thuật viên) trên một máy để thử hoặc đào tạo?** Mọi tab trong một hồ sơ
+trình duyệt dùng chung phiên đăng nhập, nên tab mới tự vào bằng người dùng cũ. Mở mỗi vai trong một nơi riêng: mỗi vai một hồ sơ Chrome
+hoặc Edge (bấm ảnh đại diện, **Thêm**), hoặc mỗi vai một ngăn của Firefox Multi-Account Containers, hoặc mỗi vai một trình duyệt khác
+nhau. Cửa sổ ẩn danh chỉ thêm được một vai, vì mọi cửa sổ ẩn danh dùng chung một phiên.
+
 **Màn hình báo "chỉ xem, không thao tác được"?** Tài khoản chưa xác thực đa yếu tố, hoặc vai trò chỉ đọc.
 
 **Thời gian trên màn hình theo múi giờ nào?** Giờ Việt Nam (UTC+7). API trả giờ UTC (ISO 8601).

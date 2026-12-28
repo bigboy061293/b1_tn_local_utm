@@ -37,9 +37,9 @@ curl "${H[@]}" -X POST $B1/v1/registry/documents/<mã giấy tờ>/verify -d '{"
 # Trưởng bộ phận: xác nhận thiết bị quản lý hoạt động bay
 curl "${H[@]}" -X POST $B1/v1/registry/aircraft/<mã phương tiện>/verify-device
 
-# Kỹ thuật viên bay thử: ghi kết quả CT-1…CT-8 (mỗi bài một lần gọi)
-curl "${H[@]}" -X POST $B1/v1/registry/aircraft/<mã phương tiện>/conformance \
-  -d '{"test":"CT-1","passed":true,"tested_at":"2026-12-10T08:00:00+07:00"}'
+# Kỹ thuật viên bay thử: ghi kết quả CT-1…CT-8 theo một biên bản
+curl "${H[@]}" -X POST $B1/v1/registry/aircraft/<mã phương tiện>/conformance/batch \
+  -d '{"tested_at":"2026-12-10T08:00:00+07:00","report_ref":"BB-CT-01","results":[{"test":"CT-1","passed":true},{"test":"CT-2","passed":true}]}'
 
 # Trưởng bộ phận: lịch trực, chạy kỳ xếp lịch bằng tay, xem kết quả
 curl "${H[@]}" -X POST $B1/v1/duty/shifts -d '{"user_id":"<mã người>","role":"corridor_head","starts_at":"…","ends_at":"…"}'

@@ -125,7 +125,7 @@ def main() -> int:
             if kind in skip:
                 continue
             d = b1.ok("POST", "/v1/registry/documents", cust_sub, json={"owner_type": otype, "owner_id": oid, "kind": kind,
-                                                                         "number": f"{kind[:3]}-{n}", "valid_from": "2026-01-01T00:00:00Z",
+                                                                         "number": f"{kind[:3]}-{run_tag}-{n}", "valid_from": "2026-01-01T00:00:00Z",
                                                                          "valid_to": "2028-12-31T23:59:59Z"})
             if f"verify:{kind}" not in skip:
                 b1.ok("POST", f"/v1/registry/documents/{d['id']}/verify", head, json={"decision": "verified"})

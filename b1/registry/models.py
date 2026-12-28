@@ -86,6 +86,14 @@ class Document(_Stamp, Base):
     scope: Mapped[dict | None] = mapped_column(JSONB)
 
 
+# Giấy tờ là của ai: nộp sai chủ thì không quy tắc nào tính tới, nên từ chối ngay.
+DOC_OWNERS = {"registration_certificate": ("aircraft",), "temporary_registration": ("aircraft",), "technical_status_certificate": ("aircraft",),
+              "pilot_licence": ("pilot",), "test_permit": ("customer", "aircraft"), "flight_permit": ("customer", "aircraft"),
+              "insurance": ("customer", "aircraft")}
+DOC_KIND_NAMES = {"registration_certificate": "Giấy chứng nhận đăng ký", "temporary_registration": "Đăng ký tạm thời",
+                  "technical_status_certificate": "Giấy xác nhận tình trạng kỹ thuật", "pilot_licence": "Giấy phép người điều khiển",
+                  "test_permit": "Giấy phép thử nghiệm", "flight_permit": "Phép bay", "insurance": "Bảo hiểm"}
+
 CT_TESTS = tuple(f"CT-{i}" for i in range(1, 9))
 
 
@@ -102,3 +110,6 @@ class ConformanceResult(_Stamp, Base):
     valid_until: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))  # 12 tháng
     config_ref: Mapped[str] = mapped_column(String(100))  # cấu hình phương tiện lúc thử
     recorded_by: Mapped[uuid.UUID | None] = mapped_column()
+    # Đính chính: lần ghi nhầm được đánh dấu bỏ (kèm lý do), không xoá; hồ sơ không tính lần ghi này nữa.
+    voided_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    void_note: Mapped[str | None] = mapped_column(String(300))

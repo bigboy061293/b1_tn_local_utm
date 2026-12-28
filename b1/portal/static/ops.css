@@ -13,6 +13,7 @@ main.ops { max-width: 1400px; }
 .live { font-size: 13px; margin-top: 8px; }
 .live .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
 .live.on .dot { background: var(--ok); }
+@media (max-width: 760px) { .opsnav { margin-left: 0; width: 100%; overflow-x: auto; white-space: nowrap; order: 3; } }
 .acts td .row { display: flex; gap: 6px; flex-wrap: wrap; }
 .acts button { padding: 4px 10px; font-size: 13px; }
 pre.pkg { white-space: pre-wrap; background: #fbfcfd; border: 1px solid var(--line); border-radius: 6px; padding: 12px; max-height: 420px; overflow: auto; font-size: 13px; }

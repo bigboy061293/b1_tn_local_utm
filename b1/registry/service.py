@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from b1.registry.models import CT_TESTS, Aircraft, ConformanceResult, Customer, Document, Pilot
 
+VN = dt.timezone(dt.timedelta(hours=7))
 MTOW_LICENCE_KG = 2.0  # người điều khiển cần giấy phép khi bay ngoài tầm nhìn hoặc phương tiện từ 2 kg
 
 RULES = {
@@ -129,18 +130,40 @@ class RegistryService:
             if not has(("test_permit", "flight_permit"), ("aircraft", "customer")):
                 out.missing.append(Missing("PERMIT", ac.uas_id))
 
-            results = s.scalars(select(ConformanceResult).where(ConformanceResult.aircraft_id == ac.id)
+            results = s.scalars(select(ConformanceResult).where(ConformanceResult.aircraft_id == ac.id, ConformanceResult.voided_at.is_(None))
                                 .order_by(*latest_ct_first())).all()
             latest: dict[str, ConformanceResult] = {}
             for r in results:
                 latest.setdefault(r.test, r)  # lần thử mới nhất của mỗi bài
-            bad = [t for t in CT_TESTS if t not in latest or not latest[t].passed or latest[t].valid_until < end
-                   or latest[t].config_ref != ac.config_ref]
+            bad: dict[str, list[str]] = {}  # vì sao chưa tính -> các bài
+            for t in CT_TESTS:
+                r = latest.get(t)
+                if r is None:
+                    bad.setdefault("chưa có kết quả", []).append(t)
+                elif not r.passed:
+                    bad.setdefault("không đạt", []).append(t)
+                elif r.config_ref != ac.config_ref:
+                    bad.setdefault("thử với cấu hình cũ", []).append(t)
+                elif r.valid_until < end:
+                    bad.setdefault(f"hết hạn {r.valid_until.astimezone(VN):%d/%m/%Y}, trước khi bay xong", []).append(t)
             if bad:
-                out.missing.append(Missing("CONFORMANCE", ", ".join(bad)))
+                out.missing.append(Missing("CONFORMANCE", "; ".join(f"{', '.join(ts)} {why}" for why, ts in bad.items())))
             if stage == "final" and not has(("insurance",), ("aircraft", "customer")):
                 out.missing.append(Missing("INSURANCE", cu.name))
         return out
+
+    def exemptions(self, aircraft_id: uuid.UUID, bvlos: bool) -> list[str]:
+        """Giấy tờ được miễn chỉ vì khách tự khai như vậy: Trưởng bộ phận cần đối chiếu máy thật trước khi duyệt."""
+        with self.sm() as s:
+            a = s.get(Aircraft, aircraft_id)
+            if a is None:
+                return []
+            out = []
+            if not a.in_testing:
+                out.append("khách khai phương tiện không trong giai đoạn thử nghiệm: không đòi Giấy xác nhận tình trạng kỹ thuật")
+            if not bvlos and a.mtow_kg < MTOW_LICENCE_KG:
+                out.append(f"khách khai {a.mtow_kg:g} kg và bay trong tầm nhìn: không đòi giấy phép người điều khiển")
+            return out
 
     def aircraft(self, aircraft_id: uuid.UUID) -> dict | None:
         with self.sm() as s:

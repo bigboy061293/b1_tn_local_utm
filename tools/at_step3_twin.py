@@ -120,7 +120,7 @@ def onboard(b1: B1, admin: str, head: str, tech: str, tag: str) -> dict:
     pid = b1.ok("POST", "/v1/registry/pilots", cust, json={"full_name": "Người điều khiển AT-03"}).json()["id"]
     for kind, (otype, oid) in {"registration_certificate": ("aircraft", aid), "technical_status_certificate": ("aircraft", aid),
                                "pilot_licence": ("pilot", pid), "test_permit": ("customer", cid), "insurance": ("customer", cid)}.items():
-        d = b1.ok("POST", "/v1/registry/documents", cust, json={"owner_type": otype, "owner_id": oid, "kind": kind, "number": f"{kind[:3]}-1",
+        d = b1.ok("POST", "/v1/registry/documents", cust, json={"owner_type": otype, "owner_id": oid, "kind": kind, "number": f"{kind[:3]}-{tag}",
                                                                  "valid_from": "2026-01-01T00:00:00Z", "valid_to": "2028-12-31T23:59:59Z"}).json()
         b1.ok("POST", f"/v1/registry/documents/{d['id']}/verify", head, json={"decision": "verified"})
     b1.ok("POST", f"/v1/registry/aircraft/{aid}/verify-device", head)

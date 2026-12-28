@@ -322,15 +322,11 @@ class AreaService:
                 out.append(Missing("PERMIT_SCOPE", f"{label}: chưa có giấy phép bay còn hiệu lực ghi phạm vi (vùng, trần); "
                                                    "cán bộ ghi phạm vi khi xác nhận giấy phép"))
                 continue
-            why_best = None
-            for d in scoped:
-                why = self._outside_scope(d["scope"], ring, floor_m, ceiling_m, st, en)
-                if not why:
-                    why_best = None
-                    break
-                why_best = why_best or f"{label}: vượt phạm vi giấy phép {d['number']} ({'; '.join(why)})"
-            if why_best:
-                out.append(Missing("PERMIT_SCOPE", why_best))
+            outside = [(why, d) for d in scoped if (why := self._outside_scope(d["scope"], ring, floor_m, ceiling_m, st, en))]
+            if len(outside) == len(scoped):
+                # Nêu giấy phép gần khớp nhất (bao được vùng, ít điểm vượt nhất) để khách biết sửa gì.
+                why, d = min(outside, key=lambda x: (x[0][0].startswith("vùng"), len(x[0]), str(x[1]["number"])))
+                out.append(Missing("PERMIT_SCOPE", f"{label}: vượt phạm vi giấy phép {d['number']} ({'; '.join(why)})"))
                 exceeded = True
         return out, exceeded
 
