@@ -27,6 +27,15 @@ def test_portal_served(client):
     assert cfg["client_id"] == "b1-portal" and cfg["issuer"].startswith("https://idp.test")
 
 
+def test_home_offers_role_choice_before_login(client):
+    r = client.get("/")
+    assert r.status_code == 200 and "content-security-policy" in r.headers
+    assert 'href="/portal/?login=1"' in r.text and "Khách hàng" in r.text
+    assert 'href="/ops/?login=1"' in r.text and "Người quản lý" in r.text
+    assert "password" not in r.text   # mật khẩu chỉ nhập ở bên cấp danh tính
+    assert client.get("/portal/static/home.js").status_code == 200
+
+
 def kinds(client, o):
     return [n["kind"] for n in client.get("/v1/notifications", headers=o["customer"]).json()["items"]]
 

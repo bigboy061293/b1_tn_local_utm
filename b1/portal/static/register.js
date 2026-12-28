@@ -114,7 +114,7 @@ async function start() {
   if (!(await init())) {
     main.innerHTML = `<div class="login card"><h1>Đăng ký tài khoản B1</h1>
       <p>Đăng nhập bằng tài khoản của bên cấp danh tính trước, rồi gửi yêu cầu cấp quyền vào B1.</p>
-      <p><button class="primary" id="lg">Đăng nhập</button></p></div>`;
+      <p><button class="primary" id="lg">Đăng nhập</button></p><p><a href="/">Chọn vai trò khác</a></p></div>`;
     $("#lg").addEventListener("click", login);
     return;
   }

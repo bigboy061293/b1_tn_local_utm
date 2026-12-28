@@ -24,7 +24,7 @@ async function start() {
   const d = await (await fetch("/v1/disclaimers")).json();
   document.getElementById("disclaimers").innerHTML = `<ul>${d.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (!(await init())) {
-    main.innerHTML = `<div class="login card"><h1>Bay khu vực</h1><p>Dành cho cán bộ bộ phận quản lý hành lang.</p><button class="primary" id="lg">Đăng nhập</button></div>`;
+    main.innerHTML = `<div class="login card"><h1>Bay khu vực</h1><p>Dành cho cán bộ bộ phận quản lý hành lang.</p><button class="primary" id="lg">Đăng nhập</button><p><a href="/">Chọn vai trò khác</a></p></div>`;
     document.getElementById("lg").addEventListener("click", login);
     return;
   }

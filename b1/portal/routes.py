@@ -10,6 +10,12 @@ STATIC = pathlib.Path(__file__).resolve().parent / "static"
 router = APIRouter(include_in_schema=False)
 
 
+@router.get("/")
+def home() -> FileResponse:
+    """Trang chủ: người dùng chọn vai trò khách hàng hoặc người quản lý rồi mới đăng nhập."""
+    return FileResponse(STATIC / "home.html", headers={"Cache-Control": "no-store"})
+
+
 @router.get("/portal")
 def portal_redirect() -> RedirectResponse:
     return RedirectResponse("/portal/")

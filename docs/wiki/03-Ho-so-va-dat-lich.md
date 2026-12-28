@@ -9,7 +9,7 @@
 ### 3.1 Tài khoản và hồ sơ khách hàng (Người dùng mới, Kỹ sư CNTT, Trưởng bộ phận)
 
 **Bước 1. Xin cấp tài khoản (người dùng mới).** Mọi người dùng, khách hàng hay cán bộ, có tài khoản ở bên cấp danh tính của tỉnh
-trước. Đăng nhập Cổng (`/portal/`) hoặc trang vận hành (`/ops/`) lần đầu, B1 báo chưa có tài khoản và hiện nút **Gửi yêu cầu cấp
+trước. Mở trang chủ (`/`), chọn vai trò và đăng nhập lần đầu, B1 báo chưa có tài khoản và hiện nút **Gửi yêu cầu cấp
 tài khoản**, dẫn tới `/portal/register`. Điền họ tên, đơn vị công tác, thư điện tử, điện thoại, chọn vai trò xin cấp và ghi công
 việc cần làm trên B1, bấm **Gửi yêu cầu**. Trang hiện trạng thái yêu cầu (đang chờ duyệt, đã duyệt, bị từ chối kèm lý do); khi chờ,
 người gửi rút yêu cầu được. Gửi yêu cầu không tự cho quyền gì.

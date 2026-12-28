@@ -1,4 +1,5 @@
 import { init, login, logout, accessToken } from "./auth.js";
+import { ROLES } from "./roles.js";
 import { areaPage } from "./area.js";
 
 // ---------- tiện ích ----------
@@ -293,12 +294,20 @@ async function start() {
   if (!signedIn) {
     $("#nav").style.visibility = "hidden";
     main.innerHTML = `<div class="login card"><h1>Cổng khách hàng B1</h1><p>Đặt lịch bay, theo dõi hồ sơ và kết quả xếp lịch tại hành lang thử nghiệm Tây Ninh.</p>
-      <p><button class="primary" id="login">Đăng nhập</button></p></div>`;
+      <p><button class="primary" id="login">Đăng nhập</button></p><p><a href="/">Chọn vai trò khác</a></p></div>`;
     $("#login").addEventListener("click", login);
     return;
   }
   try {
     me = await api("/v1/me");
+    if (!me.roles.some((r) => ROLES[r]?.[1] === "customer")) {
+      main.innerHTML = `<div class="login card"><h1>Đây là tài khoản quản lý</h1>
+        <p>Bạn chọn vai trò khách hàng, nhưng tài khoản ${esc(me.display_name)} thuộc nhóm quản lý.</p>
+        <p><a class="button primary" href="/ops/?login=sso">Sang trang quản lý</a></p></div>`;
+      $("#nav").style.visibility = "hidden";
+      $("#who").innerHTML = `<button id="out">Đăng xuất</button>`; $("#out").addEventListener("click", logout);
+      return;
+    }
     customer = await api("/v1/registry/customers/me");
     params = await api("/v1/scheduling/params");
   } catch (e) {

@@ -36,6 +36,7 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
 
 | Địa chỉ | Tên | Ai dùng |
 |---|---|---|
+| `/` | Trang chủ: chọn vai trò **Khách hàng** hoặc **Người quản lý** rồi đăng nhập | Mọi người dùng |
 | `/portal/` | Cổng khách hàng: tổng quan, đặt lịch bay, bay khu vực, yêu cầu của tôi, phương tiện bay, người điều khiển, giấy tờ | Khách hàng |
 | `/portal/register` | Xin cấp tài khoản B1 (sau khi đã đăng nhập ở bên cấp danh tính) | Mọi người dùng mới |
 | `/ops/` | Vận hành – Vùng trời: bản đồ khối, kế hoạch kích hoạt, gói dữ liệu, hiệp đồng, kích hoạt, đóng khối | Trưởng bộ phận (thao tác); cán bộ, cơ quan quản lý (xem) |
@@ -47,7 +48,13 @@ Hệ thống đăng ký và quản lý bay tầm thấp cấp tỉnh cho hành l
 | `/ops/reports` | Báo cáo kết quả bay thử: viết, lưu nháp, ký, tải PDF | Kỹ thuật viên bay thử, Trưởng bộ phận (ký) |
 | `/docs` | Tài liệu API (OpenAPI) | Kỹ sư, bên kết nối |
 
-**Đăng nhập.** Mọi màn hình đăng nhập qua bên cấp danh tính của tỉnh (OIDC, I-08). Tài khoản phải được cấp trong B1 và gắn vai
+**Chọn vai trò rồi đăng nhập.** Mở trang chủ (`/`), bấm **Đăng nhập khách hàng** hoặc **Đăng nhập quản lý** (cán bộ bộ phận quản lý
+hành lang, kỹ thuật viên, cơ quan quản lý), rồi nhập tên đăng nhập và mật khẩu của tài khoản tương ứng. Khách hàng vào Cổng khách hàng,
+người quản lý vào trang Vùng trời. Chọn nhầm vai trò thì B1 báo và có nút sang đúng trang. Đăng xuất đưa về trang chủ.
+
+![Trang chủ, chọn vai trò](img/trang-chu.jpg)
+
+**Tài khoản và xác thực.** Mọi màn hình đăng nhập qua bên cấp danh tính của tỉnh (OIDC, I-08). Tài khoản phải được cấp trong B1 và gắn vai
 trò. Thao tác đặc quyền của cán bộ (xác nhận giấy tờ, xếp lịch, kích hoạt khối, cho phép cất cánh, lệnh dừng, ký) cần xác thực
 đa yếu tố (MFA); ký cho phép cất cánh, ký báo cáo sự cố còn cần **đăng nhập lại trong 10 phút gần nhất**. Tài khoản chưa có MFA
 chỉ xem được, trang báo rõ "chỉ xem, không thao tác được".
@@ -90,7 +97,7 @@ Cho phép cất cánh, lệnh dừng, nhiệm vụ đòi người làm **đang t
 ### 3.1 Tài khoản và hồ sơ khách hàng (Người dùng mới, Kỹ sư CNTT, Trưởng bộ phận)
 
 **Bước 1. Xin cấp tài khoản (người dùng mới).** Mọi người dùng, khách hàng hay cán bộ, có tài khoản ở bên cấp danh tính của tỉnh
-trước. Đăng nhập Cổng (`/portal/`) hoặc trang vận hành (`/ops/`) lần đầu, B1 báo chưa có tài khoản và hiện nút **Gửi yêu cầu cấp
+trước. Mở trang chủ (`/`), chọn vai trò và đăng nhập lần đầu, B1 báo chưa có tài khoản và hiện nút **Gửi yêu cầu cấp
 tài khoản**, dẫn tới `/portal/register`. Điền họ tên, đơn vị công tác, thư điện tử, điện thoại, chọn vai trò xin cấp và ghi công
 việc cần làm trên B1, bấm **Gửi yêu cầu**. Trang hiện trạng thái yêu cầu (đang chờ duyệt, đã duyệt, bị từ chối kèm lý do); khi chờ,
 người gửi rút yêu cầu được. Gửi yêu cầu không tự cho quyền gì.

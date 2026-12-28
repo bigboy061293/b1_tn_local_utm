@@ -149,3 +149,4 @@ giữ bằng chứng → báo cáo.
 | O4 | Mã hoá cột khoá ký MAVLink trong CSDL bằng khoá từ L9, nếu đơn vị đánh giá yêu cầu thêm ngoài mã hoá ổ đĩa | B1 |
 | O5 | ACL MQTT theo chuyến: hiện kỹ sư công nghệ thông tin cập nhật tệp ACL theo lịch đã duyệt. Nên để B1 tự sinh | B1 |
 | O6 | Kiểm thử xâm nhập do đơn vị độc lập thực hiện trên hệ thống thật | Đơn vị đánh giá |
+| O7 | CVE-2026-137940 (pillow 13.0.0, thư viện kéo theo của reportlab) chưa có bản vá; CI tạm bỏ qua riêng mã này (chủ kho đồng ý 28/12/2026). Lỗi chỉ xảy ra khi gọi `ImageMath`, B1 không gọi. Khi có bản vá: nâng pillow, bỏ `--ignore-vuln` trong CI | B1 |
