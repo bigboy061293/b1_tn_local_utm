@@ -49,11 +49,12 @@ jobs:
           python-version: '3.12'
       - run: pip install pip-audit==2.10.1 bandit==1.9.4
       - name: Thư viện không có lỗ hổng đã công bố
-        run: pip-audit -r requirements.txt
+        # CVE-2026-137940 (pillow 13.0.0, qua reportlab): chưa có bản vá; B1 không gọi ImageMath. Gỡ khi pillow phát hành bản vá.
+        run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
       - name: Mã nguồn không có lỗi an ninh mức trung bình trở lên
         run: bandit -q -r b1 edge -ll
       - name: Danh mục thành phần phần mềm (CycloneDX)
-        run: pip-audit -r requirements.txt -f cyclonedx-json -o sbom-b1.cdx.json
+        run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940 -f cyclonedx-json -o sbom-b1.cdx.json
       - uses: actions/upload-artifact@v4
         with:
           name: sbom-b1
