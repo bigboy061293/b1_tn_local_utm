@@ -195,6 +195,34 @@ def test_customer_cannot_hold_a_whole_week(client, onboard):
     assert st.count(("scheduled", None)) == 3 and st.count(("not_scheduled", "QUOTA")) == 5
 
 
+def test_area_flights_over_a_block_count_toward_the_weekly_maximum(client, onboard):
+    """#75: bay khu vực chạm khối chiếm khung của khối đó, tính chung một mức với bay hành lang."""
+    o = area_customer(client, onboard)
+    n0 = (monday() - dt.datetime.now(TZ).date()).days
+    near, far = square((106.40, 11.18), 400), None
+    full = lambda n: [window(n, "06:00", "10:00"), window(n, "10:00", "14:00"), window(n, "14:00", "18:00")]  # noqa: E731  4 khung mỗi ngày
+    ask = lambda ws, g=near: client.post("/v1/area/requests", headers=o["customer"],  # noqa: E731
+                                         json=area_body(o, windows=ws, **({"geometry": g} if g else {})))
+    r = ask(full(n0) + full(n0 + 1))
+    assert r.status_code == 201, r.text
+    over = ask([window(n0 + 2, "09:00", "10:00")])
+    assert over.status_code == 422 and "mỗi khách tối đa 8 khung" in over.text and "đang giữ 8, xin thêm 1" in over.text
+    chk = client.post("/v1/area/check", headers=o["customer"], json={k: v for k, v in area_body(
+        o, geometry=near, windows=[window(n0 + 2, "09:00", "10:00")]).items() if k not in ("pilot_id", "priority_group", "bvlos")}).json()
+    assert not chk["ok"] and any("tối đa 8 khung" in x for x in chk["problems"])
+    assert post(client, o, days=(n0 + 3,)).status_code == 422               # gộp với bay hành lang trên cùng khối
+    assert ask([window(n0 + 2, "09:00", "10:00")], far).status_code == 201  # vùng không chạm khối nào: không tính
+    assert ask([window(n0 + 7, "09:00", "10:00")]).status_code == 201       # tuần sau tính riêng
+    # điều chỉnh yêu cầu không tính chính nó hai lần, nhưng không vượt được mức
+    amend = lambda ws: client.put(f"/v1/area/requests/{r.json()['id']}", headers=o["customer"], json=area_body(geometry=near, windows=ws))  # noqa: E731
+    assert amend(full(n0 + 1) + full(n0 + 2)).status_code == 200
+    assert amend(full(n0 + 1) + full(n0 + 2) + full(n0 + 3)).status_code == 422
+    # hạ mức sau khi nộp: lúc duyệt chỉ xếp tới mức mới
+    assert client.put("/v1/scheduling/params/max_slots_per_customer_week", json={"value": 4}, headers=o["staff"]).status_code == 200
+    st = [(i["status"], i["last_reason"]) for i in approve(client, o, r.json()["id"]).json()["items"] if i["last_reason"] != "AMENDED"]
+    assert st.count(("scheduled", None)) == 3 and st.count(("not_scheduled", "QUOTA")) == 3
+
+
 def test_holiday_param_is_validated():
     p = Params()
     assert param_problem("holidays", ["2027-01-01"], p) is None
@@ -274,6 +302,15 @@ def test_cancel_keeps_history_and_refuses_while_airborne(app, client, onboard, a
 
 
 # --- tạm ngừng khách hàng (#42, #72) ----------------------------------------------------------------------------------
+def test_suspended_customer_is_told_why_on_submit(client, onboard):
+    """#77"""
+    o = area_customer(client, onboard)
+    assert client.patch(f"/v1/registry/customers/{o['customer_id']}", headers=o["staff"],
+                        json={"status": "suspended", "status_note": "Chưa nộp báo cáo"}).status_code == 200
+    for r in (post(client, o), client.post("/v1/area/requests", json=area_body(o), headers=o["customer"])):
+        assert r.status_code == 403 and "tạm ngừng" in r.text and "Chưa nộp báo cáo" in r.text
+
+
 def test_suspending_needs_a_reason_and_tells_the_customer(client, onboard):
     o = onboard()
     r = submit(client, o)

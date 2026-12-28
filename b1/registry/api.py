@@ -14,7 +14,7 @@ from b1.auth import Principal, has, require
 from b1.connectors.i02 import NotAvailable
 from b1.db import get_session
 from b1.identity.roles import Perm
-from b1.registry.service import VN, latest_ct_first
+from b1.registry.service import VN, latest_ct_first, norm_id
 from b1.registry.models import CT_TESTS, DOC_KIND_NAMES, DOC_KINDS, DOC_OWNERS, Aircraft, ConformanceResult, Customer, Document, Pilot
 
 router = APIRouter(prefix="/v1/registry", tags=["Đăng ký và hồ sơ"])
@@ -175,11 +175,6 @@ class PilotIn(BaseModel):
         return v or None
 
 
-def norm_id(v: str | None) -> str | None:
-    """Mã định danh phương tiện: bỏ mọi dấu cách, viết hoa, để cùng một máy không khai được hai lần."""
-    return "".join(v.split()).upper() if v is not None else None
-
-
 # Chặn số gõ nhầm (từng nhận 999999 kg); phương tiện bay không người lái dùng hành lang nhỏ hơn nhiều.
 MAX_MTOW_KG, MAX_SPEED_MS = 5000, 200
 
@@ -249,7 +244,7 @@ def _device_owner(s: Session, device_id: str | None, skip: uuid.UUID) -> str | N
                                                   == norm_id(device_id)).limit(1))
 
 
-def _require_my_customer(request: Request, p: Principal, write: bool = False) -> Customer:
+def require_my_customer(request: Request, p: Principal, write: bool = False) -> Customer:
     """`write`: khách đang bị tạm ngừng vẫn xem được hồ sơ của mình, không khai hoặc nộp thêm được."""
     c = my_customer(request, p)
     if c is None:
@@ -265,7 +260,7 @@ SUSPENDED = "Khách hàng đang bị tạm ngừng; liên hệ Trưởng bộ ph
 @router.post("/pilots", status_code=201)
 def create_pilot(body: PilotIn, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN)),
                  s: Session = Depends(get_session)) -> dict:
-    c = _require_my_customer(request, p, write=True)
+    c = require_my_customer(request, p, write=True)
     if body.unified_id and s.scalar(select(Pilot.id).where(Pilot.customer_id == c.id, func.lower(Pilot.unified_id) == body.unified_id.lower()).limit(1)):
         raise HTTPException(409, f"đã có người điều khiển mang mã định danh {body.unified_id}")
     o = Pilot(customer_id=c.id, **body.model_dump())
@@ -279,7 +274,7 @@ def create_pilot(body: PilotIn, request: Request, p: Principal = Depends(require
 def list_pilots(request: Request, customer_id: uuid.UUID | None = None, p: Principal = Depends(require(*OWN_OR_ALL)),
                 s: Session = Depends(get_session)) -> dict:
     if not has(p, Perm.FLIGHT_READ_ALL):
-        customer_id = _require_my_customer(request, p).id
+        customer_id = require_my_customer(request, p).id
     q = select(Pilot) if customer_id is None else select(Pilot).where(Pilot.customer_id == customer_id)
     return {"items": [dump(o) for o in s.scalars(q).all()]}
 
@@ -287,7 +282,7 @@ def list_pilots(request: Request, customer_id: uuid.UUID | None = None, p: Princ
 @router.post("/aircraft", status_code=201)
 def create_aircraft(body: AircraftIn, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN)),
                     s: Session = Depends(get_session)) -> dict:
-    c = _require_my_customer(request, p, write=True)
+    c = require_my_customer(request, p, write=True)
     if clash := _aircraft_clash(s, body.uas_id, body.vn_registration_no):
         raise HTTPException(409, clash)
     o = Aircraft(customer_id=c.id, **body.model_dump())
@@ -304,7 +299,7 @@ def create_aircraft(body: AircraftIn, request: Request, p: Principal = Depends(r
 def list_aircraft(request: Request, customer_id: uuid.UUID | None = None, p: Principal = Depends(require(*OWN_OR_ALL)),
                   s: Session = Depends(get_session)) -> dict:
     if not has(p, Perm.FLIGHT_READ_ALL):
-        customer_id = _require_my_customer(request, p).id
+        customer_id = require_my_customer(request, p).id
     q = select(Aircraft) if customer_id is None else select(Aircraft).where(Aircraft.customer_id == customer_id)
     return {"items": [dump(o) for o in s.scalars(q).all()]}
 
@@ -322,7 +317,7 @@ def patch_aircraft(aircraft_id: uuid.UUID, body: AircraftPatch, request: Request
                    p: Principal = Depends(require(Perm.REQUEST_OWN)), s: Session = Depends(get_session)) -> dict:
     o = _get(s, Aircraft, aircraft_id)
     check_own(request, p, o.customer_id, write=True)
-    _require_my_customer(request, p, write=True)
+    require_my_customer(request, p, write=True)
     before = dump(o)
     changes = body.model_dump(exclude_unset=True)
     for k in ("in_testing", "config_ref", "retired"):  # các cột không nhận giá trị trống
@@ -420,7 +415,7 @@ def submit_document(body: DocumentIn, request: Request, p: Principal = Depends(r
                     s: Session = Depends(get_session)) -> dict:
     cid = _owner_customer(s, body.owner_type, body.owner_id)
     check_own(request, p, cid, write=True)
-    _require_my_customer(request, p, write=True)
+    require_my_customer(request, p, write=True)
     if problem := _doc_problem(body.kind, body.owner_type, body.valid_from, body.valid_to):
         raise HTTPException(422, problem)
     if body.scope is not None and body.kind not in ("flight_permit", "test_permit"):
@@ -436,7 +431,7 @@ def submit_document(body: DocumentIn, request: Request, p: Principal = Depends(r
 def list_documents(request: Request, customer_id: uuid.UUID | None = None, status: str | None = None,
                    p: Principal = Depends(require(*OWN_OR_ALL)), s: Session = Depends(get_session)) -> dict:
     if not has(p, Perm.FLIGHT_READ_ALL):
-        customer_id = _require_my_customer(request, p).id
+        customer_id = require_my_customer(request, p).id
     q = select(Document)
     if customer_id:
         q = q.where(Document.customer_id == customer_id)

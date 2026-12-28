@@ -28,7 +28,7 @@ from b1.audit.service import Actor, AuditService
 from b1.notify.service import NotifyService
 from b1.operations.service import OperationsService
 from b1.registry.models import Aircraft, Customer, Pilot
-from b1.registry.service import Eligibility, Missing, RegistryService
+from b1.registry.service import Eligibility, Missing, RegistryService, norm_id
 from b1.scheduling.calendar import (TZ, Params, add_workdays, last_run_before, param_problem, slot_window, sub_workdays,
                                     week_of)
 from b1.scheduling.models import BlockReason, FlightRequest, Param, QueueCounter, RequestItem, SchedulingRun
@@ -198,20 +198,55 @@ class SchedulingService:
 
     # --- hạn mức, chỗ đã chiếm ------------------------------------------------------------------------------------------
     @staticmethod
-    def _held(s: Session, customer_id: uuid.UUID, days: list[dt.date], statuses: tuple[str, ...],
-              skip: uuid.UUID | None = None) -> dict[tuple[dt.date, str], int]:
-        """(thứ Hai của tuần, khối) -> số khung hành lang khách đang giữ ở các trạng thái `statuses`."""
-        out: dict[tuple[dt.date, str], int] = defaultdict(int)
+    def _used(kind: str, block_ids: list[str], item: RequestItem, p: Params) -> set[tuple]:
+        """Khung một khung bay chiếm, tính vào hạn mức tuần: {(thứ Hai của tuần, khối, khoá)}. Bay khu vực (`block_ids` là các khối
+        hành lang vùng đó chạm) chiếm mọi khung hành lang trùng giờ; hai giờ bay trong cùng một khung chỉ tính một."""
+        wk = week_of(item.day)
+        if kind == "corridor":
+            return {(wk, b, item.id or id(item)) for b in block_ids}
+        out = set()
+        for n in range(len(p.slot_starts)):
+            st, en = slot_window(item.day, n, p)
+            if st < item.ends_at and en > item.starts_at:
+                out |= {(wk, b, (item.day, n)) for b in block_ids}
+        return out
+
+    def _counted_blocks(self, r: FlightRequest, p: Params) -> list[str]:
+        """Khối hành lang mà yêu cầu chiếm chỗ: khối đã chọn, hoặc khối mà vùng bay khu vực chạm."""
+        if r.kind == "corridor":
+            return r.block_ids
+        return self.area.corridor_blocks_touching(r.block_ids, p) if self.area else []
+
+    def _held(self, s: Session, customer_id: uuid.UUID, days: list[dt.date], statuses: tuple[str, ...], p: Params,
+              skip: uuid.UUID | None = None) -> set[tuple]:
+        """Khung khách đang giữ ở các trạng thái `statuses` trong các tuần của `days` (xem `_used`)."""
         if not days:
-            return out
-        q = select(RequestItem.day, FlightRequest.block_ids).join(FlightRequest, RequestItem.request_id == FlightRequest.id).where(
-            FlightRequest.customer_id == customer_id, FlightRequest.kind == "corridor", RequestItem.status.in_(statuses),
+            return set()
+        q = select(RequestItem, FlightRequest).join(FlightRequest, RequestItem.request_id == FlightRequest.id).where(
+            FlightRequest.customer_id == customer_id, RequestItem.status.in_(statuses),
             RequestItem.day >= week_of(min(days)), RequestItem.day < week_of(max(days)) + dt.timedelta(days=7))
         if skip:
             q = q.where(FlightRequest.id != skip)
-        for d, blocks in s.execute(q):
-            for b in blocks:
-                out[(week_of(d), b)] += 1
+        out, blocks = set(), {}
+        for i, r in s.execute(q):
+            if r.id not in blocks:
+                blocks[r.id] = self._counted_blocks(r, p)
+            out |= self._used(r.kind, blocks[r.id], i, p)
+        return out
+
+    def quota_problems(self, s: Session, customer_id: uuid.UUID, kind: str, block_ids: list[str], its: list[RequestItem], p: Params,
+                       skip: uuid.UUID | None = None) -> list[str]:
+        """Tuần và khối mà khách sẽ vượt hạn mức nếu nhận thêm các khung này, tính cả yêu cầu đang chờ."""
+        if not block_ids:
+            return []
+        have = self._held(s, customer_id, [i.day for i in its], ("requested", "scheduled"), p, skip)
+        want = set().union(*(self._used(kind, block_ids, i, p) for i in its)) - have
+        out = []
+        for wk, b in sorted({k[:2] for k in want}):
+            h, w = (sum(k[:2] == (wk, b) for k in x) for x in (have, want))
+            if h + w > p.max_slots_per_customer_week:
+                out.append(f"tuần {wk:%d/%m/%Y}, {b.replace('block-', 'Khối ')}: mỗi khách tối đa {p.max_slots_per_customer_week} khung, "
+                           f"đang giữ {h}, xin thêm {w}" + (" (vùng bay chiếm khung của khối này)" if kind == "area" else ""))
         return out
 
     def _taken_slots(self, items: list[RequestItem], block_ids: list[str]) -> list[RequestItem]:
@@ -394,9 +429,11 @@ class SchedulingService:
     # --- nhận yêu cầu -----------------------------------------------------------------------------------------------
     def submit(self, actor: Actor, customer_id: uuid.UUID, *, aircraft_id: uuid.UUID, pilot_id: uuid.UUID, priority_group: int,
                bvlos: bool, block_ids: list[str], items: list[ItemIn], now: dt.datetime | None = None,
-               kind: str = "corridor", extra_missing: list | None = None, priority_basis: str | None = None) -> tuple[FlightRequest, list]:
+               kind: str = "corridor", extra_missing: list | None = None, priority_basis: str | None = None,
+               touches: list[str] | None = None) -> tuple[FlightRequest, list]:
         """Nộp yêu cầu. `kind="area"` (bay khu vực, gọi từ b1.area sau khi đã kiểm vùng và giờ): mỗi khung là giờ tự khai
-        (slot −1), khối là mã KV-… của vùng, không xét khung trong ngày và khối đang mở của hành lang."""
+        (slot −1), khối là mã KV-… của vùng, không xét khung trong ngày và khối đang mở của hành lang; `touches` là các khối
+        hành lang vùng đó chạm, để tính hạn mức tuần."""
         now = now or _now()
         p = self.params()
         today = now.astimezone(TZ).date()
@@ -445,6 +482,10 @@ class SchedulingService:
                 its.append(RequestItem(day=i.day, slot=i.slot, starts_at=st, ends_at=en))
             if kind == "corridor":
                 self._refuse_full_or_over_quota(s, actor, customer_id, its, block_ids, p)
+            elif over := self.quota_problems(s, customer_id, "area", touches or [], its, p):
+                self.audit.record(actor, "scheduling.request.submit", "rejected", target_type="customer", target_id=customer_id,
+                                  detail={"problems": over})
+                raise RequestError("; ".join(over))
             elig = self._check(r, its, now=now)
             elig.missing += extra_missing or []  # bay khu vực: thiếu phạm vi trên giấy phép bay (b1.area kiểm trước khi gọi)
             if elig.eligible:
@@ -480,14 +521,7 @@ class SchedulingService:
         problems = []
         if taken := self._taken_slots(its, block_ids):
             problems.append("khung đã có chuyến khác giữ: " + ", ".join(f"{i.day:%d/%m/%Y} {item_label(i)}" for i in taken) + "; chọn khung khác")
-        held = self._held(s, customer_id, [i.day for i in its], ("requested", "scheduled"))
-        for wk in sorted({week_of(i.day) for i in its}):
-            want = sum(week_of(i.day) == wk for i in its)
-            for b in sorted(set(block_ids)):
-                have = held[(wk, b)]
-                if have + want > p.max_slots_per_customer_week:
-                    problems.append(f"tuần {wk:%d/%m/%Y}, {b.replace('block-', 'Khối ')}: mỗi khách tối đa {p.max_slots_per_customer_week} khung, "
-                                    f"đang giữ {have}, xin thêm {want}")
+        problems += self.quota_problems(s, customer_id, "corridor", block_ids, its, p)
         if problems:
             self.audit.record(actor, "scheduling.request.submit", "rejected", target_type="customer", target_id=customer_id,
                               detail={"problems": problems})
@@ -520,7 +554,7 @@ class SchedulingService:
                 s.commit()
             return r, elig.missing
 
-    def amend_area(self, actor: Actor, request_id: uuid.UUID, items: list[ItemIn]) -> FlightRequest:
+    def amend_area(self, actor: Actor, request_id: uuid.UUID, items: list[ItemIn], touches: list[str] | None = None) -> FlightRequest:
         """Bay khu vực: khách điều chỉnh giờ bay (vùng, trần do b1.area sửa) khi chưa có khung nào được xếp. Khung cũ huỷ với
         lý do AMENDED; giữ thời điểm đến và số thứ tự; yêu cầu quay lại chờ kỳ xếp lịch."""
         with self.sm() as s:
@@ -531,12 +565,15 @@ class SchedulingService:
             if r.status not in ("provisional", "queued", "not_scheduled") or any(i.status == "scheduled" for i in old):
                 raise RequestError(f"chỉ điều chỉnh được khi chưa có khung nào được xếp (trạng thái: {STATUS_VI.get(r.status, r.status)}); "
                                    "đã xếp thì huỷ rồi nộp yêu cầu mới")
+            new = [RequestItem(request_id=r.id, day=i.day, slot=-1, starts_at=i.starts_at, ends_at=i.ends_at)
+                   for i in sorted(items, key=lambda x: x.starts_at)]
+            if over := self.quota_problems(s, r.customer_id, "area", touches or [], new, self.params(), skip=r.id):
+                raise RequestError("; ".join(over))
             before = {"status": r.status, "items": [[i.starts_at.isoformat(), i.ends_at.isoformat(), i.status] for i in old]}
             for i in old:
                 if i.status in ("requested", "not_scheduled"):
                     i.status, i.last_reason = "cancelled", "AMENDED"
-            for i in sorted(items, key=lambda x: x.starts_at):
-                s.add(RequestItem(request_id=r.id, day=i.day, slot=-1, starts_at=i.starts_at, ends_at=i.ends_at))
+            s.add_all(new)
             if r.status == "not_scheduled":
                 r.status = "queued"
             s.commit()
@@ -753,6 +790,14 @@ class SchedulingService:
             #    Hành lang: theo khung và khối (1 chuyến mỗi khối, 2 chuyến toàn hành lang). Bay khu vực: theo giờ tự khai, tách
             #    biệt 4 chiều với mọi chuyến đã xếp (b1.area). Chuyến hành lang cũng không được trùng giờ với vùng khu vực chạm khối.
             occupied: dict[tuple[dt.date, int], list[set]] = defaultdict(list)
+            person: dict[uuid.UUID, object] = {}  # một người có thể được hai khách cùng khai: nhận ra bằng mã định danh thống nhất
+
+            def who(pilot_id: uuid.UUID) -> object:
+                if pilot_id not in person:
+                    pi = s.get(Pilot, pilot_id)
+                    person[pilot_id] = (pi and norm_id(pi.unified_id)) or pilot_id
+                return person[pilot_id]
+
             placed: list[dict] = []  # mọi khung đã xếp: {queue_no, kind, block_ids, starts_at, ends_at}
             for i in s.scalars(select(RequestItem).where(RequestItem.status == "scheduled",
                                                          RequestItem.day >= (today if only else tomorrow))).all():
@@ -760,11 +805,11 @@ class SchedulingService:
                 if i.slot >= 0:
                     occupied[(i.day, i.slot)].append(set(rr.block_ids))
                 placed.append({"queue_no": rr.queue_no, "kind": rr.kind, "block_ids": rr.block_ids, "starts_at": i.starts_at,
-                               "ends_at": i.ends_at, "aircraft_id": rr.aircraft_id, "pilot_id": rr.pilot_id})
+                               "ends_at": i.ends_at, "aircraft_id": rr.aircraft_id, "person": who(rr.pilot_id)})
             # Hạn mức khung mỗi khách mỗi tuần trên một khối, tính trên khung đã xếp.
-            held: dict[uuid.UUID, dict] = {}
+            held: dict[uuid.UUID, set] = {}
             for cid in {reqs[i.request_id].customer_id for i in eligible_items}:
-                held[cid] = self._held(s, cid, [i.day for i in eligible_items], ("scheduled",))
+                held[cid] = self._held(s, cid, [i.day for i in eligible_items], ("scheduled",), p)
             eligible_items.sort(key=lambda i: (order_key(reqs[i.request_id], now), i.day, i.slot, i.starts_at))
             inputs = [[reqs[i.request_id].queue_no, str(i.day), i.slot] for i in eligible_items]
             for i in eligible_items:
@@ -772,21 +817,25 @@ class SchedulingService:
                 blocks = set(r.block_ids)
                 here = occupied[(i.day, i.slot)]
                 lock = conflict = None
+                counted = self._counted_blocks(r, p)
+                mine = held[r.customer_id] | self._used(r.kind, counted, i, p)
+                over_quota = any(sum(k[:2] == (week_of(i.day), b) for k in mine) > p.max_slots_per_customer_week for b in counted)
                 # Một phương tiện, một người điều khiển chỉ ở một nơi mỗi lúc, dù chuyến kia ở khối khác hay bay khu vực.
                 overlap = [x for x in placed if x["starts_at"] < i.ends_at and x["ends_at"] > i.starts_at]
                 if busy := next((x for x in overlap if x["aircraft_id"] == r.aircraft_id), None):
                     reason, conflict = "AIRCRAFT_BUSY", busy["queue_no"]
-                elif busy := next((x for x in overlap if x["pilot_id"] == r.pilot_id), None):
+                elif busy := next((x for x in overlap if x["person"] == who(r.pilot_id)), None):
                     reason, conflict = "PILOT_BUSY", busy["queue_no"]
                 elif r.kind == "area":
-                    touched = self.area.corridor_blocks_touching(r.block_ids, p) if self.area else []
-                    mission = self.mission_conflict(touched, i.starts_at, i.ends_at) if self.mission_conflict and touched else None
+                    mission = self.mission_conflict(counted, i.starts_at, i.ends_at) if self.mission_conflict and counted else None
                     same_time = [x for x in placed if x["kind"] == "area" and x["starts_at"] < i.ends_at and x["ends_at"] > i.starts_at]
                     conflict = self.area.conflict(r.block_ids, i.starts_at, i.ends_at, placed, p) if self.area else None
                     if self.area is None:
                         reason = "AREA_DISABLED"
                     elif mission:
                         reason = "MISSION_MODE"
+                    elif over_quota:
+                        reason = "QUOTA"
                     elif len(same_time) >= p.area_max_concurrent:
                         reason = "AREA_FULL"
                     elif conflict:
@@ -802,7 +851,7 @@ class SchedulingService:
                         reason = "STATION_DOWN"
                     elif not blocks <= set(p.open_blocks):
                         reason = "BLOCK_CLOSED"
-                    elif any(held[r.customer_id][(week_of(i.day), b)] >= p.max_slots_per_customer_week for b in blocks):
+                    elif over_quota:
                         reason = "QUOTA"
                     elif len(here) >= p.max_concurrent_corridor:
                         reason = "CORRIDOR_FULL"
@@ -824,7 +873,8 @@ class SchedulingService:
                                {"MISSION_MODE": "Hành lang đang phục vụ nhiệm vụ an ninh – quốc phòng trong vùng và khung giờ này.",
                                 "BLOCK_CLOSED": "Khối chưa mở.", "CORRIDOR_FULL": "Hành lang đã đủ 2 chuyến trong khung này.",
                                 "BLOCK_TAKEN": "Khối đã được xếp cho yêu cầu khác trong khung này.",
-                                "QUOTA": f"Khách đã giữ đủ {p.max_slots_per_customer_week} khung trên khối này trong tuần.",
+                                "QUOTA": f"Vượt mức tối đa {p.max_slots_per_customer_week} khung mỗi tuần trên {', '.join(b.replace('block-', 'Khối ') for b in counted)}"
+                                         + (" (vùng bay chiếm khung của khối này)." if r.kind == "area" else "."),
                                 "STATION_DOWN": f"{lock}. Không còn kỳ xếp lịch nào trước khung này.",
                                 "AREA_TAKEN": f"Khối trùng giờ với vùng bay khu vực đã xếp ({conflict}).",
                                 "AREA_FULL": f"Đã đủ {p.area_max_concurrent} chuyến bay khu vực đồng thời trong khung giờ này.",
@@ -848,10 +898,9 @@ class SchedulingService:
                 i.status, i.last_reason, i.decided_in_run = "scheduled", None, run_id
                 if i.slot >= 0:
                     here.append(blocks)
-                    for b in blocks:
-                        held[r.customer_id][(week_of(i.day), b)] += 1
+                held[r.customer_id] = mine
                 placed.append({"queue_no": r.queue_no, "kind": r.kind, "block_ids": r.block_ids, "starts_at": i.starts_at,
-                               "ends_at": i.ends_at, "aircraft_id": r.aircraft_id, "pilot_id": r.pilot_id})
+                               "ends_at": i.ends_at, "aircraft_id": r.aircraft_id, "person": who(r.pilot_id)})
                 where = (f"vùng bay {r.block_ids[0]}" if r.kind == "area" else ", ".join(b.replace("block-", "Khối ") for b in r.block_ids))
                 self._tell(r, "scheduled", f"Đã xếp lịch {i.day:%d/%m/%Y} {item_label(i)} ({r.queue_no})",
                            f"Từ {i.starts_at.astimezone(TZ):%H:%M} đến {i.ends_at.astimezone(TZ):%H:%M} ngày {i.day:%d/%m/%Y}, "

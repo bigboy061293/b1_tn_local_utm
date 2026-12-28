@@ -16,7 +16,7 @@ from b1.area.service import AreaSpec, Window
 from b1.auth import Principal, current_principal, has, require
 from b1.db import get_session
 from b1.identity.roles import Perm
-from b1.registry.api import check_own, my_customer
+from b1.registry.api import check_own, my_customer, require_my_customer
 from b1.registry.models import Aircraft
 from b1.scheduling.api import _load, _out
 from b1.scheduling.models import FlightRequest
@@ -89,6 +89,7 @@ def check(body: CheckIn, request: Request, p: Principal = Depends(require(Perm.R
         miss, exceeded = svc.permit_check(ac.id, chk.polygon, body.floor_m, body.ceiling_m,
                                           [(w.starts_at, w.ends_at) for w in body.windows])
         (chk.problems if exceeded else chk.warnings).extend(m.detail for m in miss)
+        chk.problems += svc.quota_problems(ac.customer_id, chk.polygon, body.spec())
         chk.ok = not chk.problems
     out = chk.as_dict()
     if chk.polygon:
@@ -100,9 +101,7 @@ def check(body: CheckIn, request: Request, p: Principal = Depends(require(Perm.R
 def submit(body: AreaRequestIn, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN)),
            s: Session = Depends(get_session)) -> dict:
     """Nộp yêu cầu bay khu vực: kiểm vùng và giờ, kiểm hồ sơ, cấp số KV-… (đủ hồ sơ) hoặc số tạm; xét ở kỳ xếp lịch 16:00."""
-    c = my_customer(request, p)
-    if c is None or c.status != "active":
-        raise HTTPException(403, "tài khoản chưa gắn với khách hàng đang hoạt động")
+    c = require_my_customer(request, p, write=True)
     try:
         r, missing, chk = _svc(request).submit(p.actor(), c.id, aircraft_id=body.aircraft_id, pilot_id=body.pilot_id,
                                                priority_group=body.priority_group, bvlos=body.bvlos, spec=body.spec(), priority_basis=body.priority_basis)

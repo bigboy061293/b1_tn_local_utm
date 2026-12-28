@@ -30,6 +30,11 @@ RULES = {
 }
 
 
+def norm_id(v: str | None) -> str | None:
+    """Mã định danh (phương tiện, người điều khiển): bỏ mọi dấu cách, viết hoa, để nhận ra cùng một máy, cùng một người."""
+    return "".join(v.split()).upper() if v is not None else None
+
+
 @dataclass
 class Missing:
     rule: str

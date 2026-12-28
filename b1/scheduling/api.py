@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from b1.auth import Principal, current_principal, has, require
 from b1.db import get_session
 from b1.identity.roles import Perm
-from b1.registry.api import check_own, dump, my_customer
+from b1.registry.api import check_own, dump, my_customer, require_my_customer
 from b1.registry.models import Aircraft, Customer, Document
 from b1.scheduling.calendar import earliest_schedulable_day
 from b1.scheduling.models import BlockReason, FlightRequest, RequestItem, SchedulingRun
@@ -60,9 +60,7 @@ def _out(request: Request, s: Session, r: FlightRequest, missing=None) -> dict:
 @router.post("/requests", status_code=201)
 def submit(body: RequestBody, request: Request, p: Principal = Depends(require(Perm.REQUEST_OWN)),
            s: Session = Depends(get_session)) -> dict:
-    c = my_customer(request, p)
-    if c is None or c.status != "active":
-        raise HTTPException(403, "tài khoản chưa gắn với khách hàng đang hoạt động")
+    c = require_my_customer(request, p, write=True)
     try:
         r, missing = _svc(request).submit(p.actor(), c.id, aircraft_id=body.aircraft_id, pilot_id=body.pilot_id,
                                           priority_group=body.priority_group, bvlos=body.bvlos, block_ids=body.block_ids,

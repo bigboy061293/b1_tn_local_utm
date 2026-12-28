@@ -82,6 +82,18 @@ def test_same_pilot_not_scheduled_on_two_aircraft_at_the_same_time(client, onboa
     assert st[later["id"]]["status"] == "scheduled"  # khung sau không trùng giờ: vẫn bay được
 
 
+def test_same_person_registered_by_two_customers_is_one_person(app, client, onboard):
+    """#76: trùng mã định danh thống nhất thì là một người, dù hai khách khai riêng (dữ liệu cũ có thể còn dấu cách, chữ thường)."""
+    a, b = onboard(), onboard()
+    open_blocks(client, a, "block-1", "block-3")
+    with app.state.engine.begin() as c:
+        for o, v in ((a, "079 abc 011"), (b, "079ABC011")):
+            c.execute(sa.text("UPDATE registry.pilot SET unified_id = :v WHERE id = :i"), {"v": v, "i": o["pilot_id"]})
+    x, y = submit(client, a), submit(client, b, block="block-3")
+    assert approve(client, a, x["id"]).json()["status"] == "scheduled"
+    assert approve(client, b, y["id"]).json()["items"][0]["last_reason"] == "PILOT_BUSY"
+
+
 def test_concurrent_approvals_never_share_a_block(app, client, onboard):
     custs = [onboard() for _ in range(4)]
     for n in range(20, 24):

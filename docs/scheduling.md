@@ -84,3 +84,6 @@ Bay khu vực ngoài hành lang (phạm vi và giờ tự khai, cùng kỳ xếp
 - Khung đã xếp bị huỷ (khách bỏ, bị từ chối, bị huỷ ở lần xác nhận cuối): khách đang có khung `not_scheduled` trùng khối và giờ nhận thông báo
   `slot_freed`. B1 không tự xếp lại.
 - `with_missing=true` trả thêm `exemptions`: giấy tờ được miễn chỉ vì khách tự khai khối lượng, trạng thái thử nghiệm.
+- Hạn mức tuần tính cả bay khu vực: vùng chạm khối nào thì chiếm mọi khung hành lang trùng giờ trên khối đó. Kiểm khi nộp, khi điều chỉnh, và
+  khi xếp (`QUOTA`).
+- `PILOT_BUSY` so mã định danh thống nhất, nên nhận ra cùng một người được hai khách cùng khai; chưa có mã thì so hồ sơ người điều khiển.

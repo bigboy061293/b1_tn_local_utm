@@ -1,5 +1,6 @@
 // Báo cáo kết quả bay thử (F-10): danh sách nháp và đã ký, xem 11 nhóm, viết mục tiêu, kết luận, ghi chú, ký, tải PDF.
 import { accessToken, init, login, logout } from "./auth.js";
+import { errorText } from "./forms.js";
 import { shareMe } from "./roles.js";
 
 const main = document.getElementById("main");
@@ -14,7 +15,7 @@ async function api(path, opts = {}) {
   const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` },
                                 body: opts.body ? JSON.stringify(opts.body) : undefined });
   const data = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(data?.detail || `lỗi ${r.status}`);
+  if (!r.ok) throw new Error(errorText(data?.detail, r.status));
   return data;
 }
 

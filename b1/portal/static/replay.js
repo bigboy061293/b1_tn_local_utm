@@ -1,6 +1,7 @@
 // Phát lại một chuyến (F-10, Mục 4.6): đọc đúng gói hồ sơ đã niêm phong, 10 khung/giây, tốc độ 0,1–10 lần.
 // Bản đồ, chỉ tiêu đường truyền điều khiển, độ cao, tốc độ, sự kiện, thời tiết trên một trục thời gian.
 import { accessToken, init, login, logout } from "./auth.js";
+import { errorText } from "./forms.js";
 import { shareMe } from "./roles.js";
 
 const main = document.getElementById("main");
@@ -15,7 +16,7 @@ async function api(path) {
   if (!tok) { await login(); throw new Error("cần đăng nhập"); }
   const r = await fetch(path, { headers: { Authorization: `Bearer ${tok}` } });
   const data = await r.json().catch(() => null);
-  if (!r.ok) throw new Error(data?.detail || `lỗi ${r.status}`);
+  if (!r.ok) throw new Error(errorText(data?.detail, r.status));
   return data;
 }
 

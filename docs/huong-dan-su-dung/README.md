@@ -338,6 +338,10 @@ giấy phép thử nghiệm đã xác nhận. Khách ghi phạm vi khi nộp gi�
 (Mục 3.3, bước 2). Chưa có giấy phép ghi phạm vi thì yêu cầu nhận số tạm với lý do `PERMIT_SCOPE`; khai vượt phạm vi đã ghi thì bị
 từ chối ngay.
 
+**Vùng chạm khối hành lang tính vào mức mỗi tuần.** Vùng chạm một khối thì mọi khung hành lang trùng giờ bay được tính là khung khách
+giữ trên khối đó, gộp với bay hành lang (Mục 3.4). Ví dụ bay 06:00–10:00 chiếm 2 khung. Vượt mức thì B1 từ chối khi kiểm tra và khi nộp;
+vùng không chạm khối nào thì không tính.
+
 **Cán bộ, trang `/ops/area`:** khối hành lang, vùng khu vực đã xếp 7 ngày tới (đậm khi đang kích hoạt), chuyến khu vực đang bay
 với toạ độ cập nhật mỗi giây. Kích hoạt vùng làm ở `/ops/` như một khối (Mục 4.1); chuyến khu vực cũng hiện trên bản đồ trực tiếp.
 Chi tiết kỹ thuật: `docs/area-operations.md`.
