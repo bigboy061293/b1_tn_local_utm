@@ -3,7 +3,7 @@
 | Yêu cầu | Cách làm | Đo được |
 |---|---|---|
 | Quy tắc 3-2-1, 1 bản ngoài nơi đặt | Bản đang chạy; kho cục bộ (đĩa hoặc NAS khác thiết bị); kho đối tượng S3 ở nơi khác | Diễn tập khôi phục chỉ từ bản ngoài nơi đặt |
-| Mất dữ liệu ≤15 phút (CSDL vận hành, hồ sơ chuyến bay) | WAL vào kho cục bộ liên tục (đóng đoạn sau tối đa 60 s); kho cục bộ ra ngoài nơi đặt mỗi 5 phút | Tối đa khoảng 6 phút khi mất cả nơi đặt; tối đa 60 s khi chỉ mất máy chủ CSDL |
+| Mất dữ liệu ≤15 phút (CSDL vận hành, hồ sơ chuyến bay) | WAL vào kho cục bộ liên tục (đóng đoạn sau tối đa 5 phút); kho cục bộ ra ngoài nơi đặt mỗi 5 phút | Tối đa khoảng 10 phút khi mất cả nơi đặt; tối đa 5 phút khi chỉ mất máy chủ CSDL |
 | Khôi phục ≤4 giờ (phần mềm quản lý bay) | Quy trình dưới đây, có công cụ diễn tập đo giờ | `tools/backup_drill.py` |
 | Diễn tập thật 6 tháng một lần | Lịch ở cuối tài liệu | Kết quả ghi vào tệp tình trạng, B1 hiện ở `GET /v1/data/backup` |
 | Mã hoá AES-256 khi lưu (Mục 8.3) | Kho ngoài nơi đặt: restic (AES-256); kho cục bộ: mã hoá mức đĩa (LUKS) | |
@@ -36,7 +36,7 @@ hạ tầng lưu trữ (D2). Khoá ký của B1 nằm ở hệ thống quản l�
 
 ## Khôi phục
 
-Áp dụng khi mất máy chủ CSDL, có thể mất cả kho cục bộ. Còn kho cục bộ thì bỏ qua bước 1 và dùng kho cục bộ: mất tối đa 60 s.
+Áp dụng khi mất máy chủ CSDL, có thể mất cả kho cục bộ. Còn kho cục bộ thì bỏ qua bước 1 và dùng kho cục bộ: mất tối đa 5 phút.
 
 1. Lấy kho cục bộ từ kho ngoài nơi đặt về máy mới:
    `restic -r $B1_RESTIC_REPO restore latest:/mnt/b1-backup --target /srv/restore`.

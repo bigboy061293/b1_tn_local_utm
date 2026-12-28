@@ -29,7 +29,7 @@ from b1.monitoring.rules import Condition
 log = logging.getLogger(__name__)
 
 REPOS = ("local", "offsite")
-SUBJECTS = ["wal", "status", "db:local", "files:local", "db:offsite", "files:offsite", "wal:offsite"]
+SUBJECTS = ["wal", "status", "verify", "db:local", "files:local", "db:offsite", "files:offsite", "wal:offsite"]
 
 
 def _ts(s) -> dt.datetime | None:
@@ -113,6 +113,9 @@ class BackupMonitor:
                                                            f"quá ngưỡng {_dur(lim)}"))
                     elif last_err and _ts(last_err.get("at")) and _ts(last_err["at"]) > t:
                         problems.append((f"{kind}:{repo}", f"{what} ở {name}: lần chạy cuối lỗi: {str(last_err.get('message'))[:200]}"))
+            v = st.get("verify") or {}
+            if v and not v.get("ok", True):
+                problems.append(("verify", f"Kiểm bản sao lúc {v.get('at')} lỗi (bản đầy đủ {v.get('full')})"))
         return {"checked_at": now.isoformat(), "wal": wal, "status_file": self.s.backup_status_file, "repos": repos,
                 "drill": (st or {}).get("drill"), "ok": not problems,
                 "problems": [{"subject": s, "message": m} for s, m in problems]}

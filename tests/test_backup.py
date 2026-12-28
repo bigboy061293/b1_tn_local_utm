@@ -87,3 +87,19 @@ def test_wal_archiving_stale(app, backup, monkeypatch):
                                             "failed_count": 1, "last_failed_wal": "y",
                                             "last_failed_time": dt.datetime.now(dt.timezone.utc)})
     assert "lỗi" in bm.state()["problems"][0]["message"]
+
+
+def test_failed_verify_raises_alert(app, backup):
+    bm, f = backup
+    fresh = {"db": {"last_ok": ago(minutes=1)}, "files": {"last_ok": ago(minutes=1)}}
+    f.write_text(json.dumps({"repos": {"local": fresh, "offsite": {**fresh, "wal": {"last_ok": ago(minutes=1)}}},
+                             "verify": {"at": ago(hours=1), "ok": False, "full": "20261227T011500Z-full"}}), encoding="utf-8")
+    subj = {p["subject"]: p["message"] for p in bm.state()["problems"]}
+    assert set(subj) == {"verify"} and "20261227T011500Z-full" in subj["verify"]
+    bm._last_tick = 0.0
+    bm.tick()
+    assert app.state.monitor.is_open(None, "BACKUP", "verify")
+    f.write_text(json.dumps({"repos": {"local": fresh, "offsite": {**fresh, "wal": {"last_ok": ago(minutes=1)}}},
+                             "verify": {"at": ago(minutes=1), "ok": True}}), encoding="utf-8")
+    bm.tick()
+    assert not app.state.monitor.is_open(None, "BACKUP", "verify")

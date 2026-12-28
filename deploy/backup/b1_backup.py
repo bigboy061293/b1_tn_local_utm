@@ -4,7 +4,7 @@
 Ba bản, hai loại phương tiện, một bản ngoài nơi đặt hệ thống:
   1. Bản đang chạy: CSDL vận hành, thư mục kho gói hồ sơ.
   2. Kho cục bộ `B1_BACKUP_DIR`: đĩa hoặc NAS riêng (khác thiết bị), mã hoá mức đĩa. PostgreSQL đẩy WAL vào đây liên tục
-     (archive_command, archive_timeout 60 s); bản sao đầy đủ (Chủ nhật) và gia tăng (hằng ngày) bằng pg_basebackup của
+     (archive_command, archive_timeout 5 phút); bản sao đầy đủ (Chủ nhật) và gia tăng (hằng ngày) bằng pg_basebackup của
      PostgreSQL 17; bản chép kho gói hồ sơ (gói ghi một lần nên chỉ chép tệp mới).
   3. Kho ngoài nơi đặt: kho đối tượng S3 ở nơi khác, restic (mã hoá AES-256, khử trùng lặp) chụp toàn bộ kho cục bộ mỗi 5 phút.
 
