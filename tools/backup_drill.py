@@ -320,7 +320,7 @@ def main() -> int:
         "flights": {"A_landed_with_record": fa, "B_streaming": fb, "B_samples_sent": flight_b.sent},
         "restore_mb_per_s": round(res["restored_bytes"] / 1e6 / steps["lấy kho cục bộ từ kho ngoài nơi đặt (restic)"], 1)
         if steps["lấy kho cục bộ từ kho ngoài nơi đặt (restic)"] else None,
-        "data_loss_bound_s": "archive_timeout (60 s) + chu kỳ đẩy ra ngoài nơi đặt",
+        "data_loss_bound_s": "archive_timeout (300 s) + chu kỳ đẩy ra ngoài nơi đặt",
         "offsite_pushes": len(pushes), "offsite_push_failures": sum(1 for p in pushes if not p["ok"]),
     })
     res["pass"] = bool(ok and rto <= 4 * 3600 and loss is not None and loss <= 15 * 60 and res["audit_ok"] and rec_ok and api_ok
