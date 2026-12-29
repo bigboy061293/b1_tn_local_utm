@@ -83,14 +83,9 @@ def settled_status(r: FlightRequest, items: list[RequestItem]) -> str:
     return "scheduled" if st == {"scheduled"} else "partial" if "scheduled" in st else "not_scheduled"
 
 
-def effective_group(r: FlightRequest) -> int:
-    """Nhóm ưu tiên dùng khi xét: nhóm 1, 2 khách tự khai mà Trưởng bộ phận chưa xác nhận thì xét như nhóm 3."""
-    return r.priority_group if r.priority_confirmed or r.priority_group >= 3 else 3
-
-
 def order_key(r: FlightRequest, now: dt.datetime) -> tuple:
     rebook = 0 if r.rebook_right_until and r.rebook_right_until > now else 1
-    return (effective_group(r), rebook, TIER_RANK.get(r.customer_tier, 9), r.queue_at, r.queue_no)
+    return (r.priority_group, rebook, TIER_RANK.get(r.customer_tier, 9), r.queue_at, r.queue_no)
 
 
 class SchedulingService:
@@ -301,7 +296,7 @@ class SchedulingService:
         return out
 
     def set_priority(self, actor: Actor, request_id: uuid.UUID, group: int) -> FlightRequest:
-        """Trưởng bộ phận xác nhận nhóm ưu tiên khách khai, hoặc đổi sang nhóm khác."""
+        """Trưởng bộ phận đổi nhóm ưu tiên khi căn cứ khách nêu không đúng với nhóm đã khai."""
         with self.sm() as s:
             r = s.get(FlightRequest, request_id, with_for_update=True)
             if r is None:
@@ -1055,7 +1050,7 @@ class SchedulingService:
                     continue
                 for x, y, it in ((a, b, i), (b, a, j)):
                     out[x.id].setdefault(y.id, {"id": y.id, "queue_no": y.queue_no, "ahead": order_key(y, now) < order_key(x, now),
-                                                "effective_group": effective_group(y), "customer_tier": y.customer_tier,
+                                                "priority_group": y.priority_group, "customer_tier": y.customer_tier,
                                                 "slots": []})["slots"].append(f"{it.day:%d/%m/%Y} {item_label(it)}")
         return {k: sorted(v.values(), key=lambda x: not x["ahead"]) for k, v in out.items()}
 

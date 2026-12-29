@@ -189,7 +189,8 @@ và chờ bổ sung. Trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA �
    (`/v1/ct-sessions`, official) tự ghi kết quả, không cần ghi tay.
 5. Hồ sơ vừa đủ thì số tạm tự đổi thành số chính thức và khách nhận thông báo; không phải bấm gì. Nút **Kiểm lại hồ sơ** trên Cổng
    vẫn dùng được khi khách muốn kiểm ngay. Số tạm đã quá hạn bổ sung thì không duyệt được, khách nộp yêu cầu mới.
-   Khách xin **nhóm ưu tiên 1 hoặc 2** phải nêu căn cứ: bấm **Xét nhóm…** để xác nhận hoặc đổi nhóm. Chưa xác nhận thì B1 xét như nhóm 3.
+   Khách khai **nhóm ưu tiên 1 hoặc 2** phải nêu căn cứ. Nhóm khách khai được tính ngay; căn cứ không đúng
+   thì bấm **Đổi nhóm…**, khách nhận thông báo.
 6. **Duyệt.** Khi hồ sơ đủ, nút **Duyệt…** bấm được. Hộp thoại nhắc lại khách, phương tiện, khối và các khung sẽ xếp, và
    liệt kê **yêu cầu khác đang chờ cùng khung** (ưu tiên cao hơn hay thấp hơn) cùng hạn phải có bảo hiểm nếu còn thiếu; bấm **Duyệt và
    xếp lịch**. B1 kiểm lại hồ sơ (số tạm đủ thì lên số chính thức) rồi **xếp ngay** từng khung còn chờ, kể cả khung ngày mai sau
@@ -198,7 +199,7 @@ và chờ bổ sung. Trên màn hình **Hồ sơ** (`/ops/registry`, cần MFA �
    bay chờ cho phép cất cánh, khách nhận thông báo; khung đã có chuyến khác thì "Không xếp được" kèm lý do. **Ai duyệt trước được
    khung trước**: duyệt không xét nhóm ưu tiên, hạng khách, và không đẩy lịch đã xếp của người khác. Hồ sơ chưa đủ thì B1 từ chối
    duyệt và nêu mục còn thiếu.
-   Khách đã đủ **số khung tối đa trong tuần** thì khung vượt mức không xếp được. Mức này và danh sách **ngày nghỉ** sửa ở thẻ **Cài đặt
+   Khách đã đủ **số khung tối đa trong tuần** thì khung vượt mức không xếp được. Mức này và danh sách **ngày nghỉ** (không tính vào các hạn 3 ngày làm việc) sửa ở thẻ **Cài đặt
    xếp lịch**: khởi điểm 8 trên 20 khung mỗi khối mỗi tuần, hạ xuống khi ước tính nhiều khách tham gia, nâng lên khi ít khách; không
    đặt được mức cả tuần.
 7. **Từ chối.** Nút **Từ chối…** có ở mọi yêu cầu đang chờ; phải ghi lý do (ít nhất 5 ký tự). Yêu cầu chuyển "Bị từ chối", các
@@ -224,10 +225,10 @@ thiết bị…**, **Từ chối…** hoặc **Huỷ lịch…** một yêu cầ
 ### 3.4 Đặt lịch bay (Khách hàng)
 
 1. Vào **Đặt lịch bay**. Chọn phương tiện, người điều khiển, nhóm ưu tiên (1–4, theo Phụ lục 05), hình thức bay (trong hay ngoài
-   tầm nhìn), các khối (khối chưa mở bị khoá; 6 tháng đầu chỉ Khối 1). Nhóm 1, 2 phải nêu căn cứ và
-   chỉ được tính khi Trưởng bộ phận xác nhận.
+   tầm nhìn), các khối (khối chưa mở bị khoá; 6 tháng đầu chỉ Khối 1). Nhóm 1, 2 phải nêu căn cứ.
+   Nhóm bạn khai được tính ngay; Trưởng bộ phận đổi được nếu căn cứ không đúng.
 2. Chọn ngày bắt đầu (từ ngày sớm nhất còn xếp được đến 60 ngày tới) và số ngày (tối đa 5 ngày liên tục). **Giờ chốt:** kỳ xếp
-   lịch tự động chạy 16:00 các ngày làm việc và chỉ xếp khung từ ngày hôm sau. Đặt sau 16:00, hoặc vào thứ Bảy, Chủ nhật, ngày lễ,
+   lịch tự động chạy 16:00 thứ Hai đến thứ Sáu, kể cả ngày lễ, và chỉ xếp khung từ ngày hôm sau. Đặt sau 16:00, hoặc vào thứ Bảy, Chủ nhật,
    thì khung "ngày mai" không còn kỳ nào xếp; Cổng báo điều này và chỉ cho chọn từ ngày sớm nhất còn xếp được (ví dụ đặt tối thứ
    Sáu hoặc Chủ nhật thì sớm nhất là thứ Ba). Gọi API với khung sớm hơn thì yêu cầu vẫn được nhận nhưng phản hồi có cảnh báo
    `AFTER_CUTOFF`, và khung đó thành "Đã qua khung" (`SLOT_PASSED`) nếu Trưởng bộ phận không chạy kỳ xếp lịch bằng tay.
@@ -268,7 +269,7 @@ hệ cán bộ trực ban. Yêu cầu đang chờ mà hồ sơ hỏng thì khác
 
 ### 3.5 Kỳ xếp lịch và xung đột lịch
 
-**Kỳ xếp lịch 16:00** các ngày làm việc (tự chạy; Trưởng bộ phận chạy tay được bằng `POST /v1/scheduling/runs`) xếp mọi yêu cầu
+**Kỳ xếp lịch 16:00** thứ Hai đến thứ Sáu, kể cả ngày lễ (tự chạy; Trưởng bộ phận chạy tay được bằng `POST /v1/scheduling/runs`) xếp mọi yêu cầu
 chưa được duyệt tay. Yêu cầu Trưởng bộ phận đã duyệt (Mục 3.3, bước 6) được xếp ngay lúc duyệt, kỳ 16:00 không xếp lại; khung đã
 xếp bằng duyệt chiếm chỗ như mọi khung đã xếp khác.
 
@@ -657,7 +658,7 @@ là B1 tự đổi sang số chính thức, thời điểm đến được giữ
 **Có yêu cầu mới, Trưởng bộ phận duyệt ở đâu?** Mở `/ops/registry`, thẻ "Việc cần làm": xác nhận giấy tờ, thiết bị còn thiếu; hồ
 sơ đủ thì bấm **Duyệt…** để xếp lịch ngay, hoặc **Từ chối…** kèm lý do. Không duyệt thì kỳ xếp lịch 16:00 tự xếp (Mục 3.3).
 
-**Đặt khung ngày mai nhưng không được xếp, lý do "Đã qua khung"?** Đặt sau 16:00 hoặc vào ngày nghỉ: không còn kỳ xếp lịch nào
+**Đặt khung ngày mai nhưng không được xếp, lý do "Đã qua khung"?** Đặt sau 16:00 hoặc vào thứ Bảy, Chủ nhật: không còn kỳ xếp lịch nào
 trước ngày bay (Mục 3.4).
 
 **Cho phép cất cánh bị 409?** Đọc danh sách `failed` trong phản hồi: thường gặp là khối chưa kích hoạt phủ khung giờ, Trưởng bộ phận

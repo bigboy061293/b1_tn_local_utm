@@ -10,7 +10,7 @@ là B1 tự đổi sang số chính thức, thời điểm đến được giữ
 **Có yêu cầu mới, Trưởng bộ phận duyệt ở đâu?** Mở `/ops/registry`, thẻ "Việc cần làm": xác nhận giấy tờ, thiết bị còn thiếu; hồ
 sơ đủ thì bấm **Duyệt…** để xếp lịch ngay, hoặc **Từ chối…** kèm lý do. Không duyệt thì kỳ xếp lịch 16:00 tự xếp ([Mục 3.3](03-Ho-so-va-dat-lich.md#33-nộp-giấy-tờ-khách-hàng-và-xác-nhận-trưởng-bộ-phận)).
 
-**Đặt khung ngày mai nhưng không được xếp, lý do "Đã qua khung"?** Đặt sau 16:00 hoặc vào ngày nghỉ: không còn kỳ xếp lịch nào
+**Đặt khung ngày mai nhưng không được xếp, lý do "Đã qua khung"?** Đặt sau 16:00 hoặc vào thứ Bảy, Chủ nhật: không còn kỳ xếp lịch nào
 trước ngày bay ([Mục 3.4](03-Ho-so-va-dat-lich.md#34-đặt-lịch-bay-khách-hàng)).
 
 **Cho phép cất cánh bị 409?** Đọc danh sách `failed` trong phản hồi: thường gặp là khối chưa kích hoạt phủ khung giờ, Trưởng bộ phận

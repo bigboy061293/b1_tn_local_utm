@@ -106,18 +106,16 @@ def test_waiting_request_with_broken_dossier_is_reported(client, onboard):
 
 
 # --- nhóm ưu tiên khách tự khai (#39), hạng đổi sau khi gửi (#62) --------------------------------------------------------
-def test_claimed_priority_group_counts_only_after_head_confirms(client, onboard):
+def test_claimed_priority_group_counts_at_once_and_head_can_change_it(client, onboard):
     a, c = onboard(tier="A"), onboard(tier="C")
     ra = submit(client, a)
     rc = submit(client, c, priority_group=1, priority_basis="Phục vụ cứu nạn, công văn 12")
     pos = lambda: (get(client, a, ra["id"])["queue_position"], get(client, c, rc["id"])["queue_position"])  # noqa: E731
-    assert pos() == (1, 2)
+    assert pos() == (2, 1)  # nhóm khách khai được tính ngay (Vu chốt 2026-12-29)
     row = board(client, a)[rc["id"]]
-    assert row["effective_group"] == 3 and not row["priority_confirmed"] and "công văn 12" in row["priority_basis"]
+    assert row["priority_group"] == 1 and "công văn 12" in row["priority_basis"]
     url = f"/v1/scheduling/requests/{rc['id']}/priority"
     assert client.post(url, json={"group": 1}, headers=c["customer"]).status_code == 403
-    assert client.post(url, json={"group": 1}, headers=c["staff"]).status_code == 200
-    assert pos() == (2, 1)
     assert client.post(url, json={"group": 3}, headers=c["staff"]).status_code == 200
     assert pos() == (1, 2) and notes(client, c, "priority")
 

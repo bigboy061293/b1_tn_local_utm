@@ -352,7 +352,7 @@ install_cron() {
 # Gia hạn chứng chỉ Let's Encrypt (certbot tự chạy deploy hook), đóng mốc nhật ký truy vết hằng tháng
 17 3 * * * root [ -d /etc/letsencrypt/live ] && certbot renew -q --webroot -w /var/www/certbot --deploy-hook "$VPS/b1ctl.sh tls-deploy"
 0 6 1 * * root docker exec b1-api python -m b1.admin audit-anchor >> /var/log/b1/audit-anchor.log 2>&1
-# Kỳ xếp lịch 16:00 giờ Việt Nam (09:00 UTC), thứ 2–6; lệnh tự bỏ qua ngày nghỉ trong Cài đặt xếp lịch
+# Kỳ xếp lịch 16:00 giờ Việt Nam (09:00 UTC), thứ 2–6, kể cả ngày lễ
 0 9 * * 1-5 root $VPS/b1ctl.sh scheduling-run >> /var/log/b1/scheduling.log 2>&1
 EOF
   # cron chạy theo múi giờ của máy: giờ trên chỉ đúng khi máy để UTC
