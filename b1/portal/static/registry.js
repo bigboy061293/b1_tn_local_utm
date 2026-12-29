@@ -103,7 +103,7 @@ async function todo(_id, data) {
         Cột "Hồ sơ còn thiếu" chia theo người phải làm: chờ bạn xác nhận, chờ Kỹ thuật viên, hay chờ khách nộp.
         Hồ sơ đủ: bấm <strong>Duyệt</strong> để xếp lịch ngay, không chờ kỳ 16:00; khung đã có người giữ thì không xếp được (ai duyệt trước được khung trước).
         Yêu cầu không duyệt tay vẫn được kỳ xếp lịch 16:00 tự xếp theo thứ tự ưu tiên.
-        Khách xin nhóm ưu tiên 1, 2 phải nêu căn cứ; chưa <strong>xác nhận nhóm</strong> thì B1 xét như nhóm 3.</p>
+        Nhóm ưu tiên khách khai được tính ngay. Nhóm 1, 2 phải kèm căn cứ; căn cứ không đúng thì bấm <strong>Đổi nhóm…</strong></p>
       ${reqs.length ? `<table class="acts"><tr><th>Số thứ tự</th><th>Khách hàng</th><th>Phương tiện</th><th>Khung bay</th><th>Khối</th><th>Nhóm</th><th>Trạng thái</th><th>Hồ sơ còn thiếu</th>${head ? "<th></th>" : ""}</tr>
         ${reqs.map((r) => { const live = r.items.filter((i) => i.status !== "cancelled");  // bỏ khung khách đã rút, đã thay
           const ds = [...new Set(live.map((i) => i.day))].sort();
@@ -151,9 +151,9 @@ function missingCell(missing, hint = true) {
 
 const reqBadge = (r) => r.hold_expired ? badge("expired") : r.status === "queued" && r.missing.length ? `<span class="badge bad">Đang chờ, thiếu hồ sơ</span>`
   : r.status === "provisional" && !r.missing.length ? `<span class="badge ok">Số tạm, hồ sơ đã đủ</span>` : badge(r.status);
-const groupCell = (r) => r.priority_group < 3 && !r.priority_confirmed
-  ? `${r.priority_group} <span class="badge warn">chưa xác nhận</span>${r.priority_basis ? `<br><small class="muted">${esc(r.priority_basis)}</small>` : ""}${head ? `<br><button data-group="${r.id}">Xét nhóm…</button>` : ""}`
-  : `${r.priority_group}`;
+const groupCell = (r) => r.priority_basis
+  ? `${r.priority_group}<br><small class="muted">Căn cứ: ${esc(r.priority_basis)}</small>${head ? `<br><button data-group="${r.id}">Đổi nhóm…</button>` : ""}`
+  : `${r.priority_group}${head && r.priority_group < 3 ? `<br><button data-group="${r.id}">Đổi nhóm…</button>` : ""}`;
 
 // Giấy tờ được miễn chỉ vì khách tự khai khối lượng, trạng thái thử nghiệm: người duyệt phải đối chiếu.
 const exemptNote = (r) => r.exemptions?.length ? `<div class="alert warn"><strong>Đối chiếu với máy thật trước khi duyệt:</strong><ul>${r.exemptions.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
@@ -207,11 +207,11 @@ function reasonDlg(title, text, button, run) {
 
 function groupDlg(r) {
   dlg.innerHTML = `<form method="dialog" id="gf"><h2 style="margin-top:0">Nhóm ưu tiên của <span class="mono">${esc(r.queue_no)}</span></h2>
-    <p>${esc(r.customer_name || "")} xin nhóm <strong>${r.priority_group}</strong>. Căn cứ khách nêu: ${r.priority_basis ? esc(r.priority_basis) : "không nêu"}.</p>
-    <p class="muted">Đối chiếu căn cứ với Phụ lục 05. Chưa xác nhận thì B1 xét yêu cầu như nhóm 3.</p>
+    <p>${esc(r.customer_name || "")} đang ở nhóm <strong>${r.priority_group}</strong>. Căn cứ khách nêu: ${r.priority_basis ? esc(r.priority_basis) : "không nêu"}.</p>
+    <p class="muted">Đối chiếu căn cứ với Phụ lục 05. Đổi nhóm thì khách nhận thông báo.</p>
     <label for="gv">Nhóm được tính</label><select id="gv">${[1, 2, 3, 4].map((g) => `<option ${g === r.priority_group ? "selected" : ""}>${g}</option>`).join("")}</select>
     <div id="gerr"></div>
-    <div class="inline" style="justify-content:flex-end;margin-top:12px"><button type="button" id="gc">Huỷ</button><button class="primary" type="submit">Xác nhận nhóm</button></div></form>`;
+    <div class="inline" style="justify-content:flex-end;margin-top:12px"><button type="button" id="gc">Huỷ</button><button class="primary" type="submit">Lưu nhóm</button></div></form>`;
   $("#gc").addEventListener("click", () => dlg.close());
   $("#gf").addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -231,10 +231,10 @@ const slotText = (i) => `${dayStr(i.day)} ${new Date(i.starts_at).toLocaleTimeSt
 function approveDlg(r) {
   const open = r.items.filter((i) => i.status === "requested");
   dlg.innerHTML = `<form method="dialog" id="apf"><h2 style="margin-top:0">Duyệt yêu cầu <span class="mono">${esc(r.queue_no)}</span></h2>
-    <p>${esc(r.customer_name || "")} · <span class="mono">${esc(r.uas_id)}</span> · ${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")} · nhóm ưu tiên ${r.effective_group}${r.effective_group !== r.priority_group ? ` (khách xin nhóm ${r.priority_group}, chưa xác nhận)` : ""} · hạng ${esc(r.customer_tier)}</p>
+    <p>${esc(r.customer_name || "")} · <span class="mono">${esc(r.uas_id)}</span> · ${r.block_ids.map((b) => esc(blockLabel(b))).join(", ")} · nhóm ưu tiên ${r.priority_group} · hạng ${esc(r.customer_tier)}</p>
     <p>Khung sẽ xếp ngay: ${open.map((i) => esc(slotText(i))).join("; ")}.</p>
     ${r.rivals.length ? `<div class="alert warn"><strong>${r.rivals.length} yêu cầu khác đang chờ cùng khung.</strong> Duyệt yêu cầu này thì họ mất khung trùng.
-      <ul>${r.rivals.map((x) => `<li><span class="mono">${esc(x.queue_no)}</span> · nhóm ${x.effective_group} · hạng ${esc(x.customer_tier)} · ${x.ahead ? "<strong>ưu tiên cao hơn yêu cầu này</strong>" : "ưu tiên thấp hơn"} · ${x.slots.map(esc).join("; ")}</li>`).join("")}</ul></div>` : ""}
+      <ul>${r.rivals.map((x) => `<li><span class="mono">${esc(x.queue_no)}</span> · nhóm ${x.priority_group} · hạng ${esc(x.customer_tier)} · ${x.ahead ? "<strong>ưu tiên cao hơn yêu cầu này</strong>" : "ưu tiên thấp hơn"} · ${x.slots.map(esc).join("; ")}</li>`).join("")}</ul></div>` : ""}
     ${exemptNote(r)}
     ${r.insurance_due ? `<div class="alert warn">Chưa có bảo hiểm. Xếp được bây giờ, nhưng phải có bảo hiểm trước ${dayStr(r.insurance_due)}, nếu không khung bị huỷ ở lần xác nhận cuối.</div>` : ""}
     <p class="muted">B1 kiểm lại hồ sơ và giới hạn (1 chuyến mỗi khối, 2 chuyến toàn hành lang mỗi khung, nhiệm vụ, trạm RIS). Khung còn chỗ được xếp,
@@ -465,8 +465,8 @@ async function settings() {
       <div class="inline"><input id="qv" type="number" min="1" max="${max}" step="1" value="${p.max_slots_per_customer_week}" style="width:110px" required ${head ? "" : "disabled"} aria-label="Số khung tối đa mỗi khách mỗi tuần trên một khối">
         <span id="qp">${pct(p.max_slots_per_customer_week)}</span>${head ? `<button class="primary">Lưu</button>` : ""}</div><div id="qerr"></div></form>
     <div class="card"><h2 style="margin-top:0">Ngày nghỉ</h2>
-      <p class="muted">Ngày nghỉ không tính là ngày làm việc: không có kỳ xếp lịch 16:00, và không tính vào hạn 3 ngày làm việc. Khách vẫn đặt được khung vào ngày nghỉ, như thứ Bảy và Chủ nhật.</p>
-      ${days.length ? `<ul>${days.map((d) => `<li>${dayStr(d)} ${head ? `<button data-delday="${d}">Bỏ</button>` : ""}</li>`).join("")}</ul>` : `<p><span class="badge warn">Chưa nhập ngày nghỉ nào</span> Tết và ngày lễ đang được tính như ngày làm việc.</p>`}
+      <p class="muted">Ngày nghỉ không tính vào các hạn 3 ngày làm việc. Kỳ xếp lịch 16:00 vẫn chạy vào ngày lễ từ thứ Hai đến thứ Sáu, và khách vẫn đặt được khung vào ngày nghỉ.</p>
+      ${days.length ? `<ul>${days.map((d) => `<li>${dayStr(d)} ${head ? `<button data-delday="${d}">Bỏ</button>` : ""}</li>`).join("")}</ul>` : `<p><span class="badge warn">Chưa nhập ngày nghỉ nào</span> Tết và ngày lễ đang được tính vào các hạn 3 ngày làm việc.</p>`}
       ${head ? `<form class="inline" id="hf"><label for="h1">Từ ngày</label><input id="h1" type="date" required style="width:auto"><label for="h2">đến hết ngày</label><input id="h2" type="date" style="width:auto"><button class="primary">Thêm</button></form>` : ""}<div id="herr"></div></div>`;
   const save = async (key, value, box) => {
     try { await api(`/v1/scheduling/params/${key}`, { method: "PUT", body: { value } }); toast("Đã lưu"); reload(); }

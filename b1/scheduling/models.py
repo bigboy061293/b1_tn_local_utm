@@ -29,8 +29,8 @@ class FlightRequest(Base):
     pilot_id: Mapped[uuid.UUID] = mapped_column()
     priority_group: Mapped[int] = mapped_column(Integer)  # 1–4 theo Phụ lục 05 của Đề án Hành lang
     temp_no: Mapped[str | None] = mapped_column(String(40))  # số tạm TAM-… cũ, giữ lại sau khi lên số chính thức
-    priority_basis: Mapped[str | None] = mapped_column(String(300))  # căn cứ khách nêu khi xin nhóm 1, 2
-    # Nhóm 1, 2 do khách tự khai chỉ được tính khi Trưởng bộ phận đã xác nhận; chưa xác nhận thì xét như nhóm 3.
+    priority_basis: Mapped[str | None] = mapped_column(String(300))  # căn cứ khách nêu khi khai nhóm 1, 2
+    # Trưởng bộ phận đã đối chiếu hoặc đổi nhóm. Chỉ để tra cứu: nhóm khách khai được tính ngay (Vu chốt 2026-12-29).
     priority_confirmed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     rebook_right_until: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     bvlos: Mapped[bool] = mapped_column(Boolean, default=True)

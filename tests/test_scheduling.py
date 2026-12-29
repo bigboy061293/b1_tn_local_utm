@@ -179,7 +179,7 @@ def test_earliest_schedulable_day_follows_cutoff_and_workdays():
     assert earliest_schedulable_day(at("2026-12-21T10:00"), p) == dt.date(2026, 12, 22)  # thứ Hai trước 16:00
     assert earliest_schedulable_day(at("2026-12-21T16:00"), p) == dt.date(2026, 12, 23)  # đúng giờ chốt: kỳ hôm nay đã qua
     assert earliest_schedulable_day(at("2026-12-19T09:00"), p) == dt.date(2026, 12, 22)  # thứ Bảy: kỳ kế tiếp thứ Hai
-    assert earliest_schedulable_day(at("2026-12-23T17:00"), p) == dt.date(2026, 12, 26)  # 24/12 nghỉ lễ: kỳ kế tiếp 25/12
+    assert earliest_schedulable_day(at("2026-12-23T17:00"), p) == dt.date(2026, 12, 25)  # 24/12 nghỉ lễ: vẫn có kỳ
 
 
 def test_submit_warns_when_no_automatic_run_before_the_slot(client, onboard):

@@ -38,8 +38,8 @@ export async function areaPage(main, { api, esc, toast, badge, fmtTime, lists })
           <div><label>Trần (m so với mặt đất)</label><input name="ceiling_m" type="number" min="1" value="120" required></div>
           <div id="radiusBox" hidden><label>Bán kính (m)</label><input name="radius_m" type="number" min="50" value="500"></div>
           <div><label>Nhóm ưu tiên</label><select name="priority_group">${[1, 2, 3, 4].map((g) => `<option ${g === 3 ? "selected" : ""}>${g}</option>`).join("")}</select></div>
-          <div id="basisBox" hidden><label>Căn cứ xin nhóm 1 hoặc 2 *</label><input name="priority_basis" minlength="5" maxlength="300">
-            <small class="muted">Trưởng bộ phận xác nhận thì nhóm này mới được tính.</small></div>
+          <div id="basisBox" hidden><label>Căn cứ khai nhóm 1 hoặc 2 *</label><input name="priority_basis" minlength="5" maxlength="300">
+            <small class="muted">Nhóm bạn khai được tính ngay. Trưởng bộ phận đối chiếu căn cứ và có thể đổi nhóm nếu không đúng.</small></div>
         </div>
         <div class="inline" style="margin-top:8px"><label><input type="checkbox" name="bvlos" checked> Bay ngoài tầm nhìn</label></div>
         <h2>Khung giờ bay (giờ Việt Nam)</h2>

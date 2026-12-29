@@ -91,7 +91,7 @@ Cảnh báo an toàn bay không đi đường này: chúng hiện trên màn hì
 Chứng chỉ Let's Encrypt tự gia hạn (`/etc/cron.d/b1-vps`). Mốc nhật ký truy vết đóng hằng tháng vào `/var/log/b1/audit-anchor.log`:
 gửi giá trị này ra ngoài B1 (thư, văn bản) để sau kiểm được nhật ký không bị sửa.
 
-Kỳ xếp lịch chạy 16:00 giờ Việt Nam thứ 2–6 (`/etc/cron.d/b1-vps`, ngày nghỉ trong Cài đặt xếp lịch tự bỏ qua), nhật ký ở
+Kỳ xếp lịch chạy 16:00 giờ Việt Nam thứ 2–6 (`/etc/cron.d/b1-vps`, kể cả ngày lễ), nhật ký ở
 `/var/log/b1/scheduling.log`. Lỗi hoặc quá 74 giờ không chạy thì Prometheus báo `B1SchedulingRunFailed` / `B1SchedulingRunMissing`.
 
 Khoá thông báo đẩy (VAPID) ở `/etc/b1/secrets/vapid.pem`, tạo một lần khi install hoặc update và giữ nguyên về sau:

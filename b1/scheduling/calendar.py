@@ -27,7 +27,7 @@ class Params:
     # và đã xếp. Không khách nào được giữ cả tuần (Vu chốt 2026-12-28); Trưởng bộ phận chỉnh theo số khách tham gia. Khởi điểm 40%
     # của 20 khung.
     max_slots_per_customer_week: int = 8
-    holidays: list[str] = field(default_factory=list)  # ngày nghỉ lễ YYYY-MM-DD, do bộ phận quản lý hành lang nhập
+    holidays: list[str] = field(default_factory=list)  # ngày nghỉ lễ YYYY-MM-DD: không tính vào hạn theo ngày làm việc, kỳ xếp lịch vẫn chạy
     # Bay khu vực ngoài hành lang (b1.area) [đề xuất, chốt trong phương án an toàn và kỳ đánh giá 6 tháng]
     area_enabled: bool = True
     area_hours: list[str] = field(default_factory=lambda: ["06:00", "18:00"])  # giờ khai thác trong ngày, giờ Việt Nam
@@ -57,6 +57,11 @@ def is_workday(d: dt.date, p: Params) -> bool:
     return d.weekday() < 5 and d.isoformat() not in p.holidays
 
 
+def is_run_day(d: dt.date) -> bool:
+    """Kỳ xếp lịch tự động chạy thứ Hai đến thứ Sáu, kể cả ngày nghỉ lễ (Vu chốt 2026-12-29)."""
+    return d.weekday() < 5
+
+
 def add_workdays(start: dt.datetime, n: int, p: Params) -> dt.datetime:
     """Cộng n ngày làm việc (giữ giờ trong ngày, theo giờ Việt Nam)."""
     t = start.astimezone(TZ)
@@ -83,22 +88,22 @@ def slot_window(day: dt.date, slot: int, p: Params) -> tuple[dt.datetime, dt.dat
 
 
 def next_run_day(now: dt.datetime, p: Params) -> dt.date:
-    """Ngày của kỳ xếp lịch tự động kế tiếp: hôm nay nếu là ngày làm việc và chưa tới giờ chốt, không thì ngày làm việc sau."""
+    """Ngày của kỳ xếp lịch tự động kế tiếp: hôm nay nếu có kỳ và chưa tới giờ chốt, không thì ngày có kỳ kế tiếp."""
     t = now.astimezone(TZ)
     hh, mm = (int(x) for x in p.run_time.split(":"))
     d = t.date()
-    if is_workday(d, p) and (t.hour, t.minute) < (hh, mm):
+    if is_run_day(d) and (t.hour, t.minute) < (hh, mm):
         return d
     d += dt.timedelta(days=1)
-    while not is_workday(d, p):
+    while not is_run_day(d):
         d += dt.timedelta(days=1)
     return d
 
 
 def last_run_before(day: dt.date, p: Params) -> dt.datetime:
-    """Kỳ xếp lịch tự động cuối cùng còn xếp được khung của ngày `day`: run_time của ngày làm việc gần nhất trước đó."""
+    """Kỳ xếp lịch tự động cuối cùng còn xếp được khung của ngày `day`: run_time của ngày có kỳ gần nhất trước đó."""
     d = day - dt.timedelta(days=1)
-    while not is_workday(d, p):
+    while not is_run_day(d):
         d -= dt.timedelta(days=1)
     hh, mm = (int(x) for x in p.run_time.split(":"))
     return dt.datetime(d.year, d.month, d.day, hh, mm, tzinfo=TZ)
@@ -127,5 +132,5 @@ def param_problem(key: str, value, p: Params) -> str | None:
 
 def earliest_schedulable_day(now: dt.datetime, p: Params) -> dt.date:
     """Ngày bay sớm nhất còn được kỳ xếp lịch tự động xếp. Kỳ xếp lịch chỉ xếp khung từ ngày hôm sau, và chỉ chạy lúc
-    run_time các ngày làm việc, nên khung trước ngày này sẽ thành SLOT_PASSED nếu không ai chạy kỳ xếp lịch bằng tay."""
+    run_time thứ Hai đến thứ Sáu, nên khung trước ngày này sẽ thành SLOT_PASSED nếu không ai chạy kỳ xếp lịch bằng tay."""
     return next_run_day(now, p) + dt.timedelta(days=1)

@@ -2465,7 +2465,7 @@
      "Xếp lịch"
     ],
     "summary": "Set Priority",
-    "description": "Trưởng bộ phận xác nhận nhóm ưu tiên khách khai, hoặc đổi nhóm. Nhóm 1, 2 chưa xác nhận được xét như nhóm 3.",
+    "description": "Trưởng bộ phận đổi nhóm ưu tiên của yêu cầu đang chờ. Nhóm khách khai được tính ngay khi nộp.",
     "operationId": "set_priority_v1_scheduling_requests__request_id__priority_post",
     "parameters": [
      {
@@ -9745,7 +9745,7 @@
        }
       ],
       "title": "Priority Basis",
-      "description": "Căn cứ xin nhóm 1 hoặc 2; Trưởng bộ phận xác nhận mới tính"
+      "description": "Căn cứ khai nhóm 1 hoặc 2, để Trưởng bộ phận đối chiếu"
      },
      "bvlos": {
       "type": "boolean",
@@ -11458,7 +11458,7 @@
        }
       ],
       "title": "Priority Basis",
-      "description": "Căn cứ xin nhóm 1 hoặc 2; Trưởng bộ phận xác nhận mới tính"
+      "description": "Căn cứ khai nhóm 1 hoặc 2, để Trưởng bộ phận đối chiếu"
      },
      "block_ids": {
       "items": {

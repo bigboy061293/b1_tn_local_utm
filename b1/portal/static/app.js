@@ -116,12 +116,12 @@ const pages = {
         </ul><p class="muted">Sau đó nộp giấy tờ ở mục <a href="#/documents">Giấy tờ</a> để yêu cầu nhận số chính thức ngay.</p></div>`;
       return;
     }
-    // Kỳ xếp lịch tự động chạy 16:00 các ngày làm việc và chỉ xếp khung từ ngày hôm sau: sau giờ chốt hoặc cuối tuần,
+    // Kỳ xếp lịch tự động chạy 16:00 thứ Hai đến thứ Sáu và chỉ xếp khung từ ngày hôm sau: sau giờ chốt hoặc cuối tuần,
     // khung "ngày mai" không còn kỳ nào xếp. Lịch chỉ cho chọn từ ngày sớm nhất còn xếp được.
     const tomorrow = addDays(isoDay(new Date()), 1);
     const av0 = await api(`/v1/scheduling/availability?start=${tomorrow}&end=${tomorrow}`);
     const start = av0.earliest_schedulable_day || tomorrow;
-    const lateNote = start > tomorrow ? `<div class="alert warn">Đã qua giờ chốt ${esc(av0.run_time || "16:00")} của kỳ xếp lịch hôm nay, hoặc hôm nay là ngày nghỉ.
+    const lateNote = start > tomorrow ? `<div class="alert warn">Đã qua giờ chốt ${esc(av0.run_time || "16:00")} của kỳ xếp lịch hôm nay, hoặc hôm nay là thứ Bảy, Chủ nhật.
       Kỳ xếp lịch tự động kế tiếp chỉ xếp được khung từ ngày ${fmtDate(`${start}T12:00:00`)}; khung sớm hơn sẽ không được xếp.
       Cần bay sớm hơn thì liên hệ Trưởng bộ phận quản lý hành lang.</div>` : "";
     // Ba bước: 1 phương tiện và người lái, 2 khối và ngày, 3 xác nhận. Nút đi tiếp và nút gửi luôn ở đáy màn hình.
@@ -137,8 +137,8 @@ const pages = {
             <small class="muted" id="acNote"></small></div>
           <div><label>Người điều khiển</label><select name="pilot_id" required>${pilots.map((p) => opt(p.id, esc(p.full_name), p.id === last.pilot_id)).join("")}</select></div>
           <div><label>Nhóm ưu tiên (Phụ lục 05)</label><select name="priority_group">${[1, 2, 3, 4].map((g) => `<option ${g === (last.priority_group || 3) ? "selected" : ""}>${g}</option>`).join("")}</select></div>
-          <div id="basisBox" hidden><label>Căn cứ xin nhóm 1 hoặc 2 (công văn, nhiệm vụ…) *</label><input name="priority_basis" minlength="5" maxlength="300">
-            <small class="muted">Trưởng bộ phận xác nhận thì nhóm này mới được tính; chưa xác nhận thì xét như nhóm 3.</small></div>
+          <div id="basisBox" hidden><label>Căn cứ khai nhóm 1 hoặc 2 (công văn, nhiệm vụ…) *</label><input name="priority_basis" minlength="5" maxlength="300">
+            <small class="muted">Nhóm bạn khai được tính ngay. Trưởng bộ phận đối chiếu căn cứ và có thể đổi nhóm nếu không đúng.</small></div>
           <div><label>Hình thức bay</label><div class="inline"><label><input type="checkbox" name="bvlos" ${last.bvlos === false ? "" : "checked"}> Ngoài tầm nhìn</label></div></div>
         </div></fieldset>
         <fieldset class="step" data-s="2"><legend>Bước 2. Khối và ngày</legend>
@@ -293,8 +293,7 @@ const pages = {
         <div><label>Nhận lúc</label>${fmtTime(x.queue_at)}</div>
         ${x.temp_no ? `<div><label>Số tạm cũ</label><span class="mono">${esc(x.temp_no)}</span></div>` : ""}
         <div><label>Phương tiện</label><span class="mono">${esc(x.uas_id)}</span></div>
-        <div><label>Nhóm ưu tiên · khối</label>${x.priority_group}${x.priority_group < 3 && !x.priority_confirmed
-          ? ` <span class="badge warn">chờ Trưởng bộ phận xác nhận nhóm, tạm xét như nhóm 3</span>` : ""} · ${esc(blocksText(x.block_ids))}</div>
+        <div><label>Nhóm ưu tiên · khối</label>${x.priority_group} · ${esc(blocksText(x.block_ids))}</div>
         ${x.area ? `<div><label>Vùng bay khu vực</label>${esc(x.area.name)} · ${x.area.area_km2} km² · ${x.area.floor_m}–${x.area.ceiling_m} m so với mặt đất</div>` : ""}
         ${x.status === "provisional" ? `<div><label>Hạn bổ sung hồ sơ</label>${fmtTime(x.hold_until)}</div>` : ""}
       </div>

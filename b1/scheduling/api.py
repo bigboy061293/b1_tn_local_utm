@@ -16,7 +16,7 @@ from b1.registry.api import check_own, dump, my_customer, require_my_customer
 from b1.registry.models import Aircraft, Customer, Document
 from b1.scheduling.calendar import earliest_schedulable_day
 from b1.scheduling.models import BlockReason, FlightRequest, RequestItem, SchedulingRun
-from b1.scheduling.service import STATUS_VI, ItemIn, RequestError, effective_group, order_key
+from b1.scheduling.service import STATUS_VI, ItemIn, RequestError, order_key
 
 router = APIRouter(prefix="/v1/scheduling", tags=["Xếp lịch"])
 
@@ -31,7 +31,7 @@ class RequestBody(BaseModel):
     pilot_id: uuid.UUID
     priority_group: int = Field(default=3, ge=1, le=4, description="Nhóm ưu tiên theo Phụ lục 05 của Đề án Hành lang")
     bvlos: bool = True
-    priority_basis: str | None = Field(default=None, max_length=300, description="Căn cứ xin nhóm 1 hoặc 2; Trưởng bộ phận xác nhận mới tính")
+    priority_basis: str | None = Field(default=None, max_length=300, description="Căn cứ khai nhóm 1 hoặc 2, để Trưởng bộ phận đối chiếu")
     block_ids: list[str] = Field(min_length=1)
     items: list[ItemBody] = Field(min_length=1)
 
@@ -122,7 +122,7 @@ def _late_warnings(request: Request, days: list[dt.date]) -> list[dict]:
     if not late:
         return []
     return [{"code": "AFTER_CUTOFF", "days": [str(d) for d in late], "earliest_day": str(earliest),
-             "message": f"Kỳ xếp lịch tự động chạy lúc {p.run_time} các ngày làm việc và chỉ xếp khung từ ngày hôm sau. "
+             "message": f"Kỳ xếp lịch tự động chạy lúc {p.run_time} thứ Hai đến thứ Sáu và chỉ xếp khung từ ngày hôm sau. "
                         f"Khung ngày {', '.join(d.strftime('%d/%m/%Y') for d in late)} sẽ không được xếp tự động; "
                         f"ngày sớm nhất còn xếp được là {earliest.strftime('%d/%m/%Y')}."}]
 
@@ -167,7 +167,6 @@ def list_requests(request: Request, status: str | None = None, with_missing: boo
         o["rank"] = rank.get(r.id)  # thứ tự xét trong các yêu cầu đang chờ
         o["exemptions"] = _svc(request).registry.exemptions(r.aircraft_id, r.bvlos)
         o["rivals"] = rivals.get(r.id, [])
-        o["effective_group"] = effective_group(r)
         o["hold_expired"] = bool(r.provisional and r.hold_until and r.hold_until < now)
         o["missing"] = [{**m.as_dict(), "waiting_on": _waiting_on(s, r, m.rule)}
                         for m in _svc(request)._check(r, todo or its).missing] if its else []
@@ -281,7 +280,7 @@ class PriorityBody(BaseModel):
 @router.post("/requests/{request_id}/priority")
 def set_priority(request_id: uuid.UUID, body: PriorityBody, request: Request, p: Principal = Depends(require(Perm.SCHEDULE_MANAGE)),
                  s: Session = Depends(get_session)) -> dict:
-    """Trưởng bộ phận xác nhận nhóm ưu tiên khách khai, hoặc đổi nhóm. Nhóm 1, 2 chưa xác nhận được xét như nhóm 3."""
+    """Trưởng bộ phận đổi nhóm ưu tiên của yêu cầu đang chờ. Nhóm khách khai được tính ngay khi nộp."""
     if s.get(FlightRequest, request_id) is None:
         raise HTTPException(404, "không có yêu cầu")
     try:

@@ -22,10 +22,10 @@ Theo Đặc tả B1 v0.1: F-02, Mục 4.3 (quy tắc xếp lịch), Mục 2.3 (p
    mức**: `max_slots_per_customer_week` khung mỗi khách, mỗi khối, mỗi tuần thứ Hai đến Chủ nhật, gộp yêu cầu đang chờ và đã xếp
    (khởi điểm 8 = 40% của 20 khung; từ 1 đến 19, không ai giữ được cả tuần; Vu chốt 28/12/2026). Trưởng bộ phận sửa ở màn hình Hồ sơ,
    thẻ Cài đặt xếp lịch. Khi duyệt và ở kỳ 16:00, khung vượt hạn mức nhận lý do `QUOTA`.
-3. **Kỳ xếp lịch 16:00** các ngày làm việc (`python -m b1.scheduling.cron`, hoặc Trưởng bộ phận bấm chạy):
+3. **Kỳ xếp lịch 16:00** thứ Hai đến thứ Sáu, kể cả ngày lễ (`python -m b1.scheduling.cron`, hoặc Trưởng bộ phận bấm chạy):
    - kiểm lại mọi số tạm và mọi yêu cầu đang chờ; thiếu thì chặn và ghi lý do lần nữa;
-   - nhóm 1, 2 do khách tự khai (kèm căn cứ) chỉ được tính khi Trưởng bộ phận đã xác nhận
-     (`POST /v1/scheduling/requests/{id}/priority`); chưa xác nhận thì xét như nhóm 3 (mặc định an toàn, chờ Vu chốt);
+   - nhóm ưu tiên khách khai được tính ngay (Vu chốt 2026-12-29); nhóm 1, 2 kèm căn cứ, Trưởng bộ phận đổi nhóm được
+     (`POST /v1/scheduling/requests/{id}/priority`);
    - xếp theo thứ tự: nhóm ưu tiên → quyền đặt lại còn hạn → hạng khách hàng A, B, C → thời điểm đến;
    - giới hạn: chỉ khối đang mở; mỗi khối 1 chuyến mỗi khung; toàn hành lang tối đa 2 chuyến mỗi khung;
    - một phương tiện, một người điều khiển chỉ có một chuyến mỗi lúc, tính cả chuyến ở khối khác và bay khu vực
@@ -39,7 +39,7 @@ Theo Đặc tả B1 v0.1: F-02, Mục 4.3 (quy tắc xếp lịch), Mục 2.3 (p
 5. **Công khai** cho mọi tài khoản: khung còn trống (`/availability`), số thứ tự và vị trí trong hàng chờ (`/queue`),
    không lộ tên khách hàng.
 
-Ngày làm việc: thứ Hai đến thứ Sáu trừ ngày lễ trong thông số `holidays`. Mọi thông số ở Mục 4.3 sửa được qua
+Ngày làm việc: thứ Hai đến thứ Sáu trừ ngày lễ trong thông số `holidays`, dùng cho các hạn 3 ngày làm việc. Mọi thông số ở Mục 4.3 sửa được qua
 `PUT /v1/scheduling/params/{key}` (Trưởng bộ phận, có nhật ký), không sửa mã.
 
 Mỗi lúc chỉ một kỳ xếp lịch, lượt duyệt, lượt huỷ hoặc từ chối đọc và ghi chỗ đã chiếm (khoá tư vấn PostgreSQL), nên hai lượt
