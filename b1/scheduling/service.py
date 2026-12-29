@@ -375,7 +375,7 @@ class SchedulingService:
         for rows in by_req.values():
             r = rows[0][0]
             missing = list({(m.rule, m.detail): m for _, _, ms in rows for m in ms}.values())
-            if all(m.detail == CUSTOMER_SUSPENDED for m in missing):
+            if self._only_suspended(missing):
                 continue  # đã có một thông báo tạm ngừng kèm lý do; báo thêm từng yêu cầu chỉ che mất lý do đó
             sig = hashlib.sha256(json.dumps(sorted([m.rule, m.detail] for m in missing) + sorted(str(i.id) for _, i, _ in rows),
                                             ensure_ascii=False).encode()).hexdigest()[:16]
@@ -457,6 +457,10 @@ class SchedulingService:
                         s.add(BlockReason(request_id=r.id, stage="watch", rule=m.rule, detail=m.detail[:300]))
                     s.commit()
 
+    @staticmethod
+    def _only_suspended(missing: list[Missing]) -> bool:
+        return bool(missing) and all(m.detail == CUSTOMER_SUSPENDED for m in missing)
+
     def _log_block(self, s: Session, actor: Actor, r: FlightRequest, stage: str, missing, item: RequestItem | None = None,
                    run_id: uuid.UUID | None = None) -> None:
         for m in missing:
@@ -465,6 +469,8 @@ class SchedulingService:
         self.audit.record(actor, "scheduling.request.blocked", "rejected", target_type="flight_request", target_id=r.id,
                           detail={"queue_no": r.queue_no, "stage": stage, "item_id": item and str(item.id),
                                   "run_id": run_id and str(run_id), "missing": [m.as_dict() for m in missing]})
+        if stage == "run" and self._only_suspended(missing):
+            return  # khách không có gì để bổ sung, và đã có thông báo tạm ngừng kèm lý do; vẫn ghi lý do chặn và nhật ký ở trên
         titles = {"submit": "Hồ sơ chưa đủ, đã cấp số tạm", "recheck": "Hồ sơ vẫn chưa đủ", "run": "Chưa xếp lịch được do thiếu hồ sơ",
                   "final": "Khung bay bị huỷ ở lần xác nhận cuối"}
         self._tell(r, f"blocked_{stage}", f"{titles[stage]}: {r.queue_no}", self._missing_text(missing),
@@ -503,6 +509,8 @@ class SchedulingService:
                 problems.append(f"khối đang mở: {', '.join(p.open_blocks)}")
         if not 1 <= priority_group <= 4:
             problems.append("nhóm ưu tiên từ 1 đến 4")
+        elif priority_group < 3 and len((priority_basis or "").strip()) < 5:  # nhóm khai được tính ngay nên phải có căn cứ để đối chiếu
+            problems.append("khai nhóm ưu tiên 1 hoặc 2 phải nêu căn cứ (ít nhất 5 ký tự)")
         with self.sm() as s:
             ac, cu = s.get(Aircraft, aircraft_id), s.get(Customer, customer_id)
             if ac is None or cu is None or ac.customer_id != cu.id:
@@ -827,6 +835,9 @@ class SchedulingService:
                     i.last_reason = "INELIGIBLE"
                     if i.day <= tomorrow:  # không còn kỳ xếp lịch nào trước khung này
                         i.status, i.decided_in_run = "not_scheduled", run_id
+                        if self._only_suspended(elig.missing):  # mất khung thì vẫn phải báo
+                            self._tell(r, "not_scheduled", f"Không xếp được {i.day:%d/%m/%Y} {item_label(i)} ({r.queue_no})",
+                                       "Khách hàng đang bị tạm ngừng và đây là kỳ xếp lịch cuối trước khung bay.", dedup=f"suspended:{i.id}")
                     decisions.append({"queue_no": r.queue_no, "item_id": str(i.id), "day": str(i.day), "slot": i.slot,
                                       "decision": "blocked", "reason": [m.rule for m in elig.missing]})
 

@@ -65,7 +65,7 @@ def body(o=None, geometry=None, circle=None, floor=0, ceiling=120, windows=None,
     else:
         b["geometry"] = geometry or square()
     if o:
-        b.update(aircraft_id=o["aircraft_id"], pilot_id=o["pilot_id"], priority_group=group)
+        b.update(aircraft_id=o["aircraft_id"], pilot_id=o["pilot_id"], priority_group=group, priority_basis="Công văn 12" if group < 3 else None)
     return b
 
 

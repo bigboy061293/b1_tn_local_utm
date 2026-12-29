@@ -70,6 +70,16 @@ def test_new_aircraft_from_province_is_blocked_until_verified(client, app, onboa
     assert client.get(f"/gateway/v1/applications/{j['applicationId']}", headers=province()).json()["state"] == "incomplete"
 
 
+def test_priority_group_from_province_carries_its_source_as_basis(client, onboard, province):
+    """I-01 không có trường căn cứ: hồ sơ nhóm 1, 2 vẫn được nhận, căn cứ ghi nguồn để Trưởng bộ phận đối chiếu."""
+    o, uid = unified_customer(client, onboard)
+    app = {**application(uid, "1596F3YBI01000007", [], ref="TN-NHOM1"), "priorityGroup": 1}
+    r = client.post("/gateway/v1/applications", json=app, headers=province())
+    assert r.status_code == 201 and r.json()["state"] != "rejected", r.text
+    mine = client.get("/v1/scheduling/requests", headers=o["customer"]).json()["items"]
+    assert [(x["priority_group"], "TN-NHOM1" in x["priority_basis"]) for x in mine] == [(1, True)]
+
+
 def test_known_complete_aircraft_is_queued_then_scheduled(client, onboard, province):
     o, uid = unified_customer(client, onboard)
     uas = client.get(f"/v1/registry/aircraft/{o['aircraft_id']}", headers=o["staff"]).json()["uas_id"]

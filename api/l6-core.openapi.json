@@ -9745,7 +9745,7 @@
        }
       ],
       "title": "Priority Basis",
-      "description": "Căn cứ khai nhóm 1 hoặc 2, để Trưởng bộ phận đối chiếu"
+      "description": "Bắt buộc khi khai nhóm 1 hoặc 2 (ít nhất 5 ký tự), để Trưởng bộ phận đối chiếu"
      },
      "bvlos": {
       "type": "boolean",
@@ -11458,7 +11458,7 @@
        }
       ],
       "title": "Priority Basis",
-      "description": "Căn cứ khai nhóm 1 hoặc 2, để Trưởng bộ phận đối chiếu"
+      "description": "Bắt buộc khi khai nhóm 1 hoặc 2 (ít nhất 5 ký tự), để Trưởng bộ phận đối chiếu"
      },
      "block_ids": {
       "items": {

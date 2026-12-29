@@ -120,6 +120,14 @@ def test_claimed_priority_group_counts_at_once_and_head_can_change_it(client, on
     assert pos() == (1, 2) and notes(client, c, "priority")
 
 
+def test_server_requires_a_basis_for_groups_1_and_2(client, onboard):
+    o = onboard()
+    for group, basis, code in ((1, None, 422), (2, "  ab  ", 422), (2, "Công văn 12", 201), (3, None, 201)):
+        r = post(client, o, days=(20 + group,), priority_group=group, priority_basis=basis)
+        assert r.status_code == code, r.text
+        assert code == 201 or "căn cứ" in r.text
+
+
 def test_tier_change_applies_to_waiting_requests(client, onboard):
     b, c = onboard(tier="B"), onboard(tier="C")
     rb, rc = submit(client, b), submit(client, c)

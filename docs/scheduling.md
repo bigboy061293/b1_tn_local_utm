@@ -24,7 +24,7 @@ Theo Đặc tả B1 v0.1: F-02, Mục 4.3 (quy tắc xếp lịch), Mục 2.3 (p
    thẻ Cài đặt xếp lịch. Khi duyệt và ở kỳ 16:00, khung vượt hạn mức nhận lý do `QUOTA`.
 3. **Kỳ xếp lịch 16:00** thứ Hai đến thứ Sáu, kể cả ngày lễ (`python -m b1.scheduling.cron`, hoặc Trưởng bộ phận bấm chạy):
    - kiểm lại mọi số tạm và mọi yêu cầu đang chờ; thiếu thì chặn và ghi lý do lần nữa;
-   - nhóm ưu tiên khách khai được tính ngay (Vu chốt 2026-12-29); nhóm 1, 2 kèm căn cứ, Trưởng bộ phận đổi nhóm được
+   - nhóm ưu tiên khách khai được tính ngay (Vu chốt 2026-12-29); nhóm 1, 2 bắt buộc có căn cứ (thiếu thì 422; hồ sơ từ I-01 ghi nguồn làm căn cứ), Trưởng bộ phận đổi nhóm được
      (`POST /v1/scheduling/requests/{id}/priority`);
    - xếp theo thứ tự: nhóm ưu tiên → quyền đặt lại còn hạn → hạng khách hàng A, B, C → thời điểm đến;
    - giới hạn: chỉ khối đang mở; mỗi khối 1 chuyến mỗi khung; toàn hành lang tối đa 2 chuyến mỗi khung;
