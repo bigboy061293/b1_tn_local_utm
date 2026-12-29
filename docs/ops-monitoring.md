@@ -57,3 +57,9 @@ Prometheus giữ dữ liệu 400 ngày (`--storage.tsdb.retention.time=400d`), �
 phải giữ 35 ngày.
 
 ![Bảng chỉ tiêu trên bản sao số](img/grafana-b1-slo.png)
+
+## Số yêu cầu cùng lúc và kết nối CSDL
+
+`b1/gate.py` cho tối đa 12 yêu cầu dùng CSDL cùng lúc (4 cho hồ sơ và đặt lịch, 8 cho phần còn lại: telemetry, giám sát, lệnh); yêu cầu
+đến thêm xếp hàng. Pool mở tối đa 60 kết nối (`POOL_CAPACITY`), đủ cho mọi kết nối lồng nhau, nên các yêu cầu không chờ vòng lẫn nhau. Đổi
+số chỗ thì sức chứa tự đổi theo; giữ dưới `max_connections` của PostgreSQL (mặc định 100, dùng chung với Keycloak và sao lưu).

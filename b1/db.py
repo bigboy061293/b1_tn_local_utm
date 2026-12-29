@@ -7,6 +7,8 @@ from fastapi import Request
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
+from b1.gate import POOL_CAPACITY
+
 SCHEMAS = ("identity", "audit", "registry", "scheduling", "operations", "notify", "gateway", "airspace", "telemetry", "surveillance",
            "monitoring", "control", "incident", "records", "netrid", "uss", "rid", "area")
 
@@ -32,7 +34,8 @@ class Base(DeclarativeBase):
 
 
 def make_engine(url: str) -> Engine:
-    return create_engine(url, pool_pre_ping=True)
+    # Sức chứa đi cùng giới hạn yêu cầu cùng lúc ở b1/gate.py; kết nối ngoài 10 cái đầu đóng lại khi rảnh. PostgreSQL mặc định nhận 100.
+    return create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=POOL_CAPACITY - 10)
 
 
 def make_sessionmaker(engine: Engine) -> sessionmaker[Session]:

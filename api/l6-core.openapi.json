@@ -2200,6 +2200,50 @@
     }
    }
   },
+  "/v1/scheduling/check-aircraft": {
+   "post": {
+    "tags": [
+     "Xếp lịch"
+    ],
+    "summary": "Check Aircraft",
+    "description": "Phương tiện nào của khách đủ hồ sơ với người điều khiển và khung này: một lượt gọi cho mọi phương tiện đang dùng.",
+    "operationId": "check_aircraft_v1_scheduling_check_aircraft_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReadyBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Check Aircraft V1 Scheduling Check Aircraft Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/scheduling/at-risk": {
    "get": {
     "tags": [
@@ -11141,6 +11185,29 @@
      "endpoint"
     ],
     "title": "PushUnsubIn"
+   },
+   "ReadyBody": {
+    "properties": {
+     "pilot_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Pilot Id"
+     },
+     "bvlos": {
+      "type": "boolean",
+      "title": "Bvlos",
+      "default": true
+     },
+     "item": {
+      "$ref": "#/components/schemas/ItemBody"
+     }
+    },
+    "type": "object",
+    "required": [
+     "pilot_id",
+     "item"
+    ],
+    "title": "ReadyBody"
    },
    "RecordIn": {
     "properties": {
