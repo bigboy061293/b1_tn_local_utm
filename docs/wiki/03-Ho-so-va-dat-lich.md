@@ -137,7 +137,8 @@ thiết bị…**, **Từ chối…** hoặc **Huỷ lịch…** một yêu cầ
 ### 3.4 Đặt lịch bay (Khách hàng)
 
 1. Vào **Đặt lịch bay**. Chọn phương tiện, người điều khiển, nhóm ưu tiên (1–4, theo Phụ lục 05), hình thức bay (trong hay ngoài
-   tầm nhìn), các khối (khối chưa mở bị khoá; 6 tháng đầu chỉ Khối 1). Nhóm 1, 2 phải nêu căn cứ.
+   tầm nhìn), các khối (khối chưa mở bị khoá; 6 tháng đầu chỉ Khối 1). Nhóm 1, 2 phải nêu căn cứ (ít nhất 5 ký tự; gọi API mà thiếu
+   thì bị từ chối).
    Nhóm bạn khai được tính ngay; Trưởng bộ phận đổi được nếu căn cứ không đúng.
 2. Chọn ngày bắt đầu (từ ngày sớm nhất còn xếp được đến 60 ngày tới) và số ngày (tối đa 5 ngày liên tục). **Giờ chốt:** kỳ xếp
    lịch tự động chạy 16:00 thứ Hai đến thứ Sáu, kể cả ngày lễ, và chỉ xếp khung từ ngày hôm sau. Đặt sau 16:00, hoặc vào thứ Bảy, Chủ nhật,

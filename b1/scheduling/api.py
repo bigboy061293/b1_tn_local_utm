@@ -31,7 +31,7 @@ class RequestBody(BaseModel):
     pilot_id: uuid.UUID
     priority_group: int = Field(default=3, ge=1, le=4, description="Nhóm ưu tiên theo Phụ lục 05 của Đề án Hành lang")
     bvlos: bool = True
-    priority_basis: str | None = Field(default=None, max_length=300, description="Căn cứ khai nhóm 1 hoặc 2, để Trưởng bộ phận đối chiếu")
+    priority_basis: str | None = Field(default=None, max_length=300, description="Bắt buộc khi khai nhóm 1 hoặc 2 (ít nhất 5 ký tự), để Trưởng bộ phận đối chiếu")
     block_ids: list[str] = Field(min_length=1)
     items: list[ItemBody] = Field(min_length=1)
 

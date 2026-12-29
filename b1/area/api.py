@@ -65,7 +65,7 @@ class AreaRequestIn(AreaIn):
     aircraft_id: uuid.UUID
     pilot_id: uuid.UUID
     priority_group: int = Field(default=3, ge=1, le=4, description="Nhóm ưu tiên theo Phụ lục 05 của Đề án Hành lang")
-    priority_basis: str | None = Field(default=None, max_length=300, description="Căn cứ khai nhóm 1 hoặc 2, để Trưởng bộ phận đối chiếu")
+    priority_basis: str | None = Field(default=None, max_length=300, description="Bắt buộc khi khai nhóm 1 hoặc 2 (ít nhất 5 ký tự), để Trưởng bộ phận đối chiếu")
     bvlos: bool = True
 
 

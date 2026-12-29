@@ -289,7 +289,7 @@ def act_competitor(w: World, q):
     """Khách thứ hai (nhóm ưu tiên cao hơn) đặt cùng ngày, cùng khung 1, Khối 1 với khách chính."""
     day = q.get("day")
     r = w.api("POST", "/v1/scheduling/requests", w.cust2, "Khách hàng khác (nhóm ưu tiên 2)", body={
-        "aircraft_id": w.o2["aircraft_id"], "pilot_id": w.o2["pilot_id"], "priority_group": 2, "bvlos": True,
+        "aircraft_id": w.o2["aircraft_id"], "pilot_id": w.o2["pilot_id"], "priority_group": 2, "priority_basis": "Công văn thử nghiệm số 12", "bvlos": True,
         "block_ids": ["block-1"], "items": [{"day": day, "slot": 0}]})
     return {"calls": [r]}
 

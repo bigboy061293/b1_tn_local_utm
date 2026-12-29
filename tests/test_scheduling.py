@@ -24,6 +24,7 @@ def today() -> dt.date:
 
 def submit(client, o, days=(10,), slot=0, blocks=("block-1",), group=3, bvlos=True):
     body = {"aircraft_id": o["aircraft_id"], "pilot_id": o["pilot_id"], "priority_group": group, "bvlos": bvlos,
+            "priority_basis": "Công văn 12" if group < 3 else None,
             "block_ids": list(blocks), "items": [{"day": str(today() + dt.timedelta(days=d)), "slot": slot} for d in days]}
     return client.post("/v1/scheduling/requests", json=body, headers=o["customer"])
 

@@ -179,7 +179,9 @@ def submit_application(body: ApplicationIn, request: Request, response: Response
     try:
         for blocks, items in groups.items():
             r, _ = svc.submit(p.actor(), cu.id, aircraft_id=ac.id, pilot_id=pi.id, priority_group=body.priorityGroup,
-                              bvlos=body.bvlos, block_ids=list(blocks), items=items)
+                              bvlos=body.bvlos, block_ids=list(blocks), items=items,
+                              # I-01 không có trường căn cứ: ghi nguồn để Trưởng bộ phận đối chiếu với hồ sơ của tỉnh
+                              priority_basis=f"Khai qua cổng đăng ký bay của tỉnh (I-01), hồ sơ {body.externalRef}")
             app_row.request_ids = [*app_row.request_ids, str(r.id)]
     except RequestError as e:
         app_row.state = "rejected"

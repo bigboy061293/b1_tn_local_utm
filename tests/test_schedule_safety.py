@@ -189,6 +189,20 @@ def test_suspension_sends_one_notice_not_one_per_flight(client, onboard):
     assert _dossier_notes(client, o) == []
 
 
+def test_run_does_not_notify_a_suspended_customer_unless_a_slot_is_lost(client, onboard):
+    """#88: yêu cầu đang chờ của khách bị tạm ngừng không sinh thông báo ở mỗi kỳ; khung hết kỳ để xếp thì vẫn báo."""
+    o = onboard()
+    waiting, last = submit(client, o, n=21), submit(client, o, n=1)
+    client.patch(f"/v1/registry/customers/{o['customer_id']}", json={"status": "suspended", "status_note": "Chưa nộp báo cáo"}, headers=o["staff"])
+    for _ in range(2):
+        client.post("/v1/scheduling/runs", headers=o["staff"])
+    ns = client.get("/v1/notifications", headers=o["customer"]).json()["items"]
+    assert not [n for n in ns if n["kind"] == "blocked_run"]
+    assert [n["ref"] for n in ns if n["kind"] == "not_scheduled"] == [last["queue_no"]]
+    r = client.get(f"/v1/scheduling/requests/{waiting['id']}", headers=o["customer"]).json()
+    assert r["status"] == "queued" and {b["stage"] for b in r["block_reasons"]} == {"run"}  # lý do chặn vẫn được ghi
+
+
 def test_recheck_continues_after_final_confirmation(client, onboard, app):
     o = onboard()
     rid = approve(client, o, submit(client, o)["id"]).json()["id"]
