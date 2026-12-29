@@ -324,7 +324,7 @@ def test_suspending_needs_a_reason_and_tells_the_customer(client, onboard):
     d = client.post("/v1/registry/documents", headers=o["customer"], json={"owner_type": "customer", "owner_id": o["customer_id"],
                                                                           "kind": "insurance", "number": "X"})
     assert d.status_code == 403 and "báo cáo tháng 12" in d.text
-    assert [m["waiting_on"] for m in board(client, o)[r["id"]]["missing"]] == ["head"]
+    assert [m["waiting_on"] for m in board(client, o)[r["id"]]["missing"]] == ["reopen"]
     assert client.patch(url, json={"status": "active"}, headers=o["staff"]).json()["status_note"] is None
     assert notes(client, o, "reactivated")
 

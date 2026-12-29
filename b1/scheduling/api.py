@@ -195,7 +195,7 @@ _RULE_DOCS = {"REGISTRATION": ("registration_certificate", "temporary_registrati
 
 def _waiting_on(s: Session, r: FlightRequest, rule: str) -> str:
     """Mục thiếu đang chờ ai: `head` (giấy tờ đã nộp hoặc thiết bị đã khai, chờ Trưởng bộ phận xác nhận), `technician` (CT-1…8),
-    `customer` (khách chưa nộp, chưa khai). Để màn hình duyệt nói rõ Trưởng bộ phận có việc để làm hay phải chờ khách."""
+    `reopen` (khách đang bị tạm ngừng, chờ Trưởng bộ phận mở lại), `customer` (khách chưa nộp, chưa khai). Để màn hình duyệt nói rõ Trưởng bộ phận có việc để làm hay phải chờ khách."""
     if rule == "CONFORMANCE":
         return "technician"
     if rule == "FLIGHT_MGMT_DEVICE":
@@ -203,7 +203,7 @@ def _waiting_on(s: Session, r: FlightRequest, rule: str) -> str:
         return "head" if ac is not None and ac.flight_mgmt_device_id else "customer"
     if rule == "OWNERSHIP":
         cu = s.get(Customer, r.customer_id)
-        return "head" if cu is not None and cu.status != "active" else "customer"  # khách đang bị Trưởng bộ phận tạm ngừng
+        return "reopen" if cu is not None and cu.status != "active" else "customer"
     kinds = _RULE_DOCS.get(rule)
     if not kinds:
         return "customer"
