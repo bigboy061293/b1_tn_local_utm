@@ -44,6 +44,8 @@ def check(s: Settings) -> list[Finding]:
         add("auth.mfa", "critical", "B1_REQUIRE_MFA_ALL chưa bật: mọi truy cập từ xa phải có xác thực đa yếu tố (Mục 1.1)")
     elif "pwd" in s.mfa_amr_values:
         add("auth.mfa_pwd", "warn", "B1_MFA_AMR_VALUES coi mật khẩu (pwd) là đủ: MFA đang tạm tắt, bật lại trước khi vận hành thật")
+    if s.ui_persist_session:
+        add("auth.ui_persist_session", "warn", "B1_UI_PERSIST_SESSION bật: trang web giữ phiên qua lúc đóng trình duyệt, chỉ dùng khi thử nghiệm")
     if s.jwks_file:
         add("auth.jwks_file", "critical", "khoá công khai bên cấp danh tính đọc từ tệp cục bộ (B1_JWKS_FILE): dùng B1_JWKS_URL")
     elif not s.jwks_url:

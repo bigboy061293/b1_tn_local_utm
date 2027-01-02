@@ -2,7 +2,11 @@
 // Dùng chung cho cổng khách hàng (/portal/) và trang vận hành (/ops/): mỗi trang một phiên riêng.
 const BASE = location.pathname.startsWith("/ops") ? "/ops/" : "/portal/";
 const KEY = `b1.${BASE.replace(/\//g, "")}.session`;
-let cfg, meta, session = JSON.parse(sessionStorage.getItem(KEY) || "null");
+// Phiên nằm trong sessionStorage của thẻ (đóng thẻ là mất). Máy chủ bật persist_session (chỉ khi thử nghiệm)
+// thì để trong localStorage, giữ qua lúc đóng trình duyệt; phiên ở bên cấp danh tính vẫn quyết định hết hạn.
+let cfg, meta, session = JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "null");
+const store = () => (cfg?.persist_session ? localStorage : sessionStorage);
+const drop = (k) => { sessionStorage.removeItem(k); localStorage.removeItem(k); };
 
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const rand = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -11,7 +15,8 @@ const redirectUri = () => `${location.origin}${BASE}`;
 function save(tok) {
   session = { access: tok.access_token, refresh: tok.refresh_token, id: tok.id_token || session?.id,
               exp: Date.now() + (tok.expires_in - 30) * 1000 };
-  sessionStorage.setItem(KEY, JSON.stringify(session));
+  drop(KEY);
+  store().setItem(KEY, JSON.stringify(session));
 }
 
 async function tokenRequest(params) {
@@ -24,6 +29,11 @@ async function tokenRequest(params) {
 export async function init() {
   cfg = await (await fetch("/portal/config.json")).json();
   meta = await (await fetch(`${cfg.issuer}/.well-known/openid-configuration`)).json();
+  if (!cfg.persist_session && localStorage.getItem(KEY)) {
+    // Máy chủ đã tắt giữ phiên: bỏ phiên cũ trong localStorage
+    localStorage.removeItem(KEY);
+    session = JSON.parse(sessionStorage.getItem(KEY) || "null");
+  }
   const q = new URLSearchParams(location.search);
   if (q.get("code")) {
     const st = JSON.parse(sessionStorage.getItem(KEY + ".pkce") || "{}");
@@ -34,7 +44,7 @@ export async function init() {
     // Đăng nhập lại một lần với prompt=login để bên cấp danh tính hỏi mật khẩu và mã OTP.
     if (cfg.require_mfa && !hasMfa(session.access) && !sessionStorage.getItem(KEY + ".mfa-retry")) {
       sessionStorage.setItem(KEY + ".mfa-retry", "1");
-      sessionStorage.removeItem(KEY);
+      drop(KEY);
       session = null;
       history.replaceState(null, "", `${st.path || BASE}${st.hash || ""}`);
       await login({ prompt: "login" });
@@ -79,7 +89,7 @@ export async function login(extra = {}) {
 export function logout() {
   const id = session?.id;
   // Đăng xuất ở bên cấp danh tính kết thúc phiên của cả hai trang, nên bỏ cả hai phiên trong thẻ này.
-  ["b1.portal.session", "b1.ops.session"].forEach((k) => sessionStorage.removeItem(k));
+  ["b1.portal.session", "b1.ops.session"].forEach(drop);
   sessionStorage.setItem(KEY + ".out", "1");
   session = null;
   const u = new URL(meta.end_session_endpoint);
@@ -93,7 +103,7 @@ export async function accessToken() {
   if (!session) return null;
   if (Date.now() > session.exp) {
     try { await tokenRequest({ grant_type: "refresh_token", refresh_token: session.refresh }); }
-    catch { sessionStorage.removeItem(KEY); session = null; return null; }
+    catch { drop(KEY); session = null; return null; }
   }
   return session.access;
 }

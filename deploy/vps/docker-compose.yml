@@ -18,6 +18,8 @@ x-b1-env: &b1env
   B1_REQUIRE_MFA_ALL: "true"
   # `b1ctl.sh mfa off` thêm pwd vào đây để tạm cho đăng nhập chỉ bằng mật khẩu; `mfa on` trả về mặc định
   B1_MFA_AMR_VALUES: '${B1_MFA_AMR_VALUES:-["mfa","otp","hwk","swk"]}'
+  # `b1ctl.sh session long` bật để trang web giữ phiên qua lúc đóng trình duyệt (thử nghiệm); `session default` tắt
+  B1_UI_PERSIST_SESSION: ${B1_UI_PERSIST_SESSION:-false}
   B1_SIGNING_KEY_FILE: /run/b1/signing_key.pem
   # Thông báo đẩy: b1ctl tạo khoá một lần (install và update); địa chỉ liên hệ gửi cho dịch vụ đẩy của trình duyệt
   B1_VAPID_KEY_FILE: /run/b1/vapid.pem
