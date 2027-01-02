@@ -151,3 +151,12 @@ def test_machine_accounts_use_client_certificate_as_second_factor(client, app, m
     assert client.get("/v1/me", headers={**hp, **cert}).status_code == 403  # cán bộ vẫn phải có OTP
     monkeypatch.setattr(app.state.settings, "trusted_proxies", [])
     assert client.get(url, headers={**h, **cert}).status_code == 403        # tiêu đề không đến từ cổng vào
+
+
+def test_persist_session_is_a_warning_and_reaches_the_web_app(client, app, monkeypatch):
+    from b1.config import Settings
+    from b1.security.posture import check
+    assert "auth.ui_persist_session" in {f.id for f in check(Settings(ui_persist_session=True)) if f.level == "warn"}
+    assert client.get("/portal/config.json").json()["persist_session"] is False
+    monkeypatch.setattr(app.state.settings, "ui_persist_session", True)
+    assert client.get("/portal/config.json").json()["persist_session"] is True

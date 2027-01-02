@@ -12,6 +12,7 @@
 #   sudo deploy/vps/b1ctl.sh user kh.a "Họ tên" --role customer_operator --org "Công ty A" [--customer-profile operator]
 #   sudo deploy/vps/b1ctl.sh test-users                                         # mỗi vai trò một tài khoản thử, mật khẩu ở /etc/b1/out/users.tsv
 #   sudo deploy/vps/b1ctl.sh mfa off | on                                       # tạm cho đăng nhập chỉ bằng mật khẩu / bật lại OTP
+#   sudo deploy/vps/b1ctl.sh session long | default                            # thử nghiệm: phiên 30 ngày, giữ qua lúc đóng trình duyệt / mặc định
 #   sudo deploy/vps/b1ctl.sh status | up | down | logs [dịch vụ] | update
 #
 # Bí mật nằm ở /etc/b1 (vps.env, secrets/ chỉ root đọc), không bao giờ trong kho mã. Lệnh nào cũng chạy lại được (không tạo trùng).
@@ -378,6 +379,25 @@ cmd_scheduling_run() {
   return $rc
 }
 
+# session long|default: phiên đăng nhập 30 ngày, giữ qua lúc đóng trình duyệt (thử nghiệm), hoặc trả về mặc định
+# (để yên 30 phút hay quá 10 giờ là phải đăng nhập lại). Keycloak chỉ đặt được cho cả realm, không riêng từng người.
+cmd_session() {
+  need_root
+  local idle max persist
+  case ${1:-} in
+    long) idle=2592000; max=2592000; persist=true;;
+    default) idle=1800; max=36000; persist=false;;
+    *) die "session long|default";;
+  esac
+  kc_login
+  kc update realms/b1 -s ssoSessionIdleTimeout=$idle -s ssoSessionMaxLifespan=$max -s rememberMe=$persist \
+    -s ssoSessionIdleTimeoutRememberMe=$([ $persist = true ] && echo $idle || echo 0) \
+    -s ssoSessionMaxLifespanRememberMe=$([ $persist = true ] && echo $max || echo 0) >/dev/null
+  if [ $persist = true ]; then envset B1_UI_PERSIST_SESSION true; else sed -i '/^B1_UI_PERSIST_SESSION=/d' "$ENVF"; fi
+  compose up -d api
+  log "phiên đăng nhập: $1 (để yên tối đa ${idle}s, tối đa ${max}s)"
+}
+
 cmd_admin_user() {
   need_root
   local user=$1 name=$2 pw sub issuer
@@ -634,6 +654,7 @@ case ${1:-} in
   logs) shift; compose logs -f --tail 200 "$@";;
   update) cmd_update;;
   mfa) cmd_mfa "${2:-}";;
+  session) cmd_session "${2:-}";;
   user) [ $# -ge 5 ] || die "user <tên đăng nhập> \"Họ tên\" --role <vai trò> [--org \"Tên đơn vị\"]"; shift; cmd_user "$@";;
   test-users) cmd_test_users;;
   scheduling-run) cmd_scheduling_run;;

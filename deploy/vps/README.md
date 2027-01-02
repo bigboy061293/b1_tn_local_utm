@@ -80,6 +80,7 @@ sudo b1ctl.sh update          # git pull (nếu là bản git), dựng lại ả
                               # cấu hình lưu trữ WAL đổi thì tự khởi động lại b1-db
 sudo b1ctl.sh scheduling-run  # chạy kỳ xếp lịch ngay (cron tự gọi 16:00 giờ Việt Nam thứ 2–6)
 sudo b1ctl.sh mfa off         # tạm cho đăng nhập chỉ bằng mật khẩu (giữ mã OTP đã cài); `mfa on` bật lại
+sudo b1ctl.sh session long    # thử nghiệm: phiên 30 ngày, giữ qua lúc đóng trình duyệt (cả realm); `session default` trả lại 30 phút/10 giờ
 ssh -L 8180:127.0.0.1:8180 <vps>   # rồi mở http://localhost:8180/idp/admin (tài khoản kcadmin trong vps.env)
 ssh -L 3000:127.0.0.1:3000 <vps>   # rồi mở http://localhost:3000 (Grafana: admin / B1_GRAFANA_ADMIN_PASSWORD trong vps.env)
 ```
